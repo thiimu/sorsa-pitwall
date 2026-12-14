@@ -726,7 +726,8 @@ function renderEvents(){const own=Object.keys(S.config?.cars||{}),rows=S.field?.
     const m=S.msg?.[n];if(m&&m.t)E.push({ts:m.ts,own:true,t:`#${n} viesti kuskille: ${m.t}`})});
   E.sort((a,b)=>(b.ts||0)-(a.ts||0));
   $('evLog').innerHTML=E.length?`<table class="t"><tbody>${E.slice(0,40).map(e=>`<tr><td class="l" style="width:4.5em">${evClock(e.ts)}</td><td class="l" style="font-family:Barlow,sans-serif;font-size:14px;${e.own?'':'color:var(--mute)'}">${esc(e.t)}</td></tr>`).join('')}</tbody></table>`:'<p class="mute">Ei vielä tapahtumia.</p>'}
-const DROVE=new Set();const ADDSKIP=new Set((()=>{try{return JSON.parse(sessionStorage.getItem('pw-addskip-'+KEY)||'[]')}catch(e){return[]}})());
+const DROVE=new Set((()=>{try{return JSON.parse(localStorage.getItem('pw-drove-'+KEY)||'[]')}catch(e){return[]}})());   // muistetaan uudelleenlatauksen yli
+const ADDSKIP=new Set((()=>{try{return JSON.parse(sessionStorage.getItem('pw-addskip-'+KEY)||'[]')}catch(e){return[]}})());
 document.addEventListener('click',async e=>{const a=e.target.closest('[data-addcar]'),k=e.target.closest('[data-skipcar]');
   if(k){ADDSKIP.add(k.dataset.skipcar);try{sessionStorage.setItem('pw-addskip-'+KEY,JSON.stringify([...ADDSKIP]))}catch(x){}renderAlerts();return}
   if(!a)return;const n=a.dataset.addcar,row=(S.field?.rows||[]).find(r=>String(r.num)===n)||{};
@@ -735,7 +736,7 @@ document.addEventListener('click',async e=>{const a=e.target.closest('[data-addc
 function renderAlerts(){
   const out=[],now=Sorsa.now();
   /* Bridge ajaa autoa, jota ei ole Asetuksissa: lisäys yhdellä napilla (ei automaattisesti) */
-  if(KEY&&!demoOn){const seen=new Set();/* vain auto, jolla Bridge on ajanut (ei katsojan tai ajamattoman koneen omaa harjoitusautoa) */for(const b of Object.values(S.bridges||{}))if(b&&b.car&&b.driving)DROVE.add(String(b.car));Object.values(S.bridges||{}).filter(b=>b&&b.car&&!b.spectator&&DROVE.has(String(b.car))&&now-(b.ts||0)<90&&!S.config?.cars?.[b.car]&&!ADDSKIP.has(String(b.car))).forEach(b=>{const n=String(b.car);if(seen.has(n))return;seen.add(n);
+  if(KEY&&!demoOn){const seen=new Set();/* vain auto, jolla Bridge on ajanut (ei katsojan tai ajamattoman koneen omaa harjoitusautoa) */for(const b of Object.values(S.bridges||{}))if(b&&b.car&&b.driving&&!DROVE.has(String(b.car))){DROVE.add(String(b.car));try{localStorage.setItem('pw-drove-'+KEY,JSON.stringify([...DROVE]))}catch(e){}}Object.values(S.bridges||{}).filter(b=>b&&b.car&&!b.spectator&&DROVE.has(String(b.car))&&now-(b.ts||0)<90&&!S.config?.cars?.[b.car]&&!ADDSKIP.has(String(b.car))).forEach(b=>{const n=String(b.car);if(seen.has(n))return;seen.add(n);
     out.push([1,'warn',`Bridge ${b.machine} lähettää autosta #${n}, jota ei ole Asetuksissa. `,`<button class="ghost" data-addcar="${esc(n)}" style="min-height:26px;padding:1px 10px;margin-left:6px">Lisää tiimin autoksi</button><button class="ghost" data-skipcar="${esc(n)}" style="min-height:26px;padding:1px 10px;margin-left:6px">Ohita</button>`])})}
   Object.values(S.bridges||{}).filter(b=>b&&now-(b.ts||0)<120&&Sorsa.vnum(b.v)<Sorsa.vnum(Sorsa.BRIDGE_VERSION)).forEach(b=>out.push([1,'warn',`Bridge ${b.machine}: versio ${b.v}, päivitä uusimpaan (${Sorsa.BRIDGE_VERSION})`]));
   if(!isRace())out.push([1,'info',`${S.session.type}: pitit, kierrokset ja kuskinvaihdot nollautuvat, kun Race alkaa. Standings parhaan kierroksen mukaan.`]);
@@ -888,7 +889,7 @@ function render(){
   {const WET=['','Dry','Mostly Dry','Very Lightly Wet','Lightly Wet','Moderately Wet','Very Wet','Extremely Wet'],T=Object.values(S.temps||{}).filter(t=>t&&t.wet!=null).sort((a,b)=>(a.ts||0)-(b.ts||0)),w0=T.length>10?T[T.length-11].wet:null,w=ss.wet,
     nw=(S.field?.rows||[]).filter(r=>r.wet).length,tr=w0!=null&&w!=null&&w!==w0?(w>w0?' ↑':' ↓'):'';
     $('sky').textContent=(ss.sky||'--')+(w>1?` · ${WET[w]||''}${tr}`:'')+(nw?` · ${nw} sadekumeilla`:'')}
-  $('rtcBox').hidden=!Sorsa.isOnline(S.config);if(!$('rtcBox').hidden)$('rtc').textContent=new Date().toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'});
+  $('rtcBox').hidden=!Sorsa.isOnline(S.config);if(!$('rtcBox').hidden)$('rtc').textContent=new Date(Sorsa.now()*1000).toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'});
   const nums=Object.keys(S.config?.cars||{});
   if(vis('cars'))$('cars').innerHTML=nums.map(num=>carCard(num,now)).join('')||'<p class="mute">Lisää omat autot Asetuksista.</p>';
   if(vis('rot'))$('rot').innerHTML=nums.map(rotCard).join('');
@@ -1076,7 +1077,7 @@ function fillCfg(cfg){
   $('cfgCars').insertAdjacentHTML('beforeend',`<datalist id="dl-models">${modelNames().map(m=>`<option value="${esc(m)}">`).join('')}</datalist>`);
   $('clsSrc').value=r.classes?.source||'iracing';$('clsRows').innerHTML=(r.classes?.list||[]).map(clsRow).join('');
   $('limUnit').value=r.drivers?.unit||'laps';$('limRows').innerHTML=(r.drivers?.limits||[]).map(limRow).join('');
-  $('incLim').value=r.incidentLimit??'';{const il=S.session?.incLim;$('incLim').placeholder=il>0?'iRacing: '+il:il===0?'iRacing: rajaton':'';$('incLim').title=il>0?'iRacingin palvelimen raja ('+il+') on käytössä; tämä kenttä on varalla, kun Bridge ei ole yhteydessä':il===0?'iRacingin palvelimella ei ole rajaa; tämä raja (esim. sarjan sääntö) on käytössä':''}$('frLim').value=r.fastRepairs??'';$('scOn').value=String(!!r.safetyCar);$('swapNote').value=r.swapNote||'';$('swMode').value=(cfg?.rules||{}).swapMode||'';
+  $('incLim').value=r.incidentLimit??'';{const il=S.session?.incLim;$('incLim').placeholder=il>0?'iRacing: '+il:il===0?'iRacing: rajaton':'ei rajaa';$('incLim').title=il>0?'iRacingin palvelimen raja ('+il+') on käytössä; tämä kenttä on varalla, kun Bridge ei ole yhteydessä':il===0?'iRacingin palvelimella ei ole rajaa; tämä raja (esim. sarjan sääntö) on käytössä':''}$('frLim').value=r.fastRepairs??'';$('scOn').value=String(!!r.safetyCar);$('swapNote').value=r.swapNote||'';$('swMode').value=(cfg?.rules||{}).swapMode||'';
   $('usLim').value=Sorsa.dec(r.coach.usLimit);$('pushD').value=Sorsa.dec(r.coach.pushDelta);
   $('cfgFc').value=(cfg?.forecast||[]).map(x=>x.join(' ')).join('\n');$('cfgMsg').textContent='';
 }
