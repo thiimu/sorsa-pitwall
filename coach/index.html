@@ -39,7 +39,7 @@ main.wrap{padding-block:16px 40px}.grid{display:grid;grid-template-columns:minma
 .kp div{background:var(--panel);padding:9px 12px}.kp div:first-child{grid-column:span 2}.kp span{display:block;font-size:12px;color:var(--mut)}.kp b{font:600 22px "Barlow Condensed",sans-serif}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px}.panel h3{margin-bottom:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.panel h3 small{font:400 13px Barlow,sans-serif;color:var(--mut)}
 .sb{display:grid;grid-template-columns:34px minmax(0,1fr) 62px minmax(0,130px);gap:8px;align-items:center;font-size:13px;margin:5px 0}.sb .t{height:14px;background:var(--zone);border-radius:3px;position:relative}.sb .t i{position:absolute;top:0;bottom:0;border-radius:3px}
-.sb .who{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.duohead .dh{display:flex;justify-content:space-between;font-size:12px;font-weight:600}.sb .who{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fig{position:relative;min-height:110px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}td{font-family:"Barlow Condensed",sans-serif;font-size:16px}th{font-weight:500;color:var(--mute);font-size:12px;vertical-align:bottom}td:first-child,th:first-child{text-align:left}.scroll{overflow-x:auto}
 td.best{color:var(--good);font-weight:600}
@@ -72,7 +72,7 @@ td.best{color:var(--good);font-weight:600}
 <h3 style="margin:14px 0 4px">Reilu vertailu</h3><p class="note" id="fairNote">Kuskien vauhti samoissa olosuhteissa: bensamäärä, renkaiden ikä ja radan lämpö on huomioitu kierrosaikamallilla (sama kuin Pitwallin Ka korj.).</p><div class="scroll"><table id="fair"></table></div></section>
 <section><h2>Osuusajat, mediaani</h2><p class="note">Vihreä = tiimin paras kyseisellä osuudella. T1–T9 ovat jarrutusalueita (oma numerointi, ei radan virallinen).</p><div class="scroll"><table id="sec"></table></div></section>
 <section><h2>Missä aika menee tiimin parhaaseen</h2><div class="chips" id="dsel" role="group" aria-label="Kuski"></div><div id="gap"></div></section>
-<section><h2 id="cmph">Vertailu</h2><p class="note" id="cmpsum"></p><div class="duo2"><div><h3>Stinteittäin (molemmilla puhdas kierros)</h3><div class="scroll"><table id="cmpst"></table></div></div><div><h3>Pitit (aikahäviö: sisään- ja ulostulokierros miinus 2 × normaali kierros)</h3><div class="scroll"><table id="cmppit"></table></div></div></div><h3 style="margin-top:14px">Osuudet, mediaanien ero (positiivinen = hitaampi)</h3><div id="cmpsec"></div></section>
+<section><h2 id="cmph">Vertailu</h2><p class="note" id="cmpsum"></p><div class="duo2"><div><h3>Stinteittäin (molemmilla puhdas kierros)</h3><div class="scroll"><table id="cmpst"></table></div></div><div><h3>Pitit (aikahäviö: sisään- ja ulostulokierros miinus 2 × normaali kierros)</h3><div class="scroll"><table id="cmppit"></table></div></div></div><h3 style="margin-top:14px">Osuudet: kumpi on nopeampi (tyypillinen osuusaika)</h3><div id="cmpsec"></div></section>
 <section><h2>Kierrosajat kisan aikana</h2><div class="key" id="lkey"></div><div class="fig" id="racefig" style="min-height:340px"></div></section>
 </main>
 <script>
@@ -89,7 +89,12 @@ const CR=()=>Sorsa.rulesOf(S.cfg).coach;
 const NS=()=>{for(const c of Object.values(D.cars))for(const l of c.laps)if(l.seg)return l.seg.length;return 9};
 const upto=c=>(D.cars[c]?.laps||[]).filter(l=>l.te<=T);
 const lapN=(c,n)=>(D.cars[c]?.laps||[]).find(l=>l.n==n&&l.te<=T);
-const label=c=>{const x=D.cars[c];if(!x)return '#'+c;const l=upto(c).at(-1);return '#'+c+' '+x.team+(l?' · '+l.d:'')};
+const label=c=>{const x=D.cars[c];if(!x)return '#'+c;const l=upto(c).at(-1);return '#'+c+' '+x.team+(l&&l.d!==x.team?' · '+l.d:'')};
+const who=c=>{const l=upto(c).at(-1);return l&&l.d?l.d.split(' ').slice(-1)[0]:'#'+c};   // sukunimi (palkkien suunta ja rivit)
+/* Kahden auton osuusvertailu nimetyillä puolilla: vasemmalle oma auto nopeampi, oikealle vertailuauto nopeampi */
+function duoBars(ds,a,b,ca,cb){const mx=Math.max(0.05,...ds.map(v=>Math.abs(v||0))),hi=ds.indexOf(Math.max(...ds));
+ return `<div class="sb duohead"><span></span><div class="dh"><span style="color:${ca}">← ${esc(a)} nopeampi</span><span style="color:${cb}">${esc(b)} nopeampi →</span></div><span></span><span></span></div>`+
+  ds.map((v,k)=>v==null||isNaN(v)?'':`<div class="sb"><span>T${k+1}</span><div class="t"><i style="left:${v<0?50+v/mx*50:50}%;width:${Math.abs(v)/mx*50}%;background:${v<0?ca:cb}${k==hi&&v>0.02?`;box-shadow:0 0 0 2px ${css('--ease')}`:''}"></i><i style="left:50%;width:1px;background:${css('--rule')}"></i></div><span class="num" style="text-align:right">${f2(Math.abs(v),3)}</span><span class="who" style="color:${Math.abs(v)<0.005?css('--mut'):v<0?ca:cb}">${Math.abs(v)<0.005?'tasan':esc(v<0?a:b)}${k==hi&&v>0.02?' · suurin ero':''}</span></div>`).join('')}
 
 /* ---------- data: demo-tiedosto tai Firebase ---------- */
 function fromDemo(J){const F=J.fields;D={team:J.team,tend:J.tend,cars:{}};
@@ -206,8 +211,11 @@ function ana(S2){
   $('cmpsum').innerHTML=c.nb?`Ero kisan alusta: <b>${sg(c.tot,1)} s</b> (positiivinen = hitaampi). Radalla puhtailla kierroksilla ${sg(c.track,1)} s, pittikierroksilla ${sg(c.pit,1)} s, kierroksella 1 ${sg(c.first,1)} s`+(Math.abs(c.other)>=0.5?`, muut (offtrack- tai puuttuvat kierrokset) ${sg(c.other,1)} s`:'')+'.':'Ei vielä yhteisiä kierroksia.';
   $('cmpst').innerHTML='<thead><tr><th>Kierrokset</th><th>Krs</th><th>Ero s</th><th>s/krs</th></tr></thead><tbody>'+c.st.map(x=>`<tr><td>${x.a}–${x.b}</td><td class="num">${x.k}</td><td class="num">${sg(x.d,1)}</td><td class="num">${sg(x.d/x.k)}</td></tr>`).join('')+'</tbody>';
   const so=stops(car),sr=stops(rival),n=Math.max(so.length,sr.length);
-  $('cmppit').innerHTML='<thead><tr><th>Pitti</th><th>Sinä</th><th>Vertailuauto</th><th>Ero</th></tr></thead><tbody>'+[...Array(n)].map((_,i)=>{const a=so[i],b=sr[i];return `<tr><td>${i+1}.</td><td class="num">${a?`krs ${a.lap} · ${a.loss!=null?f2(a.loss,1):'?'} s`:'—'}</td><td class="num">${b?`krs ${b.lap} · ${b.loss!=null?f2(b.loss,1):'?'} s`:'—'}</td><td class="num">${a&&b&&a.loss!=null&&b.loss!=null?sg(a.loss-b.loss,1)+' s':''}</td></tr>`}).join('')+'</tbody>';
-  $('cmpsec').innerHTML=c.sec?bars(c.sec,c.sec.indexOf(Math.max(...c.sec))):'<p class="note">Ei vielä tarpeeksi yhteisiä kierroksia.</p>'}
+  $('cmppit').innerHTML=`<thead><tr><th>Pitti</th><th>#${esc(car)}</th><th>#${esc(rival)}</th><th>Ero</th></tr></thead>`+'<tbody>'+[...Array(n)].map((_,i)=>{const a=so[i],b=sr[i];return `<tr><td>${i+1}.</td><td class="num">${a?`krs ${a.lap} · ${a.loss!=null?f2(a.loss,1):'?'} s`:'—'}</td><td class="num">${b?`krs ${b.lap} · ${b.loss!=null?f2(b.loss,1):'?'} s`:'—'}</td><td class="num">${a&&b&&a.loss!=null&&b.loss!=null?sg(a.loss-b.loss,1)+' s':''}</td></tr>`}).join('')+'</tbody>';
+  const na=who(car),nb=who(rival),ca=css('--d0'),cb=css('--d3'),fast=x=>Math.abs(x)<0.005?'tasan':`${esc(x<0?na:nb)} ${f2(Math.abs(x),2)} s/krs nopeampi`;
+  const ssum=c.sec?c.sec.reduce((x,y)=>x+(y||0),0):null,lap=c.st.length?c.st.reduce((x,y)=>x+y.d,0)/c.st.reduce((x,y)=>x+y.k,0):null;
+  $('cmpsec').innerHTML=c.sec?duoBars(c.sec,na,nb,ca,cb)+`<p class="note" style="margin-top:8px">Osuuksien tyypilliset ajat yhteensä: <b>${fast(ssum)}</b>.`+
+   (lap!=null?` Toteutunut kierrosero (puhtaat kierrokset): <b>${fast(lap)}</b>.`+(Math.sign(lap)!==Math.sign(ssum)&&Math.abs(lap-ssum)>0.05?` Ero johtuu yksittäisistä hitaista osuuksista (liikenne, virheet): osuuksissa käytetään mediaania, kierrosajassa kaikki.`:''):'')+'</p>':'<p class="note">Ei vielä tarpeeksi yhteisiä kierroksia.</p>'}
  const lk=[...DRV.map(d=>({d,c:css(DC(d))}))];if(rival&&D.cars[rival])lk.push({d:label(rival),c:css('--mute')});
  $('lkey').innerHTML=lk.map(x=>`<span><span class="dot" style="background:${x.c}"></span>${esc(x.d)}</span>`).join('');
  const host=$('racefig'),W=host.clientWidth,H=host.clientHeight,m={l:64,r:12,t:10,b:28};
