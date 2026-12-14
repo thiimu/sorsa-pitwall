@@ -341,6 +341,40 @@ async def main():
         req('PATCH', f'/e/{K2}/d/config/cars', {'44': {'crew': 'Purple4 Las Palmas', 'drivers': ['Jan Ülle', 'B Kuski'], 'tank': 60, 'lap': 104.4, 'fpl': 1.09}}); await pw.wait_for_timeout(900)
         fs = await pw.evaluate("()=>{const p=PL.pastStints('44'),r=PL.buildPlan('44').rows.find(x=>x.cur);return{past:p.map(x=>x.laps),done:r&&r.done,laps:r&&r.laps}}")
         check(fs['past'] == [50, 13] and fs['done'] == 17 and fs['laps'] <= 55 - 17 + 1, 'E toisen auton (ei omaa Bridgeä) pitit ja stintti kenttädatasta', json.dumps(fs))
+        # irl-aika palvelimen kellosta: katsojan selaimen kello 10 min pielessä ei siirrä irl-aikoja
+        import re as _re
+        sk = await b.new_page(viewport={'width': 1440, 'height': 900}); e6 = []
+        sk.on('pageerror', lambda e: e6.append(str(e)[:200]))
+        await sk.add_init_script("(()=>{const O=Date,off=600000;class D extends O{constructor(...a){if(a.length)super(...a);else super(O.now()+off)}static now(){return O.now()+off}};window.Date=D})()")
+        await sk.goto(SITE + '/#k=' + K2); await sk.wait_for_timeout(2000)
+        for _ in range(4):
+            req('PATCH', f'/e/{K2}/d/session', {'ts': time.time()}); await sk.wait_for_timeout(300)
+        await sk.evaluate("()=>document.querySelector('[data-view=plan]').click()"); await pw.evaluate("()=>document.querySelector('[data-view=plan]').click()"); await sk.wait_for_timeout(800)
+        CUR = "()=>{const r=document.querySelector('#plans table.uni tbody td.cur')?.closest('tr');return r?r.innerText:''}"
+        ta, tb = await pw.evaluate(CUR), await sk.evaluate(CUR)
+        ma, mb = _re.search(r'irl (\d{1,2})\.(\d{2})', ta), _re.search(r'irl (\d{1,2})\.(\d{2})', tb)
+        dm = abs((int(ma[1]) * 60 + int(ma[2])) - (int(mb[1]) * 60 + int(mb[2]))) % 1440 if ma and mb else 99
+        check(min(dm, 1440 - dm) <= 1 and not e6, 'O irl-aika palvelimen ajasta (selaimen kello 10 min pielessä)', f'{ma and ma[0]} / {mb and mb[0]} {e6[:1]}')
+        await sk.close()
+        await pw.evaluate("()=>document.querySelector('[data-view=race]').click()")
+        # incident-raja: iRacingin "unlimited" (0) ei ohita Asetusten rajaa; palvelimen raja voittaa, kun se on luku
+        req('PATCH', f'/e/{K2}/d/config/rules', {'incidentLimit': 50}); req('PATCH', f'/e/{K2}/d/session', {'incLim': 0, 'ts': time.time()}); req('PATCH', f'/e/{K2}/d/cars/54', {'inc': 45, 'ts': time.time()})
+        await pw.wait_for_timeout(1000)
+        check('incidentit 45/50' in await pw.inner_text('body'), 'N incident-raja: iRacingin unlimited ei ohita Asetusten rajaa (sarjan sääntö)')
+        req('PATCH', f'/e/{K2}/d/session', {'incLim': 40, 'ts': time.time()}); await pw.wait_for_timeout(1000)
+        check('incident-raja täynnä (45/40)' in await pw.inner_text('body'), 'N incident-raja: iRacingin palvelimen raja voittaa, kun siellä on raja')
+        # uusi auto: ilmoitus vain Bridgestä, joka on ajanut autolla (ei ajamattoman koneen omaa harjoitusautoa)
+        BR = f'/e/{K2}/d/bridges/THIIMU'
+        req('PUT', BR, {'v': '3.14', 'machine': 'THIIMU', 'ts': time.time(), 'car': '98', 'driving': False}); await pw.wait_for_timeout(1000)
+        n0 = 'autosta #98' in await pw.inner_text('body')
+        req('PATCH', BR, {'driving': True, 'ts': time.time()}); await pw.wait_for_timeout(1000)
+        n1 = 'autosta #98' in await pw.inner_text('body')
+        req('PATCH', BR, {'driving': False, 'ts': time.time()}); await pw.wait_for_timeout(1000)
+        n2 = 'autosta #98' in await pw.inner_text('body')
+        check(not n0 and n1 and n2, 'N auton lisäysilmoitus vain ajaneesta Bridgestä, pysyy varikolla', f'ei ajanut {n0}, ajaa {n1}, varikolla {n2}')
+        await pw.evaluate("()=>{document.getElementById('repDlg')?.close();document.querySelector('[data-addcar=\"98\"]').click()}"); await pw.wait_for_timeout(800)
+        check('98' in (req('GET', f'/e/{K2}/d/config/cars') or {}), 'N Lisää tiimin autoksi lisää auton Asetuksiin')
+        req('DELETE', BR)
         check(not e3, 'E Pitwall: ei JS-virheitä', '; '.join(e3[:2]))
         await b.close()
     print(f'\n{len(FAILS)} virhettä' if FAILS else '\nKaikki e2e-testit OK')

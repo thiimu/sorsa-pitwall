@@ -60,11 +60,15 @@
     SW = false;
     try {
       if (!window.SharedWorker || !CORE_DIR || /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !/sorsa\.test/.test(location.host)) return SW;
-      const w = new SharedWorker(CORE_DIR + 'sorsa-stream-worker.js?v=1', { name: 'sorsa-stream' });
+      const w = new SharedWorker(CORE_DIR + 'sorsa-stream-worker.js?v=2', { name: 'sorsa-stream-2' });
       w.port.onmessage = e => { const m = e.data || {}; if (m.hello) { SWOK = true; return }
         for (const sub of swSubs[m.url] || []) { if (m.status !== undefined) sub.status(m.status, m.txt); else sub.apply(m) } };
       w.port.start(); SW = w;
-      setInterval(() => { try { w.port.postMessage({ op: 'ping' }) } catch (e) {} }, 10000);
+      // elonmerkki tilauksineen: työntekijä liittää takaisin, jos se on ehtinyt pudottaa jäädytetyn välilehden
+      const ping = () => { try { w.port.postMessage({ op: 'ping', urls: Object.keys(swSubs) }) } catch (e) {} };
+      setInterval(ping, 10000);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') ping() });
+      addEventListener('pageshow', ping); document.addEventListener('resume', ping);
       addEventListener('pagehide', () => { for (const u of Object.keys(swSubs)) try { w.port.postMessage({ op: 'unsub', url: u }) } catch (e) {} });
     } catch (e) { SW = false }
     return SW;
@@ -175,7 +179,7 @@
     delete st._demo;
     return st;
   }
-  const BRIDGE_VERSION = '3.13';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
+  const BRIDGE_VERSION = '3.14';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
   const vnum = v => String(v || '0').split('.').map(Number).reduce((a, x, i) => a + (x || 0) / Math.pow(100, i), 0);
   const isOnline = cfg => !!(cfg && cfg.type === 'online');
 
@@ -320,7 +324,7 @@
       const c = (st.cars && st.cars[num]) || {}, me = rows.find(r => String(r.num) === num), fpl = c.fpl || c.fplEst;
       const lf = c.fuel != null && fpl ? c.fuel / fpl : null;
       if (lf != null && !c.onPit) { if (lf < 1.5) out.push({ lv: 3, car: num, t: 'Pittiin tällä kierroksella', k: 'fuel' }); else if (lf < 2.5) out.push({ lv: 2, car: num, t: 'Pitti seuraavalla kierroksella', k: 'fuel' }) }
-      /* incident-raja: iRacingin palvelimen raja ensin, varoitus vain kisassa */ const ss0 = (st && st.session) || {}, lim = ss0.incLim != null ? ss0.incLim : R.incidentLimit; if (lim > 0 && c.inc != null && (!ss0.type || /race/i.test(ss0.type))) { if (c.inc >= lim) out.push({ lv: 3, car: num, t: `Incident-raja täynnä (${c.inc}/${lim})`, k: 'inc' }); else if (c.inc >= lim * 0.8) out.push({ lv: 2, car: num, t: `Incidentit ${c.inc}/${lim}`, k: 'inc' }) }
+      /* incident-raja: iRacingin palvelimen raja, jos siellä on raja; "unlimited" (0) ei ohita Asetusten rajaa (esim. sarjan sääntö). Varoitus vain kisassa */ const ss0 = (st && st.session) || {}, lim = ss0.incLim > 0 ? ss0.incLim : R.incidentLimit; if (lim > 0 && c.inc != null && (!ss0.type || /race/i.test(ss0.type))) { if (c.inc >= lim) out.push({ lv: 3, car: num, t: `Incident-raja täynnä (${c.inc}/${lim})`, k: 'inc' }); else if (c.inc >= lim * 0.8) out.push({ lv: 2, car: num, t: `Incidentit ${c.inc}/${lim}`, k: 'inc' }) }
       const sw = ((st.drivers && st.drivers[num] && st.drivers[num].swaps) || []).filter(Boolean).slice().sort((a, b) => a.lap - b.lap), cur = sw[sw.length - 1];
       const nD = ((st.config.cars[num] || {}).drivers || []).length || 1, L = driverLimits(R, nD, c.avg3 || c.avg5 || 120, (st.session && st.session.len > 0 && st.session.len < 604800 ? st.session.len : (st.config && st.config.raceLen) || 0)), laps = c.laps != null ? c.laps : me ? me.laps : 0;
       if (cur && isFinite(L.lc)) { const left = L.lc - Math.max(0, laps - cur.lap); if (left <= 0) out.push({ lv: 3, car: num, t: `${cur.name}: ajoraja täynnä, vaihto tässä pitissä`, k: 'drv' }); else if (left <= 3) out.push({ lv: 2, car: num, t: `${cur.name}: ${left} krs ajorajaan`, k: 'drv' }) }

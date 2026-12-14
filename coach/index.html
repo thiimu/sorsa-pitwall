@@ -3,9 +3,9 @@
 <title>Sorsa Coach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.13">
-<script src="../core/sorsa-core.js?v=3.13"></script>
-<script src="../core/sorsa-models.js?v=3.13"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.14">
+<script src="../core/sorsa-core.js?v=3.14"></script>
+<script src="../core/sorsa-models.js?v=3.14"></script>
 <style>
 :root{--zone:var(--panel2);--rule:var(--line);--mut:var(--mute);--grid:var(--line);--good:var(--ok);--strip:var(--acc);--push:var(--ok);--hold:var(--panel2);--ease:var(--warn);--pit:var(--mute)}
 h2{font-size:22px}h3{font-size:20px}
@@ -228,7 +228,8 @@ function live(S2){
  const rv=rival&&D.cars[rival];$('rvname').textContent=rv?label(rival):'';
  if(rv){const ga=gapAt(car,rival),R=upto(rival),rl=R.filter(clean).slice(-3),g10=ga?(()=>{const A=upto(car).filter(l=>l.n<=ga.n-10).at(-1);if(!A)return null;const b=R.find(l=>l.n==A.n);return b?A.te-b.te:null})():null;
   const ka=k3.length==3?mean(k3.map(l=>l.lt)):null,kb=rl.length==3?mean(rl.map(l=>l.lt)):null;
-  $('rvkp').innerHTML=[['Ero',ga?(ga.g>=0?'+':'−')+f2(Math.abs(ga.g),1)+' s':'—'],['10 krs muutos',g10!=null&&ga?sg(ga.g-g10,1)+' s':'—'],['Ka 3 krs',kb?fl(kb):'—'],['Ka 3 ero',ka&&kb?sg(ka-kb):'—'],['Stintti',stintNow(car)+' / '+stintNow(rival)]].map(([a,b])=>`<div><span>${a}</span><b class="num">${b}</b></div>`).join('')+`<div style="grid-column:1/-1"><span>Ero: positiivinen = olet perässä samalla kierroksella. Stintti: oma / vertailuauto, kierroksia viime pitistä.</span></div>`;
+  const prac=!!S.session?.type&&!/race/i.test(S.session.type);   // harjoituksessa autojen kokonaisaikojen ero ei kerro mitään
+  $('rvkp').innerHTML=[['Ero',prac?'vain kisassa':ga?(ga.g>=0?'+':'−')+f2(Math.abs(ga.g),1)+' s':'—'],['10 krs muutos',prac?'—':g10!=null&&ga?sg(ga.g-g10,1)+' s':'—'],['Ka 3 krs',kb?fl(kb):'—'],['Ka 3 ero',ka&&kb?sg(ka-kb):'—'],['Stintti',stintNow(car)+' / '+stintNow(rival)]].map(([a,b])=>`<div><span>${a}</span><b class="num">${b}</b></div>`).join('')+`<div style="grid-column:1/-1"><span>Ero: positiivinen = olet perässä samalla kierroksella. Stintti: oma / vertailuauto, kierroksia viime pitistä.</span></div>`;
   const RB=new Map(R.map(l=>[l.n,l])),pairs=cl.slice(-3).map(l=>[l,RB.get(l.n)]).filter(([a,b])=>b&&clean(b));
   const ds=pairs.length?[...Array(NS())].map((_,k)=>mean(pairs.map(([a,b])=>a.seg[k]-b.seg[k]))):null;
   $('rvbars').innerHTML=ds?`<p class="note" style="margin:0 0 4px">Ka 3 krs osuuksittain, sinä vs. vertailuauto samoilla kierroksilla</p>`+bars(ds,ds.indexOf(Math.max(...ds))):'<p class="note">Ei vielä yhteisiä puhtaita kierroksia.</p>';

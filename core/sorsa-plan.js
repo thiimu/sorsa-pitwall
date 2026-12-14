@@ -131,7 +131,7 @@
       return laps === 0 && ss.len > 0 && ss.remain != null && ss.remain < 1200 && ss.remain < ss.len - 600 }   // vanhempi Bridge: gridin lähtölaskenta
     /* Oikea kellonaika (irl): erotus simun kellosta selaimen paikalliseen kelloon. Kisan aikana Bridgen datasta (sama hetki molemmilla kelloilla),
        ennen kisaa Asetusten "Kisan alku (oikea aika)" -kentästä, tai jos kisan alkua ei ole asetettu, harjoituksen kellosta (suunnitelma alkaa nyt). */
-    function realOff() { const S = St(), ss = S.session || {}, now = Sorsa.now(), d = new Date(), loc = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(), st = startTod();
+    function realOff() { const S = St(), ss = S.session || {}, now = Sorsa.now(), d = new Date(now * 1000), loc = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(), st = startTod();
       const nowTod = ss.tod != null && ss.ts ? ss.tod + (now - ss.ts) : null, pre = preRace();
       if (!pre && nowTod != null) return loc - nowTod;
       const m = String(S.config?.startReal || '').match(/^(\d{1,2})[:.](\d{2})$/); if (m && pre) return (+m[1]) * 3600 + (+m[2]) * 60 - (st ?? nowTod ?? 14 * 3600);   // sama alku kuin timing()

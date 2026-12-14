@@ -47,6 +47,9 @@ async def main():
     core = open(os.path.join(ROOT, "core", "sorsa-core.js"), encoding="utf-8").read()
     check(f"BRIDGE_VERSION = '{ver}'" in core, "Bridgen versio = Pitwallin odottama versio", ver)
     check(True, "Bridge kääntyy (py_compile)")
+    import subprocess as _sp
+    st = _sp.run([sys.executable, os.path.join(ROOT, "bridge", "sorsa_bridge.py"), "--selftest"], capture_output=True, text=True, timeout=120)
+    check(st.returncode == 0 and "KÄYNNISTYSTESTI OK" in st.stdout, "Bridge: käynnistystesti (--selftest)", (st.stdout + st.stderr)[-400:])
     serve()
     async with async_playwright() as p:
         b = await p.chromium.launch()

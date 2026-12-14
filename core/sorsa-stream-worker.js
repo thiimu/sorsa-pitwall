@@ -33,21 +33,28 @@ function drop(url, port) {
   const s = S[url]; if (!s) return; s.ports.delete(port);
   if (!s.ports.size) { s.es && s.es.close(); delete S[url] }
 }
+function sub(port, url) {
+  let s = S[url];
+  if (!s) { s = S[url] = { ports: new Map(), state: null, ok: null, txt: '' }; open(url) }
+  s.ports.set(port, Date.now());
+  if (s.state !== null) port.postMessage({ url, type: 'put', path: '/', data: s.state });   // uusi tai palaava välilehti saa nykytilan heti
+  if (s.ok !== null) port.postMessage({ url, status: s.ok, txt: s.txt });
+}
 onconnect = e => {
-  const port = e.ports[0], mine = new Set();
+  const port = e.ports[0];
   port.onmessage = m => {
-    const { op, url } = m.data || {};
-    if (op === 'sub') {
-      let s = S[url];
-      if (!s) { s = S[url] = { ports: new Map(), state: null, ok: null, txt: '' }; open(url) }
-      s.ports.set(port, Date.now()); mine.add(url);
-      if (s.state !== null) port.postMessage({ url, type: 'put', path: '/', data: s.state });   // uusi välilehti saa nykytilan heti
-      if (s.ok !== null) port.postMessage({ url, status: s.ok, txt: s.txt });
-    } else if (op === 'unsub') { drop(url, port); mine.delete(url) }
-    else if (op === 'ping') { for (const u of mine) if (S[u]) S[u].ports.set(port, Date.now()) }
+    const { op, url, urls } = m.data || {};
+    if (op === 'sub') sub(port, url);
+    else if (op === 'unsub') drop(url, port);
+    else if (op === 'ping') {
+      // Elonmerkki kertoo välilehden tilaukset. Jos välilehti on pudotettu (selain jäädytti taustavälilehden),
+      // se liitetään takaisin ja saa nykytilan, joten näkymä ei jää hiljaa vanhaan dataan.
+      for (const u of urls || []) { const s = S[u]; if (s && s.ports.has(port)) s.ports.set(port, Date.now()); else sub(port, u) }
+    }
   };
   port.start();
   port.postMessage({ hello: 1 });
 };
-/* suljetut välilehdet (ei elonmerkkiä 40 s): pois, ja striimi kiinni kun kukaan ei kuuntele */
-setInterval(() => { const now = Date.now(); for (const [url, s] of Object.entries(S)) for (const [p, t] of s.ports) if (now - t > 40000) drop(url, p) }, 10000);
+/* Suljetut välilehdet pois, ja striimi kiinni kun kukaan ei kuuntele. Raja on väljä (3 min), koska selain ajaa
+   taustavälilehden ajastimia harvoin (Chrome kerran minuutissa); suljettu välilehti ilmoittaa itse lähdöstään (pagehide). */
+setInterval(() => { const now = Date.now(); for (const [url, s] of Object.entries(S)) for (const [p, t] of s.ports) if (now - t > 180000) drop(url, p) }, 10000);

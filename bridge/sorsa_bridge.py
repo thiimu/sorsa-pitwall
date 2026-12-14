@@ -614,7 +614,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.13"
+VERSION = "3.14"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -1821,15 +1821,20 @@ class WheelButton:
     def __init__(self, pusher, cfg):
         self.p, self.cfg, self.btn = pusher, cfg, cfg.get("ratin_nappi")
 
-    def run(self):
+    @staticmethod
+    def joy():
+        """Windowsin peliohjainrajapinta: (ctypes, JOYINFOEX-rakenne, joyGetPosEx). Erillään, jotta käynnistystesti voi kokeilla sen."""
         import ctypes
         from ctypes import wintypes
 
         class JI(ctypes.Structure):
             _fields_ = [(n, wintypes.DWORD) for n in ("dwSize", "dwFlags", "dwXpos", "dwYpos", "dwZpos", "dwRpos", "dwUpos",
                                                        "dwVpos", "dwButtons", "dwButtonNumber", "dwPOV", "dwReserved1", "dwReserved2")]
+        return ctypes, JI, ctypes.windll.winmm.joyGetPosEx
+
+    def run(self):
         try:
-            jg = ctypes.windll.winmm.joyGetPosEx
+            ctypes, JI, jg = self.joy()
         except Exception:
             return
         prev, seen = {}, None
@@ -1877,6 +1882,142 @@ def start_overlay(cfg):
         print(f" Sorsa Overlayn käynnistys epäonnistui: {e}")
 
 
+def selftest():
+    """Käynnistystesti: GitHub ajaa valmiin exen näin ennen julkaisua. Ajaa tärkeimmät koodipolut ilman iRacingia ja
+    oikeaa kisaa (synteettinen kolmen auton kisa), joten paketoinnista puuttuva moduuli tai tiedosto näkyy ennen kuin exe on rigillä."""
+    fails = []
+
+    def chk(name, fn):
+        try:
+            r = fn()
+            print(f" OK     {name}" + (f": {r}" if r else ""), flush=True)
+        except Exception:
+            fails.append(name)
+            print(f" VIRHE  {name}", flush=True)
+            traceback.print_exc()
+
+    n = 3
+
+    class Fake:
+        name = "selftest"
+
+        def __init__(self):
+            self.t, self.row = 0.0, {}
+            drivers = [{"CarIdx": i, "CarNumber": str(50 + i), "UserName": f"Kuski {i}", "TeamName": f"Tiimi {i}",
+                        "CarScreenName": "Dallara P217", "CarClassID": 1, "CarClassShortName": "LMP2", "IsSpectator": 0,
+                        "CarIsPaceCar": 0} for i in range(n)]
+            self._info = {"WeekendInfo": {"TrackID": 349, "TrackLength": "4.66 km", "TrackDisplayName": "Selftest",
+                                          "SubSessionID": 1, "SessionID": 1, "WeekendOptions": {"IncidentLimit": "unlimited"}},
+                          "SessionInfo": {"Sessions": [{"SessionNum": 0, "SessionType": "Race", "SessionName": "RACE",
+                                                        "SessionTime": "21600.0000 sec", "SessionLaps": "unlimited"}]},
+                          "DriverInfo": {"DriverCarIdx": 0, "DriverCarFuelMaxLtr": 75, "DriverCarMaxFuelPct": 1, "Drivers": drivers}}
+
+        def ok(self):
+            return True
+
+        def freeze(self):
+            self.t += 0.5
+            t, lt = self.t, [100.0 + i for i in range(n)]
+            done = [int(t // x) for x in lt]
+            pct = [(t / x) % 1.0 for x in lt]
+            self.row = {"SessionTime": t, "SessionNum": 0, "SessionState": 4, "SessionTimeRemain": 21600 - t,
+                        "CarIdxLapDistPct": pct, "CarIdxLapCompleted": done, "CarIdxLap": [d + 1 for d in done],
+                        "CarIdxOnPitRoad": [False] * n, "CarIdxTrackSurface": [3] * n, "CarIdxPosition": [1 + i for i in range(n)],
+                        "CarIdxClassPosition": [1 + i for i in range(n)], "CarIdxLastLapTime": lt, "CarIdxBestLapTime": lt,
+                        "PlayerCarIdx": 0, "IsOnTrack": True, "IsSpectator": False, "FuelLevel": 70 - t * 0.028,
+                        "Lap": done[0] + 1, "LapCompleted": done[0], "LapDistPct": pct[0], "Speed": 46.6,
+                        "PlayerCarTeamIncidentCount": 0, "SessionFlags": 0}
+
+        def get(self, k, d=None):
+            v = self.row.get(k)
+            return d if v is None else v
+
+        def info(self):
+            return self._info
+
+    def files():
+        for rel in ("planner/index.html", "core/sorsa-core.js", "core/sorsa-plan.js"):
+            for base in (BUNDLE, HERE, os.path.join(HERE, "..")):
+                if os.path.exists(os.path.join(base, *rel.split("/"))):
+                    break
+            else:
+                raise FileNotFoundError(rel)
+
+    def iracing():
+        if os.name != "nt":
+            return "ohitettu (ei Windows)"
+        if irsdk is None:
+            raise ImportError("pyirsdk puuttuu paketista")
+        return "iRacing käynnissä" if LiveSource().ok() else "iRacing ei käynnissä (odotettu)"
+
+    def payload():
+        src, tr, field = Fake(), Tracker(), Field()
+        for k in range(400):
+            p = build_payload(src, tr, k, field, None, None)
+        if not p.get("connected") or len(p.get("field") or []) != n:
+            raise AssertionError(f"kenttä puuttuu: {len(p.get('field') or [])} autoa")
+        json.dumps(p)
+        return f"{len(p['field'])} autoa, {len(p.get('laps') or [])} omaa kierrosta"
+
+    def sectors():
+        src, s = Fake(), Sectors()
+        s.reset(349, 4660.0)
+        s.bm, s.src = None, None
+        s.set_bounds([1000.0, 2500.0, 3800.0], "selftest")
+        s.mini = {str(50 + i) for i in range(n)}
+        drv = src.info()["DriverInfo"]["Drivers"]
+        for _ in range(2600):
+            src.freeze()
+            s.step(src, drv, 0, True)
+        time.sleep(0.7)
+        src.freeze()
+        s.step(src, drv, 0, True)
+        recs = [r for _, r, _ in s.out]
+        seg, mini = sum(1 for r in recs if r.get("s")), sum(1 for r in recs if r.get("m"))
+        if not seg or not mini:
+            raise AssertionError(f"{len(recs)} kierrosta, osuusajat {seg}, minisektorit {mini}")
+        return f"{len(recs)} kierrosta, osuudet {seg}, minisektorit {mini}"
+
+    def pusher():
+        global DB_URL
+        DB_URL = "http://127.0.0.1:9"                  # ei oikeaa kisaa: lähetykset epäonnistuvat hiljaa
+        src, tr, field = Fake(), Tracker(), Field()
+        p = Pusher("selftest", 10, 2)
+        for k in range(300):
+            build_payload(src, tr, k, field, None, None)
+            p.step(src, src.info(), tr, field, 0)
+        return f"jonossa {len(p.q)} polkua"
+
+    def http():
+        import urllib.request
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        port = srv.server_address[1]
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as r:
+            body = r.read()
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/core/sorsa-core.js", timeout=5) as r:
+            core = r.read()
+        srv.shutdown()
+        if b"Sorsa" not in body or b"Sorsa" not in core:
+            raise AssertionError("Planner tai ydin puuttuu")
+        return f"Planner {len(body)} t, ydin {len(core)} t"
+
+    def wheel():
+        if os.name != "nt":
+            return "ohitettu (ei Windows)"
+        ctypes, JI, jg = WheelButton.joy()
+        info = JI()
+        info.dwSize, info.dwFlags = ctypes.sizeof(JI), 0x80
+        return f"ohjain 0: koodi {jg(0, ctypes.byref(info))}"
+
+    print(f" Sorsa Bridge v{VERSION}: käynnistystesti", flush=True)
+    for name, fn in (("tiedostot", files), ("iRacing-yhteys", iracing), ("kenttädata", payload), ("osuudet ja minisektorit", sectors),
+                     ("Pitwall-lähetys", pusher), ("paikallinen sivu", http), ("ratin nappi", wheel)):
+        chk(name, fn)
+    print(" KÄYNNISTYSTESTI " + ("OK" if not fails else "EPÄONNISTUI: " + ", ".join(fails)), flush=True)
+    sys.exit(1 if fails else 0)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Sorsa Bridge")
     ap.add_argument("ibt", nargs="?", help="Bridgen loki (.jsonl) tai IBT: raahaa exen päälle, niin se toistetaan ja lähetetään testikisaan")
@@ -1887,7 +2028,10 @@ def main():
     ap.add_argument("--alku", type=float, default=0, help="toistossa: aloita näin monen minuutin kohdalta")
     ap.add_argument("--port", type=int, default=PORT)
     ap.add_argument("--log", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--selftest", action="store_true", help="käynnistystesti ilman iRacingia (GitHub ajaa ennen julkaisua)")
     args = ap.parse_args()
+    if args.selftest:
+        selftest()
     if args.ibt and not args.replay:
         if not args.ibt.lower().endswith((".ibt", ".jsonl")):
             print(f"Tuntematon tiedosto: {args.ibt}. Raahaa exen päälle Bridgen loki (.jsonl lokit-kansiosta) tai .ibt-tiedosto.")

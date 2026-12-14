@@ -21,6 +21,10 @@ jobs:
         run: pip install pyirsdk pyyaml pyinstaller
       - name: Rakenna exe
         run: pyinstaller --onefile --name SorsaBridge --add-data "planner/index.html;planner" --add-data "core;core" --hidden-import yaml bridge/sorsa_bridge.py
+      - name: Käynnistystesti (exe ilman iRacingia; puuttuva moduuli tai tiedosto estää julkaisun)
+        env:
+          PYTHONIOENCODING: utf-8
+        run: ./dist/SorsaBridge.exe --selftest
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
