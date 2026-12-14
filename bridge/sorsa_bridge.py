@@ -1096,7 +1096,15 @@ def detect_sectors(samples, tl):
     for a, c in zip(mins, mins[1:] + [mins[0] + n]):
         j = max(range(a, c), key=lambda k: sm[k % n]) % n
         b.append(round(pts[j][0] * tl))
-    return sorted(b)
+    b = sorted(b)
+    out = []                                              # alle 150 m osuudet yhdistetään seuraavaan
+    for k, x in enumerate(b):
+        if out and x - out[-1] < 150:
+            continue
+        out.append(x)
+    if len(out) > 1 and out[0] + tl - out[-1] < 150:
+        out.pop()
+    return out
 
 
 class Sectors:

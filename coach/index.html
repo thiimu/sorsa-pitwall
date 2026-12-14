@@ -92,7 +92,12 @@ const CR=()=>Sorsa.rulesOf(S.cfg).coach;
 const CORNERS={
  349:[[.179,1],[.206,2],[.264,3],[.383,4],[.455,5],[.522,6],[.546,7],[.605,8],[.630,9],[.760,10],[.800,11],[.825,12],[.878,13],[.939,14]]   // Circuit de Barcelona-Catalunya GP (2023-)
 };
-function secInfo(){const tid=S.session?.tid,t=S.track?.[tid];if(!t||!Array.isArray(t.b)||!t.tl||t.b.length!==NS())return null;return{tid,b:t.b.map(x=>x/t.tl),C:CORNERS[tid]||null}}
+/* Alle 150 m osuudet yhdistetään seuraavaan (automaattinen tunnistus voi tehdä lyhyitä osuuksia suoralle). */
+function secGroups(){const tid=S.session?.tid,t=S.track?.[tid];if(!t||!Array.isArray(t.b)||!t.tl)return null;const b=t.b,n=b.length,G=[];let p=[];
+ for(let k=0;k<n;k++){p.push(k);const len=((b[(k+1)%n]-b[k])+t.tl)%t.tl;if(len>=150){G.push(p);p=[]}}if(p.length){if(G.length)G[G.length-1].push(...p);else G.push(p)}
+ return{tid,t,G,n}}
+const mergeSeg=s=>{const g=secGroups();if(!s||!g||s.length!==g.n)return s;return g.G.map(ks=>+ks.reduce((a,k)=>a+s[k],0).toFixed(3))};
+function secInfo(){const g=secGroups();if(!g||g.G.length!==NS())return null;return{tid:g.tid,b:g.G.map(ks=>g.t.b[ks[0]]/g.t.tl),C:CORNERS[g.tid]||null}}
 function secName(k){const I=secInfo();if(!I||!I.C)return 'O'+(k+1);const n=I.b.length,a=I.b[k],z=I.b[(k+1)%n],rel=p=>(p-a+1)%1,len=rel(z)||1;
  const cs=I.C.filter(c=>rel(c[0])<len).sort((x,y)=>rel(x[0])-rel(y[0])).map(c=>c[1]);
  if(cs.length)return cs.length==1?'T'+cs[0]:`T${cs[0]}–T${cs.at(-1)}`;
@@ -130,7 +135,7 @@ function driverAt(num,n,d,src){const sw=(src||S.drivers)?.[num]?.swaps;return sw
 let rbT=0;function rebuild(){clearTimeout(rbT);rbT=setTimeout(()=>{
  const rows=S.field?.rows||[],team=Object.keys(S.cfg?.cars||{});D={team:team.length?team:[],tend:0,cars:{},extra:{}};
  const sns=Object.keys(S.sec||{}).map(Number).sort((a,b)=>a-b),cur=S.session?.sn??sns.at(-1);
- const conv=(num,x,sn,hist)=>({n:x.n,te:x.te,lt:x.lt,seg:x.s&&x.s.length?x.s:null,pit:x.pit?1:0,tr:x.tr||0,u:S.secu?.[sn]?.[num]?.['l'+x.n],d:team.includes(num)?driverAt(num,x.n,x.d,hist):x.d,sn});
+ const conv=(num,x,sn,hist)=>({n:x.n,te:x.te,lt:x.lt,seg:x.s&&x.s.length?mergeSeg(x.s):null,pit:x.pit?1:0,tr:x.tr||0,u:S.secu?.[sn]?.[num]?.['l'+x.n],d:team.includes(num)?driverAt(num,x.n,x.d,hist):x.d,sn});
  for(const sn of sns){if(sn==cur)continue;const ty=S.secsess?.[sn]?.type||'';if(/race/i.test(ty))continue;
   for(const num of team){const L=S.sec[sn]?.[num];if(L)(D.extra[num]??=[]).push(...Object.values(L).filter(Boolean).map(x=>({...conv(num,x,sn,S.drivershist?.[sn]),ty})))}}
  $('stype').hidden=!S.session?.type;$('stype').textContent=S.session?.type||'';$('stype').classList.toggle('race',/race/i.test(S.session?.type||''));
@@ -228,7 +233,7 @@ function ana(S2){
  const s=S2[dsel];if(s&&ref.every(Boolean)){const ds=s.sm.map((v,k)=>v-ref[k].v),mx=Math.max(0.05,...ds),tot=ds.reduce((a,b)=>a+b,0);
   $('gap').innerHTML=`<p class="note">${esc(s.d)} häviää tiimin parhaille osuusajoille yhteensä <b>${f2(tot,2)} s/krs</b>. Suurimmat erot: ${ds.map((v,k)=>[v,k]).sort((a,b)=>b[0]-a[0]).slice(0,3).map(([v,k])=>`${esc(SN(k))} ${f2(v,3)} s (vs. ${esc(ref[k].d)})`).join(', ')}.</p>`+
   ds.map((v,k)=>`<div class="sb"><span>${esc(SN(k))}</span><div class="t"><i style="left:0;width:${Math.max(0,v)/mx*100}%;background:var(${DC(s.d)})"></i></div><span class="num" style="text-align:right">${sg(v,3)}</span></div>`).join('');
-  secMap('gapmap',k=>ds[k]>=mx*0.6&&ds[k]>0.02?css('--warn'):ds[k]>0.02?css('--d1'):css('--mute'))}else{$('gap').innerHTML='<p class="note">Ei vielä tarpeeksi kierroksia.</p>';secMap('gapmap',null)}
+  const dm=Math.max(...ds);secMap('gapmap',k=>ds[k]<=0.003?css('--mute'):ds[k]>=dm*0.6?css('--warn'):css('--d1'))}else{$('gap').innerHTML='<p class="note">Ei vielä tarpeeksi kierroksia.</p>';secMap('gapmap',null)}
  // vertailu
  if(rival&&D.cars[rival]&&car){const c=compare(car,rival);$('cmph').textContent=`Vertailu: #${car} vs. ${label(rival)}`;
   $('cmpsum').innerHTML=c.nb?`Ero kisan alusta: <b>${sg(c.tot,1)} s</b> (positiivinen = hitaampi). Radalla puhtailla kierroksilla ${sg(c.track,1)} s, pittikierroksilla ${sg(c.pit,1)} s, kierroksella 1 ${sg(c.first,1)} s`+(Math.abs(c.other)>=0.5?`, muut (offtrack- tai puuttuvat kierrokset) ${sg(c.other,1)} s`:'')+'.':'Ei vielä yhteisiä kierroksia.';
