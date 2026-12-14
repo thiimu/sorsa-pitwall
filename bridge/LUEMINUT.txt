@@ -1,4 +1,4 @@
-SORSA BRIDGE v3.12 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
+SORSA BRIDGE v3.13 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
 ======================================================================
 
 HELPOIN TAPA: SorsaBridge.exe
@@ -139,6 +139,9 @@ v3.9: Viestin kuittaus ratin napilla. Sido iRacingin ohjainasetuksissa "Mark Eve
 (oletuksena M-näppäin) ratin nappiin. Kun kuski painaa sitä, kuskinäkymän viesti poistuu ja
 Pitwall näyttää viestin kuitatuksi.
 
+v3.13: Ratin nappi vaihtaa Sorsa Driverin sivua (opetetaan Driverin Ratin nappi -painikkeesta, tallentuu
+       asetustiedostoon "ratin_nappi"). Minisektorit (100 m) tiimin ja oman luokan autoille Coachin heatmapiin.
+       Incident-raja iRacingista, sijainti kierroksella (fuel target), alle 150 m osuudet yhdistetään.
 v3.12: Aikaleimat palvelimen kellossa: jos rigin Windows-kello on pielessä, Bridge korjaa sen itse
        (ennen kaksi Bridgeä saattoi lähettää kenttää yhtä aikaa ja Pitwallin aika hyppi).
 v3.11: Korjattu käynnistys (exe kaatui virheeseen "No module named 'queue'"). Rigillä Planner saa

@@ -7,10 +7,10 @@
 <title>Sorsa Driver</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.12">
-<script src="../core/sorsa-core.js?v=3.12"></script>
-<script src="../core/sorsa-models.js?v=3.12"></script>
-<script src="../core/sorsa-plan.js?v=3.12"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.13">
+<script src="../core/sorsa-core.js?v=3.13"></script>
+<script src="../core/sorsa-models.js?v=3.13"></script>
+<script src="../core/sorsa-plan.js?v=3.13"></script>
 <style>
 /* Kuskin näyttö rigin vieressä: iso, rauhallinen, vain olennainen. Värit vain kun jotain pitää tehdä. */
 html,body{height:100%}
@@ -93,6 +93,7 @@ body.field .msg{font-size:2.2em;top:12vh}
   <span class="drv" id="drv"></span>
   <span class="hmsg" id="hmsg" role="alert" aria-live="assertive"></span>
   <button class="ghost" id="modeBtn" type="button" title="Vaihda näkymää (muistetaan tällä koneella)">Kenttä</button>
+  <button class="ghost" id="wheelBtn" type="button" title="Opeta ratin nappi, joka vaihtaa sivua (Bridge lukee ohjaimen)">Ratin nappi</button>
   <span class="sp"></span>
   <div class="stat"><span>Aikaa jäljellä</span><strong class="clock" id="remain" style="font-size:1.8em">--:--:--</strong></div>
   <span class="live"><span class="ldot" id="ldot"></span><span id="ltxt">Ei yhteyttä</span></span>
@@ -233,8 +234,16 @@ const FB=['Auto puskee','Perä karkaa','Renkaat loppu','Vaurio','Liikenne vaikea
 if(Sorsa.KEY){$('fbBar').hidden=false;$('fbBar').insertAdjacentHTML('beforeend',FB.map(t=>`<button type="button" data-fb="${esc(t)}">${esc(t)}</button>`).join(''))}
 $('fbBar').onclick=async e=>{const b=e.target.closest('[data-fb]');if(!b||!car)return;b.classList.add('sent');setTimeout(()=>b.classList.remove('sent'),3000);
   try{await Sorsa.put(`fb/${car}/k${Date.now()}`,{t:b.dataset.fb,ts:Sorsa.now()})}catch(x){b.classList.remove('sent')}};
-$('car').onchange=e=>{car=e.target.value;try{localStorage.setItem('sorsa-kuski-auto',car)}catch(x){}render()};
-modeUI();$('modeBtn').onclick=()=>{FIELD=!FIELD;try{localStorage.setItem('sorsa-kuski-nakyma',FIELD?'kentta':'kojelauta')}catch(x){}modeUI();render()};
+$('car').onchange=e=>{car=e.target.value;PGTS=null;try{localStorage.setItem('sorsa-kuski-auto',car)}catch(x){}render()};
+const toggleMode=()=>{FIELD=!FIELD;try{localStorage.setItem('sorsa-kuski-nakyma',FIELD?'kentta':'kojelauta')}catch(x){}modeUI();render()};
+modeUI();$('modeBtn').onclick=toggleMode;
+/* ratin nappi: Bridge kirjoittaa painalluksen ui/{auto}/page; sivu vaihtuu vain uusista painalluksista */
+let PGTS=null,LEARN=0;
+function wheelUI(){const u=S.ui?.[car]||{},b=$('wheelBtn');if(!b)return;b.hidden=!Sorsa.KEY||!car;
+  if(LEARN&&!(u.btn&&u.btn.ts>LEARN)&&Sorsa.now()-LEARN<60)b.textContent='Paina ratin nappia…';else{LEARN=0;b.textContent=u.btn?`Ratin nappi ${u.btn.btn}`:'Ratin nappi'}
+  const pg=u.page;if(pg&&pg.ts){if(PGTS===null)PGTS=pg.ts;else if(pg.ts>PGTS){PGTS=pg.ts;toggleMode()}}else if(PGTS===null)PGTS=0}
+$('wheelBtn').onclick=async()=>{if(!car||!Sorsa.KEY)return;LEARN=Sorsa.now();wheelUI();try{await Sorsa.put(`ui/${car}/learn`,LEARN)}catch(x){LEARN=0;wheelUI()}};
+setInterval(wheelUI,500);
 addEventListener('resize',()=>{if(FIELD)render()});
 function status(ok,txt){live=ok;$('ldot').classList.toggle('on',ok);$('ltxt').textContent=ok?'Live':(txt||'Ei yhteyttä')}   // aina sama teksti yhteyden ollessa päällä (ei vaihtelua)
 /* Bridge lakkasi lähettämästä (rigi sammui, toisto loppui): ei näytetä vanhaa dataa ajantasaisena */

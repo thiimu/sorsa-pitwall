@@ -614,7 +614,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.12"
+VERSION = "3.13"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -1107,6 +1107,9 @@ def detect_sectors(samples, tl):
     return out
 
 
+MINI_M = 100   # minisektorin pituus metreinä (Coachin heatmap)
+
+
 class Sectors:
     """Osuus- ja kierrosajat jokaiselle autolle kenttädatasta (CarIdxLapDistPct, 10 Hz) sekä ajavan auton
     understeer-suhde. Tarkkuus noin 0,005 s (testattu IBT:tä vastaan)."""
@@ -1122,6 +1125,9 @@ class Sectors:
         self.lastn, self.pending, self.out, self.carry = {}, [], [], {}
         self.own, self.ownu = [], []
         self.fetched = 0
+        self.mcross, self.mini = {}, set()               # minisektorit (100 m) valituille autoille: tiimi ja oma luokka
+        self.mw = MINI_M / tl if tl else None
+        self.mk = int((tl - 1) // MINI_M) if tl else 0     # minisektorirajoja maaliviivan jälkeen (viimeinen osuus voi olla lyhyempi)
 
     def bounds(self):
         return [m / self.tl for m in self.bm] if self.bm and self.tl else None
@@ -1170,6 +1176,14 @@ class Sectors:
                         if j == 0:
                             self._lap(i, tc, names[i], len(marks) - 1, bool(i < len(onpit) and onpit[i]))
                         self.cross.setdefault(i, {})[j] = tc
+            if self.mw and i in names and str(names[i].get("CarNumber")) in self.mini:
+                w, K = self.mw, self.mk
+                for base in (0.0, 1.0):
+                    lo, hi = max(1, int((p0 - base) / w) + 1), min(K, int((p1u - base) / w))
+                    for k in range(lo, hi + 1):
+                        xx = base + k * w
+                        if p0 < xx <= p1u:
+                            self.mcross.setdefault(i, {})[k] = t0 + (xx - p0) / (p1u - p0) * (t1 - t0)
         if driving and me is not None and me < len(pct):
             v = src.get("Speed")
             if isinstance(v, (int, float)) and isinstance(pct[me], (int, float)) and pct[me] >= 0:
@@ -1193,6 +1207,7 @@ class Sectors:
         cr = self.cross.get(i, {})
         t0 = cr.get(0)
         self.cross[i] = {}
+        mc = self.mcross.pop(i, {})
         pit, tr, tk = self.pit.pop(i, False) or self.carry.pop(i, False), self.traf.pop(i, 0), self.ticks.pop(i, 0)
         self.carry[i] = pit_now          # varikkosuoralla ylitetty maaliviiva: myös ulostulokierros on pittikierros
         if t0 is None:
@@ -1207,6 +1222,11 @@ class Sectors:
                 seg = None
         rec = {"_i": i, "_ts": time.time(), "te": round(tc, 2), "lt": round(lt, 3), "s": seg, "pit": bool(pit),
                "tr": round(tr / tk, 2) if tk else 0, "d": drv.get("UserName")}
+        K = self.mk
+        if K and all(k in mc for k in range(1, K + 1)):     # minisektorit: maaliviivasta 100 m välein
+            ms = [mc[1] - t0] + [mc[k + 1] - mc[k] for k in range(1, K)] + [tc - mc[K]]
+            if all(x > 0 for x in ms):
+                rec["m"] = [round(x, 3) for x in ms]
         self.pending.append(rec)
 
     def own_lap(self, clean):
@@ -1439,6 +1459,10 @@ class Pusher:
                 s.set_bounds(got["b"], "jaettu")
         me = (info.get("DriverInfo") or {}).get("DriverCarIdx")
         driving = bool(src.get("IsOnTrack", False)) and not src.get("IsSpectator", False)
+        if self.due("mini", 30):                             # minisektorit tiimin autoille ja oman luokan autoille
+            team = self.fetch("config/cars", 60)
+            mine = next((d for d in drivers if d.get("CarIdx") == me), {})
+            s.mini = set(team.keys() if isinstance(team, dict) else []) | {str(d.get("CarNumber")) for d in drivers if mine and d.get("CarClassID") == mine.get("CarClassID") and not d.get("CarIsPaceCar")}
         had = s.bm
         s.step(src, drivers, me, driving)
         for carnum, rec, own in s.out:
@@ -1541,6 +1565,7 @@ class Pusher:
                 log(f"Kuskinvaihtojen kirjaus epäonnistui: {e}")
         if self.due("hb", 10):                            # Bridge-tilanäkymä
             me_d = next((d for d in drivers if d.get("CarIdx") == drv.get("DriverCarIdx")), {})
+            self.mycar = str(me_d.get("CarNumber") or "") or None
             self.put(f"bridges/{''.join(ch if ch.isalnum() or ch in '-_' else '-' for ch in self.machine)}", {
                 "v": VERSION, "machine": self.machine, "ts": wall(), "clk": round(CLOCK["off"], 1),
                 "car": str(me_d.get("CarNumber") or ""), "user": me_d.get("UserName"),
@@ -1782,6 +1807,53 @@ class Handler(BaseHTTPRequestHandler):
             log("Laskuri sulki yhteyden.")
 
 
+class WheelButton:
+    """Ratin nappi vaihtaa Sorsa Driverin sivua. iRacing ei välitä vapaita nappeja telemetriassa, joten ohjain luetaan
+    Windowsin peliohjainrajapinnasta (winmm, ei lisäkirjastoja). Nappi opetetaan Driverista (Ratin nappi -> paina nappia);
+    valinta tallentuu asetustiedostoon ("ratin_nappi"). Painallus kirjoitetaan kisaan ui/{auto}/page, josta Driver vaihtaa sivua."""
+
+    def __init__(self, pusher, cfg):
+        self.p, self.cfg, self.btn = pusher, cfg, cfg.get("ratin_nappi")
+
+    def run(self):
+        import ctypes
+        from ctypes import wintypes
+
+        class JI(ctypes.Structure):
+            _fields_ = [(n, wintypes.DWORD) for n in ("dwSize", "dwFlags", "dwXpos", "dwYpos", "dwZpos", "dwRpos", "dwUpos",
+                                                       "dwVpos", "dwButtons", "dwButtonNumber", "dwPOV", "dwReserved1", "dwReserved2")]
+        try:
+            jg = ctypes.windll.winmm.joyGetPosEx
+        except Exception:
+            return
+        prev, seen = {}, None
+        while True:
+            car = getattr(self.p, "mycar", None)
+            learn = self.p.fetch(f"ui/{car}/learn", 2) if car else None
+            learning = isinstance(learn, (int, float)) and wall() - learn < 60 and learn != seen
+            for j in range(16):
+                info = JI()
+                info.dwSize, info.dwFlags = ctypes.sizeof(JI), 0x80       # JOY_RETURNBUTTONS
+                if jg(j, ctypes.byref(info)) != 0:
+                    continue
+                b = info.dwButtons
+                new = b & ~prev.get(j, b)
+                prev[j] = b
+                if not new or not car:
+                    continue
+                k = (new & -new).bit_length() - 1
+                if learning:
+                    self.btn = {"joy": j, "btn": k}
+                    self.cfg["ratin_nappi"] = self.btn
+                    save_config(self.cfg)
+                    seen = learn
+                    self.p.put(f"ui/{car}/btn", {"joy": j, "btn": k + 1, "machine": self.p.machine, "ts": wall()})
+                    log(f"Ratin nappi {k + 1} (ohjain {j}) vaihtaa nyt Sorsa Driverin sivua.")
+                elif self.btn and j == self.btn.get("joy") and new >> self.btn.get("btn", 99) & 1:
+                    self.p.put(f"ui/{car}/page", {"ts": wall(), "m": self.p.machine})
+            time.sleep(0.05)
+
+
 def start_overlay(cfg):
     """Sorsa Overlay (valinnainen): käynnistetään, jos SorsaOverlay.exe on Bridgen vieressä.
     Asetus "overlay": false sorsa_bridge_config.json:ssa estää. Overlayn näkymät valitaan sen omasta ilmaisinalueen valikosta."""
@@ -1845,6 +1917,8 @@ def main():
     elif cfg.get("key") and cfg.get("lahetys", True) and not args.replay:
         pusher = Pusher(cfg["key"], cfg.get("kentta_vali_s", 10), cfg.get("kartta_vali_s", 2))
     threading.Thread(target=reader, args=(src, args.log, pusher), daemon=True).start()
+    if pusher and os.name == "nt" and not args.replay:
+        threading.Thread(target=WheelButton(pusher, cfg).run, daemon=True).start()
     if not args.replay:
         start_overlay(cfg)
     print("=" * 60)
