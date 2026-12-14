@@ -42,7 +42,7 @@ main.wrap{padding-block:16px 40px}.grid{display:grid;grid-template-columns:minma
 .duohead .dh{display:flex;justify-content:space-between;font-size:12px;font-weight:600}.sb .who{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fig{position:relative;min-height:110px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}td{font-family:"Barlow Condensed",sans-serif;font-size:16px}th{font-weight:500;color:var(--mute);font-size:12px;vertical-align:bottom}td:first-child,th:first-child{text-align:left}.scroll{overflow-x:auto}
-td.best{color:var(--good);font-weight:600}
+td.best{color:var(--d0);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:0}
 @media(max-width:600px){.kp{grid-template-columns:repeat(4,minmax(0,1fr))}.kp div:first-child{grid-column:span 4}.kp b{font-size:16px}}
 .kp.rv{grid-template-columns:repeat(5,minmax(0,1fr))}.kp.rv div:first-child{grid-column:auto}.kp.rv b{font-size:19px}@media(max-width:600px){.kp.rv{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -70,7 +70,7 @@ td.best{color:var(--good);font-weight:600}
 <main class="wrap ana" id="vana" hidden>
 <section><h2>Tiimin kuskit</h2><p class="note">Kaikki kierrokset paitsi pittikierrokset ja kierros 1, kisan alusta valittuun hetkeen asti. Optimal = kuskin parhaat osuudet yhdistettynä.</p><label id="pracBox" hidden style="display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0 10px"><input type="checkbox" id="incPrac" style="width:20px;height:20px"> Ota mukaan Practice- ja Qualify-kierrokset (kuskitaulukot ja osuusajat)</label><div class="scroll"><table id="drv"></table></div>
 <h3 style="margin:14px 0 4px">Reilu vertailu</h3><p class="note" id="fairNote">Kuskien vauhti samoissa olosuhteissa: bensamäärä, renkaiden ikä ja radan lämpö on huomioitu kierrosaikamallilla (sama kuin Pitwallin Ka korj.).</p><div class="scroll"><table id="fair"></table></div></section>
-<section><h2>Osuusajat, mediaani</h2><p class="note">Vihreä = tiimin paras kyseisellä osuudella. Osuus = jarrutusalue ja sen mutkat; nimi kertoo radan viralliset mutkanumerot (esim. T1–T3).</p><div class="scroll"><table id="sec"></table></div></section>
+<section><h2>Osuusajat, mediaani</h2><p class="note">Sininen alleviivattu = tiimin paras kyseisellä osuudella. Osuus = jarrutusalue ja sen mutkat; nimi kertoo radan viralliset mutkanumerot (esim. T1–T3).</p><div class="scroll"><table id="sec"></table></div></section>
 <section><h2>Missä aika menee tiimin parhaaseen</h2><div class="chips" id="dsel" role="group" aria-label="Kuski"></div><div id="gapmode"></div><div id="gap"></div><div id="gapmap" style="margin-top:10px"></div></section>
 <section><h2 id="cmph">Vertailu</h2><p class="note" id="cmpsum"></p><div class="duo2"><div><h3>Stinteittäin (molemmilla puhdas kierros)</h3><div class="scroll"><table id="cmpst"></table></div></div><div><h3>Pitit (aikahäviö: sisään- ja ulostulokierros miinus 2 × normaali kierros)</h3><div class="scroll"><table id="cmppit"></table></div></div></div><h3 style="margin-top:14px">Osuudet: kumpi on nopeampi (tyypillinen osuusaika)</h3><div id="cmpsec"></div></section>
 <section><h2>Kierrosajat kisan aikana</h2><div class="key" id="lkey"></div><div class="fig" id="racefig" style="min-height:340px"></div></section>
@@ -129,7 +129,7 @@ function secMap(host,colorOf){const el=$(host);if(!el)return;const I=secInfo(),M
  const pt=i=>P[((i%N)+N)%N],seg=[];const n=I.b.length;
  for(let k=0;k<n;k++){const a=Math.round(I.b[k]*N),z0=Math.round(I.b[(k+1)%n]*N),z=z0>a?z0:z0+N,pp=[];for(let i=a;i<=z;i++)pp.push(pt(i));const mid=pt(Math.round((a+z)/2));
   const o0=colorOf?colorOf(k):(k%2?css('--d0'):css('--d3')),o=typeof o0==='string'?{c:o0}:o0,col=o.c;
-  seg.push(`<polyline points="${pp.map(p=>(p[0]-x0+pad).toFixed(1)+','+(p[1]-y0+pad).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="${o.dash?'butt':'round'}"${o.dash?' stroke-dasharray="14 8"':''}/>`+
+  seg.push(`<polyline points="${pp.map(p=>(p[0]-x0+pad).toFixed(1)+','+(p[1]-y0+pad).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="${o.w||9}" stroke-linecap="${o.dash?'butt':'round'}"${o.dash?' stroke-dasharray="14 8"':''}/>`+
    `<text x="${(mid[0]-x0+pad).toFixed(1)}" y="${(mid[1]-y0+pad).toFixed(1)}" dy="-12" text-anchor="middle" font-size="22" font-weight="700" fill="${css('--ink')}" stroke="${css('--panel')}" stroke-width="5" paint-order="stroke">${esc(SN(k))}${o.tag?' · '+esc(o.tag):''}</text>`)}
  const sf=pt(0);el.innerHTML=`<svg viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" style="width:100%;max-height:420px" role="img" aria-label="Rata osuuksittain"><polyline points="${P.map(p=>(p[0]-x0+pad).toFixed(1)+','+(p[1]-y0+pad).toFixed(1)).join(' ')}" fill="none" stroke="${css('--line')}" stroke-width="14"/>${seg.join('')}<circle cx="${(sf[0]-x0+pad).toFixed(1)}" cy="${(sf[1]-y0+pad).toFixed(1)}" r="8" fill="${css('--ink')}"/></svg>`}
 const NM=()=>{for(const c of Object.values(D.cars))for(const l of c.laps)if(l.m)return l.m.length;return 0};
@@ -206,7 +206,7 @@ function spark(host,vals,lo,hi,limit,col){const W=host.clientWidth,H=host.client
  if(limit!=null)g+=`<line x1="0" x2="${W}" y1="${Y(limit)}" y2="${Y(limit)}" stroke="${css('--ease')}" stroke-width="1.5" stroke-dasharray="4 4"/>`;
  g+=`<polyline fill="none" stroke="${col}" stroke-width="2" points="${vals.map((v,i)=>X(i)+','+Y(v)).join(' ')}"/><circle cx="${X(vals.length-1)}" cy="${Y(vals.at(-1))}" r="4.5" fill="${col}"/></svg>`;host.innerHTML=g}
 function bars(ds,hi,whoArr,meName){const mx=Math.max(0.15,...ds.map(v=>Math.abs(v||0)));
- return ds.map((v,k)=>v==null||isNaN(v)?'':`<div class="sb"><span>${esc(SN(k))}</span><div class="t"><i style="left:${v<0?50+v/mx*50:50}%;width:${Math.abs(v)/mx*50}%;background:${k==hi&&v>0?css('--ease'):v<0?css('--good'):css('--mut')}"></i><i style="left:50%;width:1px;background:${css('--rule')}"></i></div><span class="num" style="text-align:right">${sg(v,3)}</span>${whoArr?`<span class="who" title="Osuuden tiimin paras (mediaani)">${whoArr[k]&&whoArr[k]!=meName?'vs. '+esc(whoArr[k]):'vs. oma'}</span>`:''}</div>`).join('')}
+ return ds.map((v,k)=>v==null||isNaN(v)?'':`<div class="sb"><span>${esc(SN(k))}</span><div class="t"><i style="left:${v<0?50+v/mx*50:50}%;width:${Math.abs(v)/mx*50}%;background:${k==hi&&v>0?css('--ease'):v<0?css('--d0'):css('--mut')}"></i><i style="left:50%;width:1px;background:${css('--rule')}"></i></div><span class="num" style="text-align:right">${sg(v,3)}</span>${whoArr?`<span class="who" title="Osuuden tiimin paras (mediaani)">${whoArr[k]&&whoArr[k]!=meName?'vs. '+esc(whoArr[k]):'vs. oma'}</span>`:''}</div>`).join('')}
 function live(S2){
  const all=upto(car),cl=all.filter(clean),last=all.at(-1),k3=cl.slice(-3);
  const ref=refSec(S2),b5s=Object.values(S2).map(s=>s.b5).filter(isFinite),tgt=Math.min(...b5s),tgtD=Object.values(S2).find(s=>s.b5==tgt);
@@ -259,13 +259,13 @@ function ana(S2){
  $('gapmode').innerHTML=smodeUI();
  if(SMODE==='mini'){const s=S2[dsel],nm=NM();if(s&&s.mm&&nm){const ref=[...Array(nm)].map((_,k)=>{let b=null;for(const t of Object.values(S2))if(t.mm&&t.mm[k]!=null&&(!b||t.mm[k]<b.v))b={v:t.mm[k],d:t.d};return b});
    const ds=s.mm.map((v,k)=>v!=null&&ref[k]?v-ref[k].v:null),dm=Math.max(0.01,...ds.filter(v=>v!=null)),tl=trackLen(Sorsa.trackMap({session:S.session,trackmap:S.trackmap})),top=ds.map((v,k)=>[v,k]).filter(x=>x[0]!=null).sort((a,b)=>b[0]-a[0]).slice(0,5);
-   $('gap').innerHTML=`<p class="note">${esc(s.d)} häviää tiimin parhaille minisektoreille yhteensä <b>${f2(ds.reduce((a,v)=>a+(v||0),0),2)} s/krs</b>. Eniten: ${top.map(([v,k])=>`${esc(miniName(k,tl))} ${f2(v,3)} s (vs. ${esc(ref[k].d)})`).join(', ')}.</p><p class="note">Viiva paksumpi ja keltaisempi = enemmän häviötä. Harmaa ohut = ei häviötä.</p>`;
-   miniMap('gapmap',ds,v=>v<=0.002?{c:css('--line'),w:4}:{c:v>=dm*0.5?css('--warn'):css('--d1'),w:5+11*Math.min(1,v/dm)})}
+   $('gap').innerHTML=`<p class="note">${esc(s.d)} häviää tiimin parhaille minisektoreille yhteensä <b>${f2(ds.reduce((a,v)=>a+(v||0),0),2)} s/krs</b>. Eniten: ${top.map(([v,k])=>`${esc(miniName(k,tl))} ${f2(v,3)} s (vs. ${esc(ref[k].d)})`).join(', ')}.</p><p class="note">Oranssi viiva = häviötä, paksumpi = enemmän. Harmaa ohut = ei häviötä.</p>`;
+   miniMap('gapmap',ds,v=>v<=0.002?{c:css('--line'),w:4}:{c:css('--d1'),w:4+12*Math.min(1,v/dm)})}
   else{$('gap').innerHTML='<p class="note">Minisektoreita ei vielä ole tälle kuskille (tarvitaan uusin Bridge ja vähintään 3 puhdasta kierrosta).</p>';miniMap('gapmap',null)}}
  else{ const s=S2[dsel];if(s&&ref.every(Boolean)){const ds=s.sm.map((v,k)=>v-ref[k].v),mx=Math.max(0.05,...ds),tot=ds.reduce((a,b)=>a+b,0);
   $('gap').innerHTML=`<p class="note">${esc(s.d)} häviää tiimin parhaille osuusajoille yhteensä <b>${f2(tot,2)} s/krs</b>. Suurimmat erot: ${ds.map((v,k)=>[v,k]).sort((a,b)=>b[0]-a[0]).slice(0,3).map(([v,k])=>`${esc(SN(k))} ${f2(v,3)} s (vs. ${esc(ref[k].d)})`).join(', ')}.</p>`+
   ds.map((v,k)=>`<div class="sb"><span>${esc(SN(k))}</span><div class="t"><i style="left:0;width:${Math.max(0,v)/mx*100}%;background:var(${DC(s.d)})"></i></div><span class="num" style="text-align:right">${sg(v,3)}</span></div>`).join('');
-  const dm=Math.max(...ds);secMap('gapmap',k=>ds[k]<=0.003?css('--mute'):ds[k]>=dm*0.6?css('--warn'):css('--d1'))}else{$('gap').innerHTML='<p class="note">Ei vielä tarpeeksi kierroksia.</p>';secMap('gapmap',null)}}
+  const dm=Math.max(...ds);secMap('gapmap',k=>ds[k]<=0.003?{c:css('--mute'),w:6}:{c:css('--d1'),w:6+10*Math.min(1,ds[k]/dm)})}else{$('gap').innerHTML='<p class="note">Ei vielä tarpeeksi kierroksia.</p>';secMap('gapmap',null)}}
  // vertailu
  if(rival&&D.cars[rival]&&car){const c=compare(car,rival);$('cmph').textContent=`Vertailu: #${car} vs. ${label(rival)}`;
   $('cmpsum').innerHTML=c.nb?`Ero kisan alusta: <b>${sg(c.tot,1)} s</b> (positiivinen = hitaampi). Radalla puhtailla kierroksilla ${sg(c.track,1)} s, pittikierroksilla ${sg(c.pit,1)} s, kierroksella 1 ${sg(c.first,1)} s`+(Math.abs(c.other)>=0.5?`, muut (offtrack- tai puuttuvat kierrokset) ${sg(c.other,1)} s`:'')+'.':'Ei vielä yhteisiä kierroksia.';
