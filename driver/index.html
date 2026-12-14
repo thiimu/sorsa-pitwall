@@ -83,6 +83,7 @@ body.field .msg{font-size:2.2em;top:12vh}
 .ft tr.gap td{text-align:center;color:var(--mute);font-size:.7em;padding:0}
 .empty{grid-column:span 3;text-align:center;color:var(--mute);padding:4em 1em;font-size:1.3em}
 @media (max-width:800px){body{overflow:auto}main{grid-template-columns:1fr;grid-template-rows:none;flex:none}html,body{height:auto}.gaps,.laps{grid-column:span 1;grid-template-columns:1fr}.empty{grid-column:span 1}}
+#ltxt{display:inline-block;width:11.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}   /* kiinteä leveys: kello ei hypi tilatekstin vaihtuessa */
 </style>
 </head>
 <body>
@@ -233,10 +234,10 @@ $('fbBar').onclick=async e=>{const b=e.target.closest('[data-fb]');if(!b||!car)r
 $('car').onchange=e=>{car=e.target.value;try{localStorage.setItem('sorsa-kuski-auto',car)}catch(x){}render()};
 modeUI();$('modeBtn').onclick=()=>{FIELD=!FIELD;try{localStorage.setItem('sorsa-kuski-nakyma',FIELD?'kentta':'kojelauta')}catch(x){}modeUI();render()};
 addEventListener('resize',()=>{if(FIELD)render()});
-function status(ok,txt){live=ok;$('ldot').classList.toggle('on',ok);$('ltxt').textContent=txt||(ok?'Live':'Ei yhteyttä')}
+function status(ok,txt){live=ok;$('ldot').classList.toggle('on',ok);$('ltxt').textContent=ok?'Live':(txt||'Ei yhteyttä')}   // aina sama teksti yhteyden ollessa päällä (ei vaihtelua)
 /* Bridge lakkasi lähettämästä (rigi sammui, toisto loppui): ei näytetä vanhaa dataa ajantasaisena */
 const stale=()=>{const ts=S.cars?.[car]?.ts;return !!(car&&ts&&Date.now()/1000-ts>30)};
-setInterval(()=>{if(!live)return;const ts=S.cars?.[car]?.ts;if(stale()){$('ldot').classList.remove('on');$('ltxt').textContent=`Ei tuoretta dataa (${Math.round((Date.now()/1000-ts)/60)} min)`}else{$('ldot').classList.add('on');$('ltxt').textContent='Live'}},5000);
+setInterval(()=>{if(!live)return;const ts=S.cars?.[car]?.ts;if(stale()){$('ldot').classList.remove('on');$('ltxt').textContent=`Ei tuoretta dataa (${Math.round((Date.now()/1000-ts)/60)} min)`;$('ltxt').title=$('ltxt').textContent}else{$('ldot').classList.add('on');$('ltxt').textContent='Live'}},5000);
 setInterval(()=>{const ss=S.session||{};if(ss.remain!=null)$('remain').textContent=Sorsa.hms(ss.remain-(live&&ss.ts?Date.now()/1000-ss.ts:0));renderMsg()},1000);
 if(Sorsa.KEY){let t=0,rem=0;Sorsa.stream('',st=>{S=st||{};if(!rem&&S.config?.name){Sorsa.remember(S.config.name);rem=1}clearTimeout(t);t=setTimeout(render,150)},status)}
 else{$('demoBar').hidden=false;status(false,'Demo');car=car||'54';
