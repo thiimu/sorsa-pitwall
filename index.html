@@ -6,10 +6,10 @@
 <title>Sorsa Pitwall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="core/sorsa.css?v=3.10.1">
-<script src="core/sorsa-core.js?v=3.10.1"></script>
-<script src="core/sorsa-models.js?v=3.10.1"></script>
-<script src="core/sorsa-plan.js?v=3.10.1"></script>
+<link rel="stylesheet" href="core/sorsa.css?v=3.12">
+<script src="core/sorsa-core.js?v=3.12"></script>
+<script src="core/sorsa-models.js?v=3.12"></script>
+<script src="core/sorsa-plan.js?v=3.12"></script>
 </head>
 <body>
 
@@ -516,7 +516,7 @@ function renderMap(){
 
 /* ---------- rengaskuluma ---------- */
 function renderWear(){
-  const nums=Object.keys(S.config?.cars||{}), now=Date.now()/1000, ss=S.session||{};
+  const nums=Object.keys(S.config?.cars||{}), now=Sorsa.now(), ss=S.session||{};
   let anyB=false;
   $('fc').innerHTML=nums.map(num=>{
     const cfg=S.config.cars[num],c=S.cars[num]||{},{model,st}=fitWear(num);
@@ -722,7 +722,7 @@ function renderEvents(){const own=Object.keys(S.config?.cars||{}),rows=S.field?.
   E.sort((a,b)=>(b.ts||0)-(a.ts||0));
   $('evLog').innerHTML=E.length?`<table class="t"><tbody>${E.slice(0,40).map(e=>`<tr><td class="l" style="width:4.5em">${evClock(e.ts)}</td><td class="l" style="font-family:Barlow,sans-serif;font-size:14px;${e.own?'':'color:var(--mute)'}">${esc(e.t)}</td></tr>`).join('')}</tbody></table>`:'<p class="mute">Ei vielä tapahtumia.</p>'}
 function renderAlerts(){
-  const out=[],now=Date.now()/1000;
+  const out=[],now=Sorsa.now();
   Object.values(S.bridges||{}).filter(b=>b&&now-(b.ts||0)<120&&Sorsa.vnum(b.v)<Sorsa.vnum(Sorsa.BRIDGE_VERSION)).forEach(b=>out.push([1,'warn',`Bridge ${b.machine}: versio ${b.v}, päivitä uusimpaan (${Sorsa.BRIDGE_VERSION})`]));
   if(!isRace())out.push([1,'info',`${S.session.type}: pitit, kierrokset ja kuskinvaihdot nollautuvat, kun Race alkaa. Standings parhaan kierroksen mukaan.`]);
   Object.keys(S.config?.cars||{}).forEach(num=>{
@@ -750,7 +750,7 @@ function renderAlerts(){
       else{out.push([3,'bad',`Turva-auto: #${num} pittaa nyt: pittien määrä ei kasva (${k.now} maaliin), ikkuna krs ${w.earliest}–${w.latest}${AUTOMSG?' · kuskille lähetetty BOX':''}`]);autoSend(num,'sc','TURVA-AUTO: BOX')}}});
   if(!(fl&0xC000))delete AUTOSENT.sc;
   // kilpailija pittasi: edellä tai takana oleva meni pittiin (näkyy minuutin)
-  const nowS=Date.now()/1000,rows=S.field?.rows||[];Object.keys(S.config?.cars||{}).forEach(num=>{const me=rows.find(x=>String(x.num)===num);if(!me)return;const cl=rows.filter(x=>x.cls===me.cls),i=cl.indexOf(me);
+  const nowS=Sorsa.now(),rows=S.field?.rows||[];Object.keys(S.config?.cars||{}).forEach(num=>{const me=rows.find(x=>String(x.num)===num);if(!me)return;const cl=rows.filter(x=>x.cls===me.cls),i=cl.indexOf(me);
     [[cl[i-1],'Edellä'],[cl[i+1],'Takana']].forEach(([x,w])=>{if(!x)return;const was=PITSEEN[x.num];if(x.onPit&&!was)PITFLASH[x.num]={t:nowS,w,for:num};PITSEEN[x.num]=x.onPit;
       const f=PITFLASH[x.num];if(f&&nowS-f.t<60)out.push([2,'warn',`#${num}: ${f.w.toLowerCase()} oleva #${x.num} pittasi`])})});
   {const rws=S.field?.rows||[];Object.keys(S.config?.cars||{}).forEach(num=>{const me=rws.find(x=>String(x.num)===num);if(!me||me.wet==null)return;const cl=rws.filter(x=>x.cls===me.cls&&x!==me),nw=cl.filter(x=>x.wet).length;
@@ -866,7 +866,7 @@ function bestPos(num){if(isRace())return null;const R=(S.field?.rows||[]).filter
 function isRace(){const t=S.session?.type;return !t||/race/i.test(t)}
 function render(){
   $('rname').textContent=S.config?.name||'';
-  const ss=S.session||{}, now=Date.now()/1000;
+  const ss=S.session||{}, now=Sorsa.now();
   $('remain').textContent=fmtHMS(ss.remain!=null?ss.remain-(now-(ss.ts||now)):NaN);
   const race=isRace();$('stype').hidden=!ss.type;$('stype').textContent=ss.type||'';$('stype').classList.toggle('race',race);$('remainLbl').textContent=race?'Kisaa jäljellä':`${ss.type} jäljellä`;
   $('tod').textContent=ss.tod!=null?fmtHMS((ss.tod+(now-(ss.ts||now)))%86400).slice(0,-3):'--:--';
@@ -911,7 +911,7 @@ function carCard(num,now){
   <div class="src" style="margin-bottom:-6px">Renkaat: ikä nyt (krs) · jäljellä edellisessä pitissä (% ja ikä silloin)</div>
   <div class="tyres">${['LF','RF','LR','RR'].map(k=>{const wp=c.wearPit,w=wp?.w?.[k],a=wp?.age?.[k],lo=w!=null&&w<60;return`<div class="tyre"><span>${k} ikä</span><b>${tt[k]??'–'}</b><span style="margin-top:4px;white-space:nowrap">${w!=null?`<b style="font-size:15px;${lo?'color:var(--bad)':''}">${w.toFixed(0)} %</b>${a!=null?` · ${a} krs`:''}`:'–'}</span></div>`}).join('')}</div>
   <div class="drv">
-   <div class="drvhd"><div><span class="mute" style="font-size:12px">Ajaa nyt</span><br><b>${esc(r.cur)}</b></div><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="ghost" data-msg="${esc(num)}" title="Näkyy kuskinäkymässä">${S.msg?.[num]?.t&&Date.now()/1000-(S.msg[num].ts||0)<300?'Viesti: '+esc(S.msg[num].t)+(S.msg[num].ack>=S.msg[num].ts?' ✓ kuitattu':''):'Viesti kuskille'}</button><a class="ghost lnk" target="_blank" rel="noopener" href="${Sorsa.link('driver/').replace('#','?auto='+encodeURIComponent(num)+'#')}">Kuskinäkymä</a>${R().swapMode==='auto'?`<button class="ghost" data-edsw="${esc(num)}" title="Bridge kirjaa vaihdot iRacingista. Tästä voi korjata.">Korjaa vaihdot</button>`:`<button class="swap" data-swap="${esc(num)}">Kuskinvaihto</button>`}</span></div>
+   <div class="drvhd"><div><span class="mute" style="font-size:12px">Ajaa nyt</span><br><b>${esc(r.cur)}</b></div><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="ghost" data-msg="${esc(num)}" title="Näkyy kuskinäkymässä">${S.msg?.[num]?.t&&Sorsa.now()-(S.msg[num].ts||0)<300?'Viesti: '+esc(S.msg[num].t)+(S.msg[num].ack>=S.msg[num].ts?' ✓ kuitattu':''):'Viesti kuskille'}</button><a class="ghost lnk" target="_blank" rel="noopener" href="${Sorsa.link('driver/').replace('#','?auto='+encodeURIComponent(num)+'#')}">Kuskinäkymä</a>${R().swapMode==='auto'?`<button class="ghost" data-edsw="${esc(num)}" title="Bridge kirjaa vaihdot iRacingista. Tästä voi korjata.">Korjaa vaihdot</button>`:`<button class="swap" data-swap="${esc(num)}">Kuskinvaihto</button>`}</span></div>
    <div class="barl"><span>Peräkkäin ${r.cons}${isFinite(r.lc)?' / '+r.lc:''} krs</span><span>Yhteensä ${r.tot[r.cur]||0}${isFinite(r.lt)?' / '+r.lt:''} krs</span></div>
    ${bar(r.cons,r.lc)}
    ${msg?`<div class="msg ${mc}">${msg}</div>`:''}
@@ -989,7 +989,7 @@ function download(name,text){const a=document.createElement('a');a.href=URL.crea
 const repName=k=>`${Sorsa.slugify(S.config?.name||'kisa')}-${k}-${new Date().toISOString().slice(0,10)}.csv`;
 /* Automaattinen raportti: kun kisa päättyy (iRacingin ruutulippu tai aika loppu), raportti tallentuu kisan tietoihin kerran (reports/...). */
 let repEndAt=null,repDone=false;
-function autoReport(){if(demoOn||!KEY||repDone||!isRace())return;const ss=S.session||{},now=Date.now()/1000,rem=ss.remain!=null?ss.remain-(now-(ss.ts||now)):null;
+function autoReport(){if(demoOn||!KEY||repDone||!isRace())return;const ss=S.session||{},now=Sorsa.now(),rem=ss.remain!=null?ss.remain-(now-(ss.ts||now)):null;
   const ended=(+ss.flags&1)||(rem!=null&&rem<=0&&ss.len>0);if(!ended){repEndAt=null;return}
   if(!repEndAt){repEndAt=now;return}if(now-repEndAt<300)return;   // odotetaan 5 min, että autot ajavat viimeisen kierroksen
   repDone=true;const st=ss.len>0&&ss.remain!=null?(ss.ts||now)-(ss.len-ss.remain):(ss.ts||now),id=new Date(st*1000).toISOString().slice(0,16).replace(/[-:]/g,'').replace('T','-')+'-s'+(ss.sn??0);   // kisan alkuhetki: eri kisat eri raporteiksi
@@ -1016,9 +1016,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-msg]');if(
   const q=e.target.closest('[data-mq]');if(q){sendMsg(q.dataset.mq)}});
 /* Automaattiviestit kuskinäkymään (Kisa-valikko, tämä selain): turva-auto ja pitti-ikkuna auki → BOX. Kerran jaksoa kohden, ei tuoreen käsin lähetetyn viestin päälle. */
 function autoSend(num,kind,t){if(!AUTOMSG||!KEY||demoOn)return;const S0=AUTOSENT[kind]=AUTOSENT[kind]||{};if(S0[num])return;S0[num]=1;
-  const m=S.msg?.[num],now=Date.now()/1000;if(m&&m.t&&!m.auto&&now-(m.ts||0)<60)return;
+  const m=S.msg?.[num],now=Sorsa.now();if(m&&m.t&&!m.auto&&now-(m.ts||0)<60)return;
   const v={t,ts:now,auto:1};S.msg={...(S.msg||{}),[num]:v};save('msg/'+num,v)}
-async function sendMsg(t){const v=t?{t:String(t).slice(0,60),ts:Date.now()/1000}:null;S.msg={...(S.msg||{}),[msgCar]:v};$('msgDlg').close();render();if(KEY)await save('msg/'+msgCar,v)}
+async function sendMsg(t){const v=t?{t:String(t).slice(0,60),ts:Sorsa.now()}:null;S.msg={...(S.msg||{}),[msgCar]:v};$('msgDlg').close();render();if(KEY)await save('msg/'+msgCar,v)}
 $('msgSend').onclick=()=>{const t=$('msgTxt').value.trim();if(t)sendMsg(t.toUpperCase())};
 $('msgClear').onclick=()=>sendMsg(null);$('msgCancel').onclick=()=>$('msgDlg').close();
 let edCar=null;
@@ -1129,7 +1129,7 @@ $('joinBtn').onclick=()=>{const k=Sorsa.keyFrom($('joinKey').value);if(!k){$('jo
 $('helpLink').onclick=e=>{e.preventDefault();$('startDlg').close();setView('help')};
 $('startDemo').onclick=()=>{location.hash='demo';location.reload()};
 const shareUrl=()=>location.origin+location.pathname+'#k='+KEY;
-function renderBridges(){const now=Date.now()/1000,B=Object.values(S.bridges||{}).filter(b=>b&&b.ts).sort((a,b)=>b.ts-a.ts);
+function renderBridges(){const now=Sorsa.now(),B=Object.values(S.bridges||{}).filter(b=>b&&b.ts).sort((a,b)=>b.ts-a.ts);
   $('brList').innerHTML=B.length?`<table class="t"><thead><tr><th class="l">Kone</th><th class="l">Auto</th><th class="l">Tila</th><th>Versio</th><th>Viimeksi</th></tr></thead><tbody>${B.map(b=>{const age=now-b.ts,on=age<30;return`<tr><td class="l">${esc(b.machine)}</td><td class="l">${b.car?'#'+esc(b.car):'–'}</td><td class="l">${!on?'<span style="color:var(--bad)">ei yhteyttä</span>':b.driving?'ajaa':b.spectator?'katsoja':'iRacing auki'}${on&&b.lead?' · <b>lähettää kentän</b>':''}${on&&Math.abs(b.clk||0)>2?` · <span style="color:var(--warn)" title="Bridge korjaa ajan palvelimen kelloon, mutta Windowsin kello kannattaa synkronoida">koneen kello ${Math.round(Math.abs(b.clk))} s ${b.clk>0?'jäljessä':'edellä'}</span>`:''}${on&&b.queue>20?` · <span style="color:var(--warn)">jonossa ${b.queue}</span>`:''}</td><td>${esc(b.v)}</td><td>${age<90?Math.round(age)+' s':Math.round(age/60)+' min'}</td></tr>`}).join('')}</tbody></table>`:'Yhtään Bridgeä ei ole vielä yhdistetty tähän kisaan.'}
 /* QR-koodit: kirjasto ladataan vasta tarvittaessa (jsDelivr); ilman verkkoa näytetään pelkät linkit */
 function qrLoad(){return window.qrcode?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
@@ -1160,14 +1160,14 @@ if(KEY){
   demoOn=true;$('demoBar').hidden=false;norm();setLive(true,'Demo');
   Sorsa.demoState().then(st=>{S=st;norm();render()}).catch(()=>setLive(false,'Demon lataus epäonnistui'));
   // pidetään demo "tuoreena": aikaleimat siirtyvät nykyhetkeen
-  setInterval(()=>{const now=Date.now()/1000;Object.values(S.cars||{}).forEach(c=>{if(c)c.ts=now-2});Object.values(S.bridges||{}).forEach(b=>{if(b)b.ts=now-3})},5000);
+  setInterval(()=>{const now=Sorsa.now();Object.values(S.cars||{}).forEach(c=>{if(c)c.ts=now-2});Object.values(S.bridges||{}).forEach(b=>{if(b)b.ts=now-3})},5000);
 }else{
   norm();render();
   if(/k=/.test(location.hash)){$('joinMsg').className='msg bad';$('joinMsg').textContent='Linkki on vanhaa muotoa tai virheellinen. Avaa kisa uudella linkillä tai luo uusi kisa.'}
   renderRecent();$('startDlg').showModal();
 }
 {const u=new URLSearchParams(location.search);if(u.get('view')==='plan'){if(u.get('auto'))TACCAR=u.get('auto');setView('plan')}else if(u.get('view')==='ohje')setView('help')}
-setInterval(()=>{const ss=S.session||{},now=Date.now()/1000;$('remain').textContent=fmtHMS(ss.remain!=null?ss.remain-(now-(ss.ts||now)):NaN)},1000);
+setInterval(()=>{const ss=S.session||{},now=Sorsa.now();$('remain').textContent=fmtHMS(ss.remain!=null?ss.remain-(now-(ss.ts||now)):NaN)},1000);
 }
 </script>
 </body>

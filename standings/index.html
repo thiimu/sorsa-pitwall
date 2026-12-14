@@ -6,8 +6,8 @@
 <title>Sorsa Standings</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.10.1">
-<script src="../core/sorsa-core.js?v=3.10.1"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.12">
+<script src="../core/sorsa-core.js?v=3.12"></script>
 <style>
 /* TV-näkymä: luettava 3 metristä, ei hiirtä tarvita */
 html,body{height:100%}
@@ -113,7 +113,7 @@ function render(){
   const ss=S.session||{};
   $('rname').textContent=S.config?.name||'';
   $('stype').hidden=!ss.type;$('stype').textContent=ss.type||'';$('stype').classList.toggle('race',isRace());
-  $('remain').textContent=Sorsa.hms(ss.remain);
+  $('remain').textContent=Sorsa.hms(ss.remain!=null&&ss.ts?ss.remain-(Sorsa.now()-ss.ts):ss.remain);   // sama laskenta kuin sekunnin päivityksessä (ei hyppelyä)
   $('tod').textContent=ss.tod!=null?Sorsa.hms(ss.tod).slice(0,-3):'--:--';$('tod').parentElement.hidden=ss.tod==null;
   $('rtc').textContent=new Date().toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'});
   const cl=classes();if(!cls||!cl.includes(cls))cls=cl[0];
@@ -140,7 +140,7 @@ function renderLeaders(){const race=isRace();
     const g=b?(race?Sorsa.gapTxt(Sorsa.gap(a,b)):(b.best&&a.best?'+'+Sorsa.dec(b.best-a.best,3):'')):'';
     return`<div class="i"><span class="ic" style="color:${c==='Kaikki'?'var(--mute)':clsColor(c)}">■</span><span><b>${esc(c)}</b> (${L.length}) · #${esc(a.num)} ${esc(a.team||'')}${race?` · ${a.laps??'–'} krs`:` · ${Sorsa.lap(a.best)}`}${g?` · P2 ${g}`:''}${a.onPit?' · <span class="pit">PIT</span>':''}</span></div>`}).join('')||'<div class="mute">Odotetaan kenttädataa.</div>'}
 function renderAlerts(){return renderLeaders();
-  const out=[],rows=S.field?.rows||[],o=own(),now=Date.now()/1000;
+  const out=[],rows=S.field?.rows||[],o=own(),now=Sorsa.now();
   [...o].forEach(num=>{const r=rows.find(x=>String(x.num)===num);if(!r)return;const cl=rows.filter(x=>x.cls===r.cls),k=cl.indexOf(r),c=S.cars?.[num]||{};
     const pi=Sorsa.pitIn(S,r);
     out.push(['g','■',`<b>#${esc(num)}</b> P${k+1} ${esc(r.cls||'')}${r.onPit?' · <span class="pit">PIT</span>':pi!=null?` · pittiin ~${pi} krs`:''}${c.fuel!=null?` · ${Sorsa.dec(c.fuel,1)} l`:''}`]);
@@ -195,7 +195,7 @@ setInterval(()=>{const cl=classes();
   if(CYCLE>0&&((!locked&&cl.length>1)||PAGES>1)){const f=(Date.now()-cycAt)/CYCLE;$('cbar').style.width=Math.min(100,f*100)+'%';if(f>=1){if(PG+1<PAGES)PG++;else{PG=0;if(!locked&&cl.length>1)cls=cl[(cl.indexOf(cls)+1)%cl.length]}cycAt=Date.now();render()}}
   else $('cbar').style.width='0';
   $('rtc').textContent=new Date().toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'});
-  if(live&&S.session?.remain!=null&&S.session.ts){$('remain').textContent=Sorsa.hms(S.session.remain-(Date.now()/1000-S.session.ts))}
+  if(live&&S.session?.remain!=null&&S.session.ts){$('remain').textContent=Sorsa.hms(S.session.remain-(Sorsa.now()-S.session.ts))}
 },500);
 addEventListener('resize',()=>renderRows());
 function status(ok,txt){live=ok;$('ldot').classList.toggle('on',ok);$('ltxt').textContent=txt||(ok?'Live':'Ei yhteyttä')}

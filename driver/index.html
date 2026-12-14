@@ -7,10 +7,10 @@
 <title>Sorsa Driver</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.10.1">
-<script src="../core/sorsa-core.js?v=3.10.1"></script>
-<script src="../core/sorsa-models.js?v=3.10.1"></script>
-<script src="../core/sorsa-plan.js?v=3.10.1"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.12">
+<script src="../core/sorsa-core.js?v=3.12"></script>
+<script src="../core/sorsa-models.js?v=3.12"></script>
+<script src="../core/sorsa-plan.js?v=3.12"></script>
 <style>
 /* Kuskin näyttö rigin vieressä: iso, rauhallinen, vain olennainen. Värit vain kun jotain pitää tehdä. */
 html,body{height:100%}
@@ -133,13 +133,13 @@ function render(){
   const fpl=Sorsa.fuelPerLap(S,car,cfg.fpl),fl=c.fuel!=null&&fpl?Math.floor(c.fuel/fpl):null,tank=c.tank||cfg.tank;
   const pitLap=fl!=null?laps+fl:null;
   // kuskin rajat
-  const nD=(cfg.drivers||[]).length||1,ss0=S.session||{},rem0=ss0.remain!=null?ss0.remain-(live&&ss0.ts?Date.now()/1000-ss0.ts:0):null,lim=Sorsa.driverLimits(R(),nD,c.avg3||c.avg5||c.estLap||120,(ss0.len>0&&ss0.len<604800?ss0.len:S.config?.raceLen)||0,isRace()&&rem0!=null?Sorsa.leaderLaps(S,car,Math.max(0,rem0)):null);
+  const nD=(cfg.drivers||[]).length||1,ss0=S.session||{},rem0=ss0.remain!=null?ss0.remain-(live&&ss0.ts?Sorsa.now()-ss0.ts:0):null,lim=Sorsa.driverLimits(R(),nD,c.avg3||c.avg5||c.estLap||120,(ss0.len>0&&ss0.len<604800?ss0.len:S.config?.raceLen)||0,isRace()&&rem0!=null?Sorsa.leaderLaps(S,car,Math.max(0,rem0)):null);
   const cons=cur?Math.max(0,laps-cur.lap):laps;
   let tot=0;sw.forEach((s,i)=>{if(s.name===cur?.name)tot+=Math.max(0,(i+1<sw.length?sw[i+1].lap:laps)-s.lap)});
   const consLeft=isFinite(lim.lc)?lim.lc-cons:null,totLeft=isFinite(lim.lt)?lim.lt-tot:null;
   const stintEnd=Math.min(...[fl,consLeft,totLeft].filter(v=>v!=null));
   const why=stintEnd===fl?'bensa':stintEnd===consLeft?'ajoraja peräkkäin':'ajoraja yhteensä';
-  const ss=S.session||{},rem=ss.remain!=null?ss.remain-(live&&ss.ts?Date.now()/1000-ss.ts:0):null;
+  const ss=S.session||{},rem=ss.remain!=null?ss.remain-(live&&ss.ts?Sorsa.now()-ss.ts:0):null;
   const pw=rem?Sorsa.pitWindow(S,car,{fpl,lt:c.avg3||c.avg5||c.estLap,remain:rem,tank,consLeft,totLeft}):null;
   const pwTxt=!pw?'':pw.finish?' · <b>bensa riittää maaliin</b>':` · pitti-ikkuna krs <b>${pw.earliest}–${pw.latest}</b>${laps>=pw.earliest?' (auki)':''}`;
   // seuraava kuski suunnitelmasta
@@ -150,7 +150,7 @@ function render(){
   /* Kalman-suodin erolle ja sen muutokselle (core/sorsa-models.js); päivittyy, kun kenttädata päivittyy */
   const kf=(r,g)=>{if(!r||!g||g.t==null||!me||!window.SorsaModels)return null;const id=car+':'+r.num,f=KF[id]=KF[id]||new SorsaModels.Kalman();
     if(f.ts!==S.field?.ts){f.ts=S.field?.ts;f.update(g.t,me.prog)}return f};
-  const lapsLeft=(()=>{const ss=S.session||{},lt=c.avg3||c.avg5||me?.avg3;return ss.remain!=null&&lt?(ss.remain-(live&&ss.ts?Date.now()/1000-ss.ts:0))/lt:null})();
+  const lapsLeft=(()=>{const ss=S.session||{},lt=c.avg3||c.avg5||me?.avg3;return ss.remain!=null&&lt?(ss.remain-(live&&ss.ts?Sorsa.now()-ss.ts:0))/lt:null})();
   const trend=(key)=>{const r=key==='a'?a:b,g=key==='a'?ga:gb,f=kf(r,g);if(!f||f.rate==null||!isRace())return'';const v=f.rate,ahead=key==='a';
     if(Math.abs(v)<0.03)return'<span class="mute">ero pysyy</span>';
     const good=ahead?v<0:v>0,word=ahead?(v<0?'kirii':'karkaa'):(v<0?'lähestyy':'jää');
@@ -218,30 +218,30 @@ function renderField(x){
   const ft=$('main').querySelector('.ft'),tr=ft&&ft.querySelector('tbody tr:not(.gap)');if(tr){const n=Math.max(6,Math.floor((ft.clientHeight-ft.querySelector('thead').offsetHeight)/tr.offsetHeight-0.6));/* varaa tilaa ⋯-riville */if(n!==FITN){FITN=n;if(show.length>n)setTimeout(render,0)}}
 }
 /* Viesti näkyy yläpalkissa: palkki muuttuu huomiovärin (keltainen) ja teksti kirjoitetaan siihen. Ei peitä tietoja. */
-function renderMsg(){const m=S.msg?.[car],hd=document.querySelector('header.top'),el=$('hmsg'),now=Date.now()/1000,fresh=m&&m.t&&now-(m.ts||0)<300&&!(m.ack>=m.ts);
+function renderMsg(){const m=S.msg?.[car],hd=document.querySelector('header.top'),el=$('hmsg'),now=Sorsa.now(),fresh=m&&m.t&&now-(m.ts||0)<300&&!(m.ack>=m.ts);
   const show=(txt,src,key,ack)=>{if(hd.dataset.ts!==key){hd.dataset.ts=key;hd.classList.remove('flash');void hd.offsetWidth;hd.classList.add('flash')}
     hd.classList.add('alert');el.innerHTML=`${esc(txt)}<small>${src}</small>${ack?'<button class="ack" id="ackBtn" type="button">OK</button>':''}`};
   if(!fresh){const a=car&&!stale()?Sorsa.alerts(S,car).find(x=>x.lv>=3):null;if(a){show(a.t.toUpperCase(),'Sorsa','a'+a.k,false);return}hd.classList.remove('alert','flash');hd.dataset.ts='';el.innerHTML='';return}
   const touch=true;   // sama kaikissa tiloissa: ratin Mark Event -nappi tai OK hiirellä
   show(m.t,`${m.auto?'Sorsa':'Pitwall'} ${new Date(m.ts*1000).toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'})} · kuittaus: Mark Event`,String(m.ts),touch);
-  if(touch)$('ackBtn').onclick=()=>{m.ack=Date.now()/1000;renderMsg();if(Sorsa.KEY)Sorsa.put('msg/'+car+'/ack',m.ack).catch(()=>{})}}
+  if(touch)$('ackBtn').onclick=()=>{m.ack=Sorsa.now();renderMsg();if(Sorsa.KEY)Sorsa.put('msg/'+car+'/ack',m.ack).catch(()=>{})}}
 
 /* kuskin palaute: napautus pitissä tai suoralla, näkyy Pitwallin hälytysrivillä ja tapahtumissa */
 const FB=['Auto puskee','Perä karkaa','Renkaat loppu','Vaurio','Liikenne vaikeaa','Kaikki hyvin'];
 if(Sorsa.KEY){$('fbBar').hidden=false;$('fbBar').insertAdjacentHTML('beforeend',FB.map(t=>`<button type="button" data-fb="${esc(t)}">${esc(t)}</button>`).join(''))}
 $('fbBar').onclick=async e=>{const b=e.target.closest('[data-fb]');if(!b||!car)return;b.classList.add('sent');setTimeout(()=>b.classList.remove('sent'),3000);
-  try{await Sorsa.put(`fb/${car}/k${Date.now()}`,{t:b.dataset.fb,ts:Date.now()/1000})}catch(x){b.classList.remove('sent')}};
+  try{await Sorsa.put(`fb/${car}/k${Date.now()}`,{t:b.dataset.fb,ts:Sorsa.now()})}catch(x){b.classList.remove('sent')}};
 $('car').onchange=e=>{car=e.target.value;try{localStorage.setItem('sorsa-kuski-auto',car)}catch(x){}render()};
 modeUI();$('modeBtn').onclick=()=>{FIELD=!FIELD;try{localStorage.setItem('sorsa-kuski-nakyma',FIELD?'kentta':'kojelauta')}catch(x){}modeUI();render()};
 addEventListener('resize',()=>{if(FIELD)render()});
 function status(ok,txt){live=ok;$('ldot').classList.toggle('on',ok);$('ltxt').textContent=ok?'Live':(txt||'Ei yhteyttä')}   // aina sama teksti yhteyden ollessa päällä (ei vaihtelua)
 /* Bridge lakkasi lähettämästä (rigi sammui, toisto loppui): ei näytetä vanhaa dataa ajantasaisena */
-const stale=()=>{const ts=S.cars?.[car]?.ts;return !!(car&&ts&&Date.now()/1000-ts>30)};
-setInterval(()=>{if(!live)return;const ts=S.cars?.[car]?.ts;if(stale()){$('ldot').classList.remove('on');$('ltxt').textContent=`Ei tuoretta dataa (${Math.round((Date.now()/1000-ts)/60)} min)`;$('ltxt').title=$('ltxt').textContent}else{$('ldot').classList.add('on');$('ltxt').textContent='Live'}},5000);
-setInterval(()=>{const ss=S.session||{};if(ss.remain!=null)$('remain').textContent=Sorsa.hms(ss.remain-(live&&ss.ts?Date.now()/1000-ss.ts:0));renderMsg()},1000);
+const stale=()=>{const ts=S.cars?.[car]?.ts;return !!(car&&ts&&Sorsa.now()-ts>30)};
+setInterval(()=>{if(!live)return;const ts=S.cars?.[car]?.ts;if(stale()){$('ldot').classList.remove('on');$('ltxt').textContent=`Ei tuoretta dataa (${Math.round((Sorsa.now()-ts)/60)} min)`;$('ltxt').title=$('ltxt').textContent}else{$('ldot').classList.add('on');$('ltxt').textContent='Live'}},5000);
+setInterval(()=>{const ss=S.session||{};if(ss.remain!=null)$('remain').textContent=Sorsa.hms(ss.remain-(live&&ss.ts?Sorsa.now()-ss.ts:0));renderMsg()},1000);
 if(Sorsa.KEY){let t=0,rem=0;Sorsa.stream('',st=>{S=st||{};if(!rem&&S.config?.name){Sorsa.remember(S.config.name);rem=1}clearTimeout(t);t=setTimeout(render,150)},status)}
 else{$('demoBar').hidden=false;status(false,'Demo');car=car||'54';
-  Sorsa.demoState().then(st=>{S=st;S.msg={'54':{t:'BOX NEXT LAP',ts:Date.now()/1000}};render()}).catch(()=>status(false,'Demon lataus epäonnistui'))}
+  Sorsa.demoState().then(st=>{S=st;S.msg={'54':{t:'BOX NEXT LAP',ts:Sorsa.now()}};render()}).catch(()=>status(false,'Demon lataus epäonnistui'))}
 </script>
 </body>
 </html>

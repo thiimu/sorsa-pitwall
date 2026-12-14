@@ -25,6 +25,16 @@
   const put = (p, d, k) => req('PUT', p, d, k);
   const patch = (p, d, k) => req('PATCH', p, d, k);
 
+  /* Kellon korjaus: Bridget leimaavat datan palvelimen ajassa. Selaimen kello voi olla pielessä (kymmeniä sekunteja),
+     joten erotus opitaan saapuvista aikaleimoista (pienin viive viimeisistä näytteistä). now() = palvelimen aika. */
+  let SKEW = 0; const SK = [];
+  function learn(path, data) {
+    const t = path === '/session' || /^\/bridges\/[^/]+$/.test(path) ? data && data.ts : /^\/session\/ts$/.test(path) ? data : null;
+    if (typeof t !== 'number' || t < 1e9) return;
+    SK.push(Date.now() / 1000 - t); if (SK.length > 30) SK.shift();
+    SKEW = SK.length >= 3 ? Math.min(...SK) : 0;
+  }
+  const now = () => Date.now() / 1000 - SKEW, Sorsa_now = now;
   /* Firebase-striimi: pitää yllä objektia polun alla ja kutsuu cb(state, event) jokaisen muutoksen jälkeen. */
   function apply(obj, type, path, data) {
     const parts = path.split('/').filter(Boolean);
@@ -40,10 +50,45 @@
     else if (data === null) delete o[k]; else o[k] = data;
     return obj;
   }
+  /* Yhteinen yhteys välilehtien kesken (SharedWorker): selain sallii samaan palvelimeen vain 6 HTTP/1.1-yhteyttä,
+     joten useampi avoin Sorsa-näkymä jätti uudet striimit jonoon ("Yhteys katkesi"). Ilman SharedWorkeria (Android) oma yhteys. */
+  const CORE_DIR = (document.currentScript && document.currentScript.src || '').replace(/[^/]*$/, '');
+  let SW = null, SWOK = false;
+  const swSubs = {};   // url -> [{ apply, status }]
+  function sharedWorker() {
+    if (SW !== null) return SW;
+    SW = false;
+    try {
+      if (!window.SharedWorker || !CORE_DIR || /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !/sorsa\.test/.test(location.host)) return SW;
+      const w = new SharedWorker(CORE_DIR + 'sorsa-stream-worker.js?v=1', { name: 'sorsa-stream' });
+      w.port.onmessage = e => { const m = e.data || {}; if (m.hello) { SWOK = true; return }
+        for (const sub of swSubs[m.url] || []) { if (m.status !== undefined) sub.status(m.status, m.txt); else sub.apply(m) } };
+      w.port.start(); SW = w;
+      setInterval(() => { try { w.port.postMessage({ op: 'ping' }) } catch (e) {} }, 10000);
+      addEventListener('pagehide', () => { for (const u of Object.keys(swSubs)) try { w.port.postMessage({ op: 'unsub', url: u }) } catch (e) {} });
+    } catch (e) { SW = false }
+    return SW;
+  }
   function stream(path, cb, onStatus, key) {
+    const u = url(path, key), w = sharedWorker();
+    if (w) {
+      let state = null, closed = false, direct = null;
+      const sub = {
+        apply: m => { if (closed) return; learn(m.path, m.data); state = apply(state, m.type, m.path, m.data); cb(state, { type: m.type, path: m.path }) },
+        status: (ok, txt) => { if (!closed && onStatus) onStatus(ok, txt) }
+      };
+      (swSubs[u] = swSubs[u] || []).push(sub);
+      w.port.postMessage({ op: 'sub', url: u });
+      // jos työntekijä ei käynnisty (esim. tiedosto puuttuu), oma yhteys
+      setTimeout(() => { if (!SWOK && !closed && !direct) { swSubs[u] = (swSubs[u] || []).filter(x => x !== sub); direct = directStream(u, cb, onStatus) } }, 4000);
+      return { close() { closed = true; if (direct) direct.close(); swSubs[u] = (swSubs[u] || []).filter(x => x !== sub); if (!swSubs[u].length) { delete swSubs[u]; try { w.port.postMessage({ op: 'unsub', url: u }) } catch (e) {} } } };
+    }
+    return directStream(u, cb, onStatus);
+  }
+  function directStream(u, cb, onStatus) {
     let state = null;
-    const es = new EventSource(url(path, key));
-    const on = type => e => { const m = JSON.parse(e.data); if (!m) return; state = apply(state, type, m.path, m.data); onStatus && onStatus(true, 'Yhteys päällä'); cb(state, { type, path: m.path }) };
+    const es = new EventSource(u);
+    const on = type => e => { const m = JSON.parse(e.data); if (!m) return; learn(m.path, m.data); state = apply(state, type, m.path, m.data); onStatus && onStatus(true, 'Yhteys päällä'); cb(state, { type, path: m.path }) };
     es.addEventListener('put', on('put'));
     es.addEventListener('patch', on('patch'));
     es.addEventListener('auth_revoked', () => onStatus && onStatus(false, 'Avain ei kelpaa'));
@@ -120,7 +165,7 @@
      Data on tuotettu ajamalla Bridge kisan lokin läpi, joten se on täsmälleen sitä, mitä Bridge lähettää. */
   async function demoState() {
     const [d, tpl] = await Promise.all([fetch(ROOT + 'demo/okayama.json').then(r => r.json()), template('clicra').catch(() => ({}))]);
-    const now = Date.now() / 1000;
+    const now = Sorsa_now();
     const shift = o => Array.isArray(o) ? o.map(shift) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === 'ts' && typeof v === 'number' ? now + v : shift(v)])) : o;
     const st = shift(d), rows = (st.field && st.field.rows) || [], row = n => rows.find(r => String(r.num) === n) || {};
     st.config = { name: 'Demo: ' + ((d._demo && d._demo.name) || 'Okayama'), type: 'online', rules: tpl.rules || {}, cars: {
@@ -270,7 +315,7 @@
   }
   /* Yhteiset hälytykset tiimin autoille (Standings, kuskinäkymä). Taso 3 = toimi nyt, 2 = varoitus, 1 = tieto. */
   function alerts(st, onlyCar) {
-    const out = [], now = Date.now() / 1000, R = rulesOf(st && st.config), rows = (st && st.field && st.field.rows) || [];
+    const out = [], now = Sorsa_now(), R = rulesOf(st && st.config), rows = (st && st.field && st.field.rows) || [];
     Object.keys((st && st.config && st.config.cars) || {}).filter(n => !onlyCar || n === String(onlyCar)).forEach(num => {
       const c = (st.cars && st.cars[num]) || {}, me = rows.find(r => String(r.num) === num), fpl = c.fpl || c.fplEst;
       const lf = c.fuel != null && fpl ? c.fuel / fpl : null;
@@ -299,5 +344,5 @@
   function forget(key) { try { localStorage.setItem('sorsa-recent', JSON.stringify(recent().filter(x => x.key !== key))) } catch (e) {} }
   const linkFor = (path, key) => PUBLIC + path + '#k=' + key;
 
-  window.Sorsa = { createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
+  window.Sorsa = { now, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
 })();

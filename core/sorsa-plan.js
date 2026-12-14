@@ -130,7 +130,7 @@
       return laps === 0 && ss.len > 0 && ss.remain != null && ss.remain < 1200 && ss.remain < ss.len - 600 }   // vanhempi Bridge: gridin lähtölaskenta
     /* Oikea kellonaika (irl): erotus simun kellosta selaimen paikalliseen kelloon. Kisan aikana Bridgen datasta (sama hetki molemmilla kelloilla),
        ennen kisaa Asetusten "Kisan alku (oikea aika)" -kentästä, tai jos kisan alkua ei ole asetettu, harjoituksen kellosta (suunnitelma alkaa nyt). */
-    function realOff() { const S = St(), ss = S.session || {}, now = Date.now() / 1000, d = new Date(), loc = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(), st = startTod();
+    function realOff() { const S = St(), ss = S.session || {}, now = Sorsa.now(), d = new Date(), loc = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(), st = startTod();
       const nowTod = ss.tod != null && ss.ts ? ss.tod + (now - ss.ts) : null, pre = preRace();
       if (!pre && nowTod != null) return loc - nowTod;
       const m = String(S.config?.startReal || '').match(/^(\d{1,2})[:.](\d{2})$/); if (m && pre) return (+m[1]) * 3600 + (+m[2]) * 60 - (st ?? nowTod ?? 14 * 3600);   // sama alku kuin timing()
@@ -139,7 +139,7 @@
     const irl = t => { const o = t == null ? null : realOff(); return o == null ? '' : klo(t + o).replace('klo ', '') };
     const tm = t => { const r = irl(t); return klo(t) + (r ? `<small class="irl" style="display:block;font-size:11px;color:var(--mute);font-weight:400">irl ${r}</small>` : '') };
     function startTod() { const m = String(St().config?.start || '').match(/^(\d{1,2})[:.](\d{2})$/); return m ? (+m[1]) * 3600 + (+m[2]) * 60 : null }
-    function timing(num) { const ss = St().session || {}, now = Date.now() / 1000, total = raceLen(), cp = carP(num), nowTod = ss.tod != null ? ss.tod + (now - (ss.ts || now)) : null;
+    function timing(num) { const ss = St().session || {}, now = Sorsa.now(), total = raceLen(), cp = carP(num), nowTod = ss.tod != null ? ss.tod + (now - (ss.ts || now)) : null;
       if (preRace()) { const st = startTod() ?? nowTod ?? 14 * 3600; return { remain: total, elapsed0: 0, tod0: st, start: st, lt: cp.lt, sl: cp.sl, pre: true } }
       const remain = ss.remain != null ? ss.remain - (now - (ss.ts || now)) : total, elapsed0 = Math.max(0, total - remain), tod0 = nowTod ?? (startTod() ?? 14 * 3600) + elapsed0;
       return { remain, elapsed0, tod0, start: tod0 - elapsed0, lt: cp.lt, sl: cp.sl, pre: false } }

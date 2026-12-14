@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sorsa Planner</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.10.1">
-<script src="../core/sorsa-core.js?v=3.10.1"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.12">
+<script src="../core/sorsa-core.js?v=3.12"></script>
 <script>/* Kisan linkillä suunnittelu tehdään Pitwallin Stint plan -näkymässä, johon Planner on upotettu (?embed=1). Erillinen Planner-sivu on kisatonta käyttöä varten. Rigin Bridge (localhost) palvelee vain Planneria, joten siellä ei ohjata. */
 (function(){const emb=/[?&]embed=1/.test(location.search);if(emb){document.documentElement.classList.add("embed");return}
   if(window.Sorsa&&Sorsa.KEY&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)){const a=new URLSearchParams(location.search).get("auto");location.replace("../?view=plan"+(a?"&auto="+encodeURIComponent(a):"")+location.hash)}})();</script>
-<script src="../core/sorsa-models.js?v=3.10.1"></script>
-<script src="../core/sorsa-plan.js?v=3.10.1"></script>
-<script src="../core/ibt.js?v=3.10.1"></script>
+<script src="../core/sorsa-models.js?v=3.12"></script>
+<script src="../core/sorsa-plan.js?v=3.12"></script>
+<script src="../core/ibt.js?v=3.12"></script>
 <style>
 :root{--in:var(--panel2);--inInk:var(--ink);--hl:#2a2a1c;--hov:var(--panel2);--trk:var(--panel2);--st1:#3c4853;--st2:#4a5763;--stInk:var(--ink);--save:#8a6420;--scb:var(--warn);
 padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -789,8 +789,8 @@ let LDES=null,LDT=null;
 function liveConnectFB(){   // live-data valitulta autolta (p/{numero}); auton vaihto yläpalkissa vaihtaa myös live-auton
   const car=curCar();if(!car)return;if(LDES&&fbCar===car)return;if(LDES){LDES.close();LDES=null}fbCar=car;LD=null;
   const bar=$("liveBar");bar.classList.remove("hide");bar.innerHTML=`<span>Odotetaan auton #${esc(car)} Sorsa Bridgeä…</span>`;
-  LDES=Sorsa.stream("p:"+car,st=>{LD=st?{...st,connected:(Date.now()/1000-(st.ts||0))<30}:null;liveRender();liveAuto()},()=>{});
-  if(!LDT)LDT=setInterval(()=>{if(LD&&LD.ts&&Date.now()/1000-LD.ts>30&&LD.connected){LD.connected=false;liveRender()}},5000);
+  LDES=Sorsa.stream("p:"+car,st=>{LD=st?{...st,connected:(Sorsa.now()-(st.ts||0))<30}:null;liveRender();liveAuto()},()=>{});
+  if(!LDT)LDT=setInterval(()=>{if(LD&&LD.ts&&Sorsa.now()-LD.ts>30&&LD.connected){LD.connected=false;liveRender()}},5000);
 }
 function liveConnect(){
   if(FB)return;   // kisatilassa yhteys avataan, kun auto on valittu (loadCar)
@@ -866,7 +866,7 @@ async function ibtFile(f){
   $("ibtOut").innerHTML=`<b>${esc(ibtNote(r))}</b>: ${esc(parts.join(", "))} <button type="button" id="ibtUse">Käytä arvoja</button>${window.Sorsa&&Sorsa.KEY?' <button type="button" id="ibtSave">Tallenna tiimin kirjastoon</button>':''}`;
   $("ibtUse").onclick=()=>useVals(v,ibtNote(r)+": "+parts.join(", ")+".");
   if($("ibtSave"))$("ibtSave").onclick=async()=>{const id=Sorsa.slugify((r.track||"rata")+"-"+(r.car||"auto"));
-    try{await Sorsa.put("presets/"+id,{name:`${r.track||"?"} · ${r.car||"?"}`,note:ibtNote(r)+": "+parts.join(", ")+".",v,ts:Date.now()/1000,laps:r.nClean});$("ibtSave").textContent="Tallennettu";libLoad()}catch(e){$("ibtSave").textContent="Tallennus epäonnistui"}};
+    try{await Sorsa.put("presets/"+id,{name:`${r.track||"?"} · ${r.car||"?"}`,note:ibtNote(r)+": "+parts.join(", ")+".",v,ts:Sorsa.now(),laps:r.nClean});$("ibtSave").textContent="Tallennettu";libLoad()}catch(e){$("ibtSave").textContent="Tallennus epäonnistui"}};
 }
 $("ibtFile").onchange=e=>ibtFile(e.target.files[0]);
 /* Opeta tämän kisan datasta: Bridgen keräämät kierrokset, pitit ja pysähdykset → Plannerin arvot (mediaanit, kierrosaikamalli) */
@@ -887,7 +887,7 @@ $("learnBtn").onclick=async()=>{$("ibtOut").textContent="Haetaan kisan dataa…"
     const note=`Kisan data, auto #${num}: ${clean.length} kierrosta ilman pittejä, ${ST.length} pittiä: ${parts.join(", ")}.`;
     $("ibtOut").innerHTML=`<b>${esc(note)}</b> <button type="button" id="ibtUse">Käytä arvoja</button> <button type="button" id="ibtSave">Tallenna tiimin kirjastoon</button>`;
     $("ibtUse").onclick=()=>useVals(v,note);
-    $("ibtSave").onclick=async()=>{const nm=(await Sorsa.get("config/name").catch(()=>null))||"kisa";try{await Sorsa.put("presets/"+Sorsa.slugify(nm+"-"+num),{name:`${nm} · #${num} (kisan data)`,note,v,ts:Date.now()/1000,laps:clean.length});$("ibtSave").textContent="Tallennettu";libLoad()}catch(e){$("ibtSave").textContent="Tallennus epäonnistui"}};
+    $("ibtSave").onclick=async()=>{const nm=(await Sorsa.get("config/name").catch(()=>null))||"kisa";try{await Sorsa.put("presets/"+Sorsa.slugify(nm+"-"+num),{name:`${nm} · #${num} (kisan data)`,note,v,ts:Sorsa.now(),laps:clean.length});$("ibtSave").textContent="Tallennettu";libLoad()}catch(e){$("ibtSave").textContent="Tallennus epäonnistui"}};
   }catch(e){$("ibtOut").textContent="Kisan datan haku epäonnistui: "+(e.message||e)}};
 document.querySelector('label[for="ibtFile"]').onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("ibtFile").click()}};
 addEventListener("dragover",e=>{if([...(e.dataTransfer?.items||[])].some(i=>i.kind==="file")){e.preventDefault();document.body.classList.add("drop")}});
@@ -919,7 +919,7 @@ if(window.Sorsa&&Sorsa.KEY)Sorsa.get("config/name").then(n=>{if(n){$("rname").te
    (sama laskenta, core/sorsa-plan.js), ja "Ota käyttöön kisassa" tallentaa taktiikan ja auton arvot. Kisassa käytössä oleva taktiikka
    näkyy taktiikkalistassa omana rivinään. Kuskit valitaan Pitwallin stint planissa. */
 function saveProf(){const num=curCar();if(!num||!PROFREADY)return;clearTimeout(PROFT);
-  PROFT=setTimeout(()=>Sorsa.put("config/planner/"+num,{v:Object.fromEntries(ids().filter(id=>id!=="race"&&id!=="clock").map(id=>[id,$(id).value])),F,trk:$("trk").value,tsel:tselKey,ts:Date.now()/1000}).catch(()=>{}),1200)}
+  PROFT=setTimeout(()=>Sorsa.put("config/planner/"+num,{v:Object.fromEntries(ids().filter(id=>id!=="race"&&id!=="clock").map(id=>[id,$(id).value])),F,trk:$("trk").value,tsel:tselKey,ts:Sorsa.now()}).catch(()=>{}),1200)}
 async function xferInit(){if(RACE){$("midSec").hidden=true;$("midNote").hidden=false;$("liveAutoL").hidden=true;$("intro").textContent="Endurance-kisan taktiikat iRacingiin. Kisan linkistä avattuna arvot tallentuvat kisaan auton mukaan: auton arvot ja säännöt tulevat Pitwallin asetuksista, ja valittu taktiikka otetaan käyttöön Pitwallin stint planiin.";$("setdef").hidden=true}
   if(!RACE){$("xferBar").hidden=false;["xferCar","xferBtn"].forEach(i=>$(i).disabled=true);$("xferCar").innerHTML="<option>Ei kisaa</option>";
     $("xferMsg").innerHTML='Erillinen laskuri ilman kisaa. Kisan taktiikka suunnitellaan Pitwallin Stint plan -näkymässä (Taktiikka-paneeli), jossa auton arvot ja taktiikka tallentuvat kisaan: <a href="../">avaa tai luo kisa Pitwallissa</a>.';return}
@@ -1019,11 +1019,11 @@ $("xferBtn").onclick=async()=>{
     if(parts.length&&XCONF!==sig){XCONF=sig;$("xferBtn").textContent="Vahvista";$("xferMsg").innerHTML=`<span class="bad">Ottaa käyttöön taktiikan ${esc(sp.x.name)} ja ${parts.join(" sekä ")}.</span> Paina Vahvista${diff.length?", tai palauta kisan arvot valitsemalla auto uudelleen (Peru)":""}.`;return}
     XCONF="";$("xferBtn").textContent="Ota käyttöön kisassa";
     await Sorsa.patch("config/cars/"+num,car);
-    {const mn=PLP&&RS?PLP.modelOf(num):"",mk=PLP?PLP.modelKey(mn):"";if(mk)await Sorsa.put("config/models/"+mk,{...car,name:mn,ts:Date.now()/1000})}   // automallin profiili muille saman mallin autoille
-    clearTimeout(PROFT);await Sorsa.put("config/planner/"+num,{v:Object.fromEntries(ids().filter(id=>id!=="race"&&id!=="clock").map(id=>[id,$(id).value])),F,trk:$("trk").value,tsel:tselKey,ts:Date.now()/1000});
+    {const mn=PLP&&RS?PLP.modelOf(num):"",mk=PLP?PLP.modelKey(mn):"";if(mk)await Sorsa.put("config/models/"+mk,{...car,name:mn,ts:Sorsa.now()})}   // automallin profiili muille saman mallin autoille
+    clearTimeout(PROFT);await Sorsa.put("config/planner/"+num,{v:Object.fromEntries(ids().filter(id=>id!=="race"&&id!=="clock").map(id=>[id,$(id).value])),F,trk:$("trk").value,tsel:tselKey,ts:Sorsa.now()});
     const old=await Sorsa.get("config/plan/cars/"+num)||{},ov=old.over||{},kept=[];let tyr=0;
     Object.entries(ov).forEach(([n,o])=>{if(!o)return;if(o.t!=null){tyr++;delete o.t}if(o.d)kept.push(n);if(!Object.keys(o).length||(o.el!=null&&!o.d&&!o.s))delete ov[n]});   // uusi taktiikka: rengasvalinnat nollataan, kuskivalinnat säilyvät
-    await Sorsa.patch("config/plan/cars/"+num,{stints:sp.stints,tyres:sp.tyres,tmask:sp.tmask,lit:sp.lit,drivers:null,order:null,snap:null,over:Object.keys(ov).length?ov:null,src:sp.x.kind==="sp"&&SPLAY?.src?SPLAY.src:"Sorsa Planner: "+sp.x.name,ts:Date.now()/1000});
+    await Sorsa.patch("config/plan/cars/"+num,{stints:sp.stints,tyres:sp.tyres,tmask:sp.tmask,lit:sp.lit,drivers:null,order:null,snap:null,over:Object.keys(ov).length?ov:null,src:sp.x.kind==="sp"&&SPLAY?.src?SPLAY.src:"Sorsa Planner: "+sp.x.name,ts:Sorsa.now()});
     RACEV={...car};XFERTS=Date.now();
     $("xferMsg").innerHTML=`<span class="ok">Käytössä kisassa #${esc(num)}: ${esc(sp.x.name)}, ${sp.stints.length+1} stinttiä.</span>${kept.length?` Pitwallissa käsin valitut kuskit säilyivät (${kept.length}).`:""}${tyr?` Käsin valitut renkaat (${tyr}) nollattiin: renkaat tulevat taktiikasta.`:""}`;
   }catch(e){$("xferMsg").innerHTML='<span class="bad">Tallennus epäonnistui: '+esc(e.message||e)+'</span>'}
