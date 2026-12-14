@@ -75,6 +75,7 @@ class H(BaseHTTPRequestHandler):
         n = int(self.headers.get('Content-Length') or 0); return json.loads(self.rfile.read(n) or b'null')
     def do_PUT(self):
         parts, _ = self.path_parts(); v = self.read()
+        if v == {'.sv': 'timestamp'}: v = int(time.time() * 1000)   # Firebasen palvelinaika (Bridgen kellon korjaus)
         with LOCK: set_at(parts, v); notify(parts, 'put', v)
         self.body(200, v)
     def do_PATCH(self):

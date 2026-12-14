@@ -34,6 +34,16 @@ if getattr(sys, "frozen", False):          # exe: lokit ja asetukset exen vieree
 else:
     HERE = os.path.dirname(os.path.abspath(__file__))
     BUNDLE = HERE
+# Koneen kellon korjaus palvelimen kelloon: kaikki Pitwalliin menevät aikaleimat ovat samassa ajassa,
+# vaikka rigin Windows-kello olisi pielessä (muuten kaksi Bridgeä luulee toisiaan hiljenneiksi ja data hyppii).
+CLOCK = {"off": 0.0, "ok": False}
+
+
+def wall():
+    """Palvelimen aika (s), kun kello on synkronoitu; muuten koneen oma kello."""
+    return time.time() + CLOCK["off"]
+
+
 DB_URL = os.environ.get("SORSA_DB", "https://sorsa-pitwall-default-rtdb.europe-west1.firebasedatabase.app")   # SORSA_DB vain testaukseen
 CONFIG_FILE = os.path.join(HERE, "sorsa_bridge_asetukset.json")
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
@@ -919,7 +929,7 @@ def build_payload(src, tr, seq, field=None, logger=None, pusher=None):
     if pusher is not None and src.get("IsOnTrack", False) and not src.get("IsSpectator", False) and pusher.due("live", 10):
         cn = next((str(d.get("CarNumber")) for d in drv.get("Drivers") or [] if d.get("CarIdx") == idx), None)
         if cn:
-            pusher.put(f"live/{cn}", {**out, "laps": (out.get("laps") or [])[-10:], "ts": time.time()})
+            pusher.put(f"live/{cn}", {**out, "laps": (out.get("laps") or [])[-10:], "ts": wall()})
     return out
 
 
@@ -1230,6 +1240,7 @@ class Pusher:
         self.leader = True                        # kirjoittaako tämä Bridge kentän (vain yksi kerrallaan)
         threading.Thread(target=self.loop, daemon=True).start()
         threading.Thread(target=self.bg_loop, daemon=True).start()
+        threading.Thread(target=self.clock_loop, daemon=True).start()
 
     def bg(self, fn):
         """Aja verkkoa odottava työ taustasäikeessä."""
@@ -1242,6 +1253,30 @@ class Pusher:
                 fn()
             except Exception as e:
                 log(f"Taustatyö epäonnistui: {e}")
+
+    def clock_loop(self):
+        """Mittaa koneen kellon eron Firebasen palvelinaikaan (paras kolmesta, kierrosviive puolitettuna) 5 min välein."""
+        import urllib.request
+        me = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in self.machine)
+        while True:
+            best = None
+            for _ in range(3):
+                try:
+                    t0 = time.time()
+                    req = urllib.request.Request(self.url(f"clk/{me}"), data=b'{".sv":"timestamp"}', method="PUT", headers={"Content-Type": "application/json"})
+                    with urllib.request.urlopen(req, timeout=8) as r:
+                        srv = float(json.loads(r.read())) / 1000
+                    t1 = time.time()
+                    if best is None or t1 - t0 < best[0]:
+                        best = (t1 - t0, srv - (t0 + t1) / 2)
+                except Exception:
+                    pass
+            if best:
+                first = not CLOCK["ok"]
+                CLOCK["off"], CLOCK["ok"] = best[1], True
+                if first and abs(best[1]) > 2:
+                    log(f"Koneen kello on {abs(best[1]):.0f} s {'jäljessä' if best[1] > 0 else 'edellä'}. Sorsa käyttää palvelimen aikaa, mutta korjaa Windowsin kello (Asetukset > Aika > Synkronoi nyt).")
+            time.sleep(300 if best else 30)
 
     def fetch(self, path, every):
         """Viimeisin taustalla haettu arvo; uusi haku käynnistyy every sekunnin välein. Ei odota."""
@@ -1293,7 +1328,7 @@ class Pusher:
             self.tm_ready = m
         if self.tm_ready and self.tm_need:
             m = self.tm_ready
-            self.put(f"trackmap/{tid}", {**m, "tid": tid, "name": wk.get("TrackDisplayName"), "v": VERSION, "ts": time.time()})
+            self.put(f"trackmap/{tid}", {**m, "tid": tid, "name": wk.get("TrackDisplayName"), "v": VERSION, "ts": wall()})
             self.tm_need = False
             log(f"Ratakartta tallennettu Pitwalliin ({wk.get('TrackDisplayName')}, {m['len']} m).")
 
@@ -1338,7 +1373,7 @@ class Pusher:
         sw = sw if isinstance(sw, list) else [x for x in (sw or {}).values()] if isinstance(sw, dict) else []
         sw = sorted([x for x in sw if isinstance(x, dict)], key=lambda x: x.get("lap", 0))
         if not sw or sw[-1].get("name") != name:
-            sw.append({"lap": lap if sw else 0, "name": name, "ts": int(time.time() * 1000), "auto": True})
+            sw.append({"lap": lap if sw else 0, "name": name, "ts": int(wall() * 1000), "auto": True})
             self.put(f"drivers/{num}/swaps", sw)
             log(f"Kuskinvaihto #{num}: {name} (kierros {lap})")
 
@@ -1482,7 +1517,7 @@ class Pusher:
         self.pub = pub if isinstance(pub, str) and re.match(r"^[a-z0-9-]{3,40}-[a-z0-9]{10}$", pub) else None
         cars = self.fetch("config/cars", 60)
         self.team = set(cars.keys()) if isinstance(cars, dict) else getattr(self, "team", set())
-        self.elect(time.time())
+        self.elect(wall())
         try:
             self.auto_swaps(src, drivers, sn)
         except Exception as e:
@@ -1491,7 +1526,7 @@ class Pusher:
         if self.due("hb", 10):                            # Bridge-tilanäkymä
             me_d = next((d for d in drivers if d.get("CarIdx") == drv.get("DriverCarIdx")), {})
             self.put(f"bridges/{''.join(ch if ch.isalnum() or ch in '-_' else '-' for ch in self.machine)}", {
-                "v": VERSION, "machine": self.machine, "ts": time.time(),
+                "v": VERSION, "machine": self.machine, "ts": wall(), "clk": round(CLOCK["off"], 1),
                 "car": str(me_d.get("CarNumber") or ""), "user": me_d.get("UserName"),
                 "driving": bool(src.get("IsOnTrack", False)) and not src.get("IsSpectator", False),
                 "spectator": bool(src.get("IsSpectator", False)), "elect": True, "lead": self.leader, "queue": len(self.q)})
@@ -1506,7 +1541,7 @@ class Pusher:
         best = src.get("CarIdxBestLapTime") or []
         comp = src.get("CarIdxTireCompound") or []
         wetidx = {t.get("TireIndex") for t in (drv.get("DriverTires") or []) if "wet" in str(t.get("TireCompoundType", "")).lower()}
-        now = round(time.time(), 1)
+        now = round(wall(), 1)
         # incidentit kaikille autoille (iRacingin tulostaulukko), pit lanen kesto ajantasaisena
         ses_l = (info.get("SessionInfo") or {}).get("Sessions") or []
         resp = {r.get("CarIdx"): r for r in (((ses_l[sn] if isinstance(sn, int) and 0 <= sn < len(ses_l) else {}) or {}).get("ResultsPositions") or []) if isinstance(r, dict)}
