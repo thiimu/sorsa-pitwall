@@ -38,8 +38,8 @@ main.wrap{padding-block:16px 40px}.grid{display:grid;grid-template-columns:minma
 .kp{background:var(--line)!important;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:10px;overflow:hidden;margin:14px 0}
 .kp div{background:var(--panel);padding:9px 12px}.kp div:first-child{grid-column:span 2}.kp span{display:block;font-size:12px;color:var(--mut)}.kp b{font:600 22px "Barlow Condensed",sans-serif}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px}.panel h3{margin-bottom:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.panel h3 small{font:400 13px Barlow,sans-serif;color:var(--mut)}
-.sb{display:grid;grid-template-columns:34px minmax(0,1fr) 62px;gap:8px;align-items:center;font-size:13px;margin:5px 0}.sb .t{height:14px;background:var(--zone);border-radius:3px;position:relative}.sb .t i{position:absolute;top:0;bottom:0;border-radius:3px}
-.sb .who{grid-column:2/4;font-size:12px;color:var(--mut);margin-top:-4px}
+.sb{display:grid;grid-template-columns:34px minmax(0,1fr) 62px minmax(0,130px);gap:8px;align-items:center;font-size:13px;margin:5px 0}.sb .t{height:14px;background:var(--zone);border-radius:3px;position:relative}.sb .t i{position:absolute;top:0;bottom:0;border-radius:3px}
+.sb .who{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fig{position:relative;min-height:110px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}td{font-family:"Barlow Condensed",sans-serif;font-size:16px}th{font-weight:500;color:var(--mute);font-size:12px;vertical-align:bottom}td:first-child,th:first-child{text-align:left}.scroll{overflow-x:auto}
 td.best{color:var(--good);font-weight:600}
@@ -53,7 +53,7 @@ td.best{color:var(--good);font-weight:600}
 <div>
 <div class="sig" id="sig"><b id="sigw"></b><div class="say" id="say"></div><div class="why" id="why"></div></div>
 <div class="kp" id="kp"></div>
-<div class="panel"><h3>Ka 3 krs vs. tiimin paras osuuksittain <small>positiivinen = hitaampi</small></h3><div id="bars"></div></div>
+<div class="panel"><h3>Ka 3 krs vs. tiimin paras osuuksittain <small>positiivinen = hitaampi · vertailu: osuuden nopein kuski (tyypillinen kierros)</small></h3><div id="bars"></div></div>
 </div>
 <div>
 <div class="panel"><h3>Vertailuauto <small id="rvname"></small></h3><div class="kp rv" id="rvkp" style="margin:4px 0 12px"></div><div id="rvbars"></div><p class="note" id="rvpit" style="margin:10px 0 0"></p></div>
@@ -148,7 +148,7 @@ function spark(host,vals,lo,hi,limit,col){const W=host.clientWidth,H=host.client
  if(limit!=null)g+=`<line x1="0" x2="${W}" y1="${Y(limit)}" y2="${Y(limit)}" stroke="${css('--ease')}" stroke-width="1.5" stroke-dasharray="4 4"/>`;
  g+=`<polyline fill="none" stroke="${col}" stroke-width="2" points="${vals.map((v,i)=>X(i)+','+Y(v)).join(' ')}"/><circle cx="${X(vals.length-1)}" cy="${Y(vals.at(-1))}" r="4.5" fill="${col}"/></svg>`;host.innerHTML=g}
 function bars(ds,hi,whoArr,meName){const mx=Math.max(0.15,...ds.map(v=>Math.abs(v||0)));
- return ds.map((v,k)=>v==null||isNaN(v)?'':`<div class="sb"><span>T${k+1}</span><div class="t"><i style="left:${v<0?50+v/mx*50:50}%;width:${Math.abs(v)/mx*50}%;background:${k==hi&&v>0?css('--ease'):v<0?css('--good'):css('--mut')}"></i><i style="left:50%;width:1px;background:${css('--rule')}"></i></div><span class="num" style="text-align:right">${sg(v,3)}</span>${whoArr&&whoArr[k]&&whoArr[k]!=meName?`<span class="who">vs. ${esc(whoArr[k])}</span>`:''}</div>`).join('')}
+ return ds.map((v,k)=>v==null||isNaN(v)?'':`<div class="sb"><span>T${k+1}</span><div class="t"><i style="left:${v<0?50+v/mx*50:50}%;width:${Math.abs(v)/mx*50}%;background:${k==hi&&v>0?css('--ease'):v<0?css('--good'):css('--mut')}"></i><i style="left:50%;width:1px;background:${css('--rule')}"></i></div><span class="num" style="text-align:right">${sg(v,3)}</span>${whoArr?`<span class="who" title="Osuuden tiimin paras (mediaani)">${whoArr[k]&&whoArr[k]!=meName?'vs. '+esc(whoArr[k]):'vs. oma'}</span>`:''}</div>`).join('')}
 function live(S2){
  const all=upto(car),cl=all.filter(clean),last=all.at(-1),k3=cl.slice(-3);
  const ref=refSec(S2),b5s=Object.values(S2).map(s=>s.b5).filter(isFinite),tgt=Math.min(...b5s),tgtD=Object.values(S2).find(s=>s.b5==tgt);
