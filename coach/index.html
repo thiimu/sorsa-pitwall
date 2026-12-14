@@ -322,8 +322,14 @@ if(KEY){$('pb').hidden=true;$('pb').style.display='none';$('liveBox').hidden=fal
  streams();
  setInterval(()=>{if(D.tend)draw()},5000)}
 else{setInterval(()=>{if(!playing||!D.tend)return;T=Math.min(D.tend,T+speed*0.25);if(T>=D.tend)playing=false;draw()},250);
+ if(/okayama/i.test(location.hash)){$('demo').innerHTML='DEMO: Clicra Endurance, Okayama 29.11.2026 (kisa). Toisto kisan datasta. <a href="#demo">Barcelona-demo</a> · Live-tila: avaa Coach Pitwallin yläpalkista.';
  fetch('../demo/okayama.json').then(r=>r.json()).then(J=>{if(!KEY){S.laps=J.laps||{};S.pits=J.pits||{};S.stops=J.stops||{}}}).catch(()=>{});
  fetch('okayama_demo.json').then(r=>r.json()).then(fromDemo).catch(e=>{$('say').textContent='Demodatan lataus epäonnistui.'})}
+ else{/* Barcelona-demo: tallennettu tila samoista striimeistä kuin live (osuudet mutkista, minisektorit, kartta) */
+  $('demo').innerHTML='DEMO: IEC Round1, Barcelona, harjoitus 14.12.2026 (LMP2, Salmén #50 ja Iivanainen #107). Data Bridgen toistosta. <a href="#demo-okayama">Okayama-demo (kisa)</a> · Live-tila: avaa Coach Pitwallin yläpalkista.';
+  fetch('barcelona_demo.json').then(r=>r.json()).then(J=>{const d=J.d||{},x=J.s||{};Object.assign(S,{session:d.session,field:d.field,cfg:d.config,drivers:d.drivers||{},drivershist:{},laps:d.laps||{},pits:d.pits||{},stops:d.stops||{},cars:d.cars||{},trackmap:d.trackmap||{},track:x.track||{},sec:x.sec||{},secu:x.secu||{},secsess:x.secsess||{}});
+   $('rname').textContent='IEC Round1 · Barcelona';playing=false;rival='107';rebuild()}).catch(e=>{$('say').textContent='Demodatan lataus epäonnistui.'})}
+ addEventListener('hashchange',()=>location.reload())}
 }
 </script>
 </body></html>

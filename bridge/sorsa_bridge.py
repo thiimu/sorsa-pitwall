@@ -1441,7 +1441,13 @@ class Pusher:
             meta = {"sub": wk.get("SubSessionID"), "sid": wk.get("SessionID")}
 
             def clear_if_new(meta=meta):
-                if self.get("secmeta") != meta:   # uusi tapahtuma: tyhjennä vain kerran, myöhemmin käynnistyvä Bridge ei poista dataa
+                import urllib.request
+                try:                              # haun virhe ei saa tyhjentää dataa (ennen None = "uusi tapahtuma")
+                    with urllib.request.urlopen(self.url("secmeta"), timeout=8) as r:
+                        old = json.loads(r.read() or b"null")
+                except Exception:
+                    return
+                if old != meta:   # uusi tapahtuma: tyhjennä vain kerran, myöhemmin käynnistyvä Bridge ei poista dataa
                     self.put("sec", None)
                     self.put("secu", None)
                     self.put("secsess", None)
