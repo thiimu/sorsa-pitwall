@@ -15,6 +15,7 @@ import json
 import math
 import mmap
 import os
+import queue
 import re
 import socket
 import statistics
@@ -22,6 +23,7 @@ import struct
 import sys
 import threading
 import time
+import traceback
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -594,7 +596,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.10"
+VERSION = "3.11"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -889,7 +891,7 @@ def build_payload(src, tr, seq, field=None, logger=None, pusher=None):
         try:
             pusher.step(src, info, tr, field, sn)
         except Exception as e:
-            log(f"Pitwall-datan koonti epäonnistui: {e}"); __import__("traceback").print_exc() if os.environ.get("SORSA_DEBUG") else None
+            log(f"Pitwall-datan koonti epäonnistui: {e}"); traceback.print_exc() if os.environ.get("SORSA_DEBUG") else None
     out = {
         "weather": {"wet": src.get("TrackWetness"), "declaredWet": bool(src.get("WeatherDeclaredWet", False)),
                     "rain": round(src.get("Precipitation", 0) or 0, 3), "air": round(src.get("AirTemp", 0) or 0, 1),
@@ -939,13 +941,13 @@ def class_of(rules, num, iracing_cls):
     return iracing_cls
 
 
-KEY_RE = __import__("re").compile(r"^[a-z0-9-]{3,40}-[a-z0-9]{10}$")
+KEY_RE = re.compile(r"^[a-z0-9-]{3,40}-[a-z0-9]{10}$")
 
 
 def key_from(text):
     """Kisan avain linkistä tai pelkkänä avaimena."""
     t = str(text or "").strip()
-    m = __import__("re").search(r"k=([a-z0-9-]+)", t)
+    m = re.search(r"k=([a-z0-9-]+)", t)
     k = m.group(1) if m else t
     return k if KEY_RE.match(k) else ""
 
@@ -1215,7 +1217,7 @@ class Pusher:
         self.base = f"{DB_URL}/e/{key}/d"       # Pitwallin data
         self.sbase = f"{DB_URL}/e/{key}/s"      # osuusajat (Coach), erillään jotta Pitwall ei lataa niitä
         self.pbase = f"{DB_URL}/e/{key}/p"      # ajavan auton koko live-data Sorsa Plannerille
-        self.rules, self.machine = {}, (os.environ.get("COMPUTERNAME") or __import__("socket").gethostname() or "kone")[:40]
+        self.rules, self.machine = {}, (os.environ.get("COMPUTERNAME") or socket.gethostname() or "kone")[:40]
         self.field_s, self.pos_s = max(3, float(field_s)), max(1, float(pos_s))
         self.q, self.lock, self.last = {}, threading.Lock(), {}
         self.ok, self.fail = 0, 0
@@ -1224,7 +1226,7 @@ class Pusher:
         self.sess = None                         # uusi sessio tyhjentää oman auton historian
         self.fuph = None                         # tasoitettu FuelUsePerHour ennen ensimmäisiä kierroksia
         self.sec, self.secsess = Sectors(), None  # osuusajat kaikille autoille (Sorsa Coach)
-        self.cache, self.bgq = {}, __import__("queue").Queue()   # Firebase-haut taustalla: lukusilmukka ei koskaan odota verkkoa
+        self.cache, self.bgq = {}, queue.Queue()   # Firebase-haut taustalla: lukusilmukka ei koskaan odota verkkoa
         self.leader = True                        # kirjoittaako tämä Bridge kentän (vain yksi kerrallaan)
         threading.Thread(target=self.loop, daemon=True).start()
         threading.Thread(target=self.bg_loop, daemon=True).start()

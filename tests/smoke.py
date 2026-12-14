@@ -40,6 +40,12 @@ async def page(b, path, w=1440, h=900):
 async def main():
     from playwright.async_api import async_playwright
     py_compile.compile(os.path.join(ROOT, "bridge", "sorsa_bridge.py"), doraise=True)
+    import re as _re
+    src = open(os.path.join(ROOT, "bridge", "sorsa_bridge.py"), encoding="utf-8").read()
+    check(not _re.search(r"__import__\(|importlib\.import_module", src), "Bridge: ei dynaamisia importteja (PyInstaller ei näe niitä, exe kaatuisi)")
+    ver = _re.search(r'^VERSION = "([\d.]+)"', src, _re.M).group(1)
+    core = open(os.path.join(ROOT, "core", "sorsa-core.js"), encoding="utf-8").read()
+    check(f"BRIDGE_VERSION = '{ver}'" in core, "Bridgen versio = Pitwallin odottama versio", ver)
     check(True, "Bridge kääntyy (py_compile)")
     serve()
     async with async_playwright() as p:
