@@ -721,13 +721,22 @@ function renderEvents(){const own=Object.keys(S.config?.cars||{}),rows=S.field?.
     const m=S.msg?.[n];if(m&&m.t)E.push({ts:m.ts,own:true,t:`#${n} viesti kuskille: ${m.t}`})});
   E.sort((a,b)=>(b.ts||0)-(a.ts||0));
   $('evLog').innerHTML=E.length?`<table class="t"><tbody>${E.slice(0,40).map(e=>`<tr><td class="l" style="width:4.5em">${evClock(e.ts)}</td><td class="l" style="font-family:Barlow,sans-serif;font-size:14px;${e.own?'':'color:var(--mute)'}">${esc(e.t)}</td></tr>`).join('')}</tbody></table>`:'<p class="mute">Ei vielä tapahtumia.</p>'}
+const ADDSKIP=new Set((()=>{try{return JSON.parse(sessionStorage.getItem('pw-addskip-'+KEY)||'[]')}catch(e){return[]}})());
+document.addEventListener('click',async e=>{const a=e.target.closest('[data-addcar]'),k=e.target.closest('[data-skipcar]');
+  if(k){ADDSKIP.add(k.dataset.skipcar);try{sessionStorage.setItem('pw-addskip-'+KEY,JSON.stringify([...ADDSKIP]))}catch(x){}renderAlerts();return}
+  if(!a)return;const n=a.dataset.addcar,row=(S.field?.rows||[]).find(r=>String(r.num)===n)||{};
+  const drivers=[...new Set([...Object.values(S.bridges||{}).filter(b=>b&&String(b.car)===n&&b.user).map(b=>b.user),row.driver].filter(Boolean))];
+  a.disabled=true;try{await Sorsa.patch('config/cars/'+n,{crew:row.team||('Auto #'+n),cls:row.cls||null,drivers});alert0(`Auto #${n} lisätty (${row.team||'nimi puuttuu'}). Tarkista kuskit ja järjestys Asetuksista.`)}catch(x){a.disabled=false;alert0('Lisäys epäonnistui: '+x.message)}});
 function renderAlerts(){
   const out=[],now=Sorsa.now();
+  /* Bridge ajaa autoa, jota ei ole Asetuksissa: lisäys yhdellä napilla (ei automaattisesti) */
+  if(KEY&&!demoOn){const seen=new Set();Object.values(S.bridges||{}).filter(b=>b&&b.car&&!b.spectator&&now-(b.ts||0)<90&&!S.config?.cars?.[b.car]&&!ADDSKIP.has(String(b.car))).forEach(b=>{const n=String(b.car);if(seen.has(n))return;seen.add(n);
+    out.push([1,'warn',`Bridge ${b.machine} lähettää autosta #${n}, jota ei ole Asetuksissa. `,`<button class="ghost" data-addcar="${esc(n)}" style="min-height:26px;padding:1px 10px;margin-left:6px">Lisää tiimin autoksi</button><button class="ghost" data-skipcar="${esc(n)}" style="min-height:26px;padding:1px 10px;margin-left:6px">Ohita</button>`])})}
   Object.values(S.bridges||{}).filter(b=>b&&now-(b.ts||0)<120&&Sorsa.vnum(b.v)<Sorsa.vnum(Sorsa.BRIDGE_VERSION)).forEach(b=>out.push([1,'warn',`Bridge ${b.machine}: versio ${b.v}, päivitä uusimpaan (${Sorsa.BRIDGE_VERSION})`]));
   if(!isRace())out.push([1,'info',`${S.session.type}: pitit, kierrokset ja kuskinvaihdot nollautuvat, kun Race alkaa. Standings parhaan kierroksen mukaan.`]);
   Object.keys(S.config?.cars||{}).forEach(num=>{
     const c=S.cars[num]||{},r=rotation(num);
-    const lim=R().incidentLimit;if(lim>0&&c.inc!=null){if(c.inc>=lim)out.push([3,'bad',`#${num}: incident-raja täynnä (${c.inc}/${lim})`]);else if(c.inc>=lim*0.8)out.push([2,'warn',`#${num}: incidentit ${c.inc}/${lim}, raja lähellä`])}
+    const ss0=S.session||{},lim=ss0.incLim!=null?ss0.incLim:R().incidentLimit;if(lim>0&&c.inc!=null&&(!ss0.type||/race/i.test(ss0.type))){if(c.inc>=lim)out.push([3,'bad',`#${num}: incident-raja täynnä (${c.inc}/${lim})`]);else if(c.inc>=lim*0.8)out.push([2,'warn',`#${num}: incidentit ${c.inc}/${lim}, raja lähellä`])}
     const frl=R().fastRepairs;if(frl!=null&&frl>=0&&c.fr!=null&&c.fr>=frl)out.push([1,'info',`#${num}: fast repairit käytetty (${c.fr}/${frl})`]);
     const brOk=Object.values(S.bridges||{}).some(b=>b&&String(b.car)===String(num)&&b.driving&&now-(b.ts||0)<30);
     const live=S.session?.ts&&now-S.session.ts<60, inField=(S.field?.rows||[]).some(x=>String(x.num)===String(num));
@@ -758,7 +767,7 @@ function renderAlerts(){
   const fb=S.fb||{};Object.keys(S.config?.cars||{}).forEach(num=>{const L=Object.values(fb[num]||{}).filter(Boolean).sort((a,b)=>b.ts-a.ts)[0];if(L&&nowS-L.ts<300)out.push([2,'warn',`#${num} kuski: ${L.t}`])});
   out.sort((a,b)=>b[0]-a[0]);
   notify(out);
-  $('alerts').hidden=!out.length;$('alerts').innerHTML=out.map(([,c,t])=>`<span class="${c}">${esc(t)}</span>`).join('');
+  $('alerts').hidden=!out.length;$('alerts').innerHTML=out.map(([,c,t,h])=>`<span class="${c}">${esc(t)}${h||''}</span>`).join('');
 }
 
 /* ---------- kierrosajat ja radan lämpö ---------- */
@@ -1061,7 +1070,7 @@ function fillCfg(cfg){
   $('cfgCars').insertAdjacentHTML('beforeend',`<datalist id="dl-models">${modelNames().map(m=>`<option value="${esc(m)}">`).join('')}</datalist>`);
   $('clsSrc').value=r.classes?.source||'iracing';$('clsRows').innerHTML=(r.classes?.list||[]).map(clsRow).join('');
   $('limUnit').value=r.drivers?.unit||'laps';$('limRows').innerHTML=(r.drivers?.limits||[]).map(limRow).join('');
-  $('incLim').value=r.incidentLimit??'';$('frLim').value=r.fastRepairs??'';$('scOn').value=String(!!r.safetyCar);$('swapNote').value=r.swapNote||'';$('swMode').value=(cfg?.rules||{}).swapMode||'';
+  $('incLim').value=r.incidentLimit??'';{const il=S.session?.incLim;$('incLim').placeholder=il!=null?'iRacing: '+(il||'rajaton'):'';$('incLim').title=il!=null?'iRacingin palvelimen raja ('+(il||'rajaton')+') on käytössä; tämä kenttä on varalla, kun Bridge ei ole yhteydessä':''}$('frLim').value=r.fastRepairs??'';$('scOn').value=String(!!r.safetyCar);$('swapNote').value=r.swapNote||'';$('swMode').value=(cfg?.rules||{}).swapMode||'';
   $('usLim').value=Sorsa.dec(r.coach.usLimit);$('pushD').value=Sorsa.dec(r.coach.pushDelta);
   $('cfgFc').value=(cfg?.forecast||[]).map(x=>x.join(' ')).join('\n');$('cfgMsg').textContent='';
 }

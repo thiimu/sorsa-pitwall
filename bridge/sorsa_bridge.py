@@ -212,6 +212,14 @@ def num(s):
         return None
 
 
+def inc_limit(v):
+    """iRacingin WeekendOptions.IncidentLimit: luku tai 'unlimited'. Palauttaa luvun, 0 = rajaton, None = ei tietoa."""
+    if v is None:
+        return None
+    m = re.match(r"\s*(\d+)", str(v))
+    return int(m.group(1)) if m else (0 if "unlim" in str(v).lower() else None)
+
+
 def yesno(v):
     """YAML lukee 'off'/'on' totuusarvoiksi: palautetaan teksteiksi."""
     return "off" if v is False else ("on" if v is True else v)
@@ -1592,6 +1600,7 @@ class Pusher:
                                  "sky": {0: "Clear", 1: "Partly Cloudy", 2: "Mostly Cloudy", 3: "Overcast"}.get(src.get("Skies"), wk.get("TrackSkies")),
                                  "wet": src.get("TrackWetness"), "track_name": wk.get("TrackDisplayName"),
                                  "sn": sn, "type": scur.get("SessionType"), "sname": scur.get("SessionName"),
+                                 "incLim": inc_limit((wk.get("WeekendOptions") or {}).get("IncidentLimit")),   # palvelimen incident-raja (0 = rajaton)
                                  "tid": wk.get("TrackID"),
                                  "len": num(scur.get("SessionTime")),          # session pituus sekunteina iRacingista (None = rajaton)
                                  "flags": src.get("SessionFlags"),             # turva-auto (caution) ja liput Pitwallin päätöstukeen

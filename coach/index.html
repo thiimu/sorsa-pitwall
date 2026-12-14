@@ -38,7 +38,7 @@ main.wrap{padding-block:16px 40px}.grid{display:grid;grid-template-columns:minma
 .kp{background:var(--line)!important;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:10px;overflow:hidden;margin:14px 0}
 .kp div{background:var(--panel);padding:9px 12px}.kp div:first-child{grid-column:span 2}.kp span{display:block;font-size:12px;color:var(--mut)}.kp b{font:600 22px "Barlow Condensed",sans-serif}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px}.panel h3{margin-bottom:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.panel h3 small{font:400 13px Barlow,sans-serif;color:var(--mut)}
-.sb{display:grid;grid-template-columns:34px minmax(0,1fr) 62px minmax(0,130px);gap:8px;align-items:center;font-size:13px;margin:5px 0}.sb .t{height:14px;background:var(--zone);border-radius:3px;position:relative}.sb .t i{position:absolute;top:0;bottom:0;border-radius:3px}
+.sb{display:grid;grid-template-columns:78px minmax(0,1fr) 62px minmax(0,130px);gap:8px;align-items:center;font-size:13px;margin:5px 0}.sb .t{height:14px;background:var(--zone);border-radius:3px;position:relative}.sb .t i{position:absolute;top:0;bottom:0;border-radius:3px}
 .duohead .dh{display:flex;justify-content:space-between;font-size:12px;font-weight:600}.sb .who{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fig{position:relative;min-height:110px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}td{font-family:"Barlow Condensed",sans-serif;font-size:16px}th{font-weight:500;color:var(--mute);font-size:12px;vertical-align:bottom}td:first-child,th:first-child{text-align:left}.scroll{overflow-x:auto}
@@ -70,8 +70,8 @@ td.best{color:var(--good);font-weight:600}
 <main class="wrap ana" id="vana" hidden>
 <section><h2>Tiimin kuskit</h2><p class="note">Kaikki kierrokset paitsi pittikierrokset ja kierros 1, kisan alusta valittuun hetkeen asti. Optimal = kuskin parhaat osuudet yhdistettynä.</p><label id="pracBox" hidden style="display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0 10px"><input type="checkbox" id="incPrac" style="width:20px;height:20px"> Ota mukaan Practice- ja Qualify-kierrokset (kuskitaulukot ja osuusajat)</label><div class="scroll"><table id="drv"></table></div>
 <h3 style="margin:14px 0 4px">Reilu vertailu</h3><p class="note" id="fairNote">Kuskien vauhti samoissa olosuhteissa: bensamäärä, renkaiden ikä ja radan lämpö on huomioitu kierrosaikamallilla (sama kuin Pitwallin Ka korj.).</p><div class="scroll"><table id="fair"></table></div></section>
-<section><h2>Osuusajat, mediaani</h2><p class="note">Vihreä = tiimin paras kyseisellä osuudella. T1–T9 ovat jarrutusalueita (oma numerointi, ei radan virallinen).</p><div class="scroll"><table id="sec"></table></div></section>
-<section><h2>Missä aika menee tiimin parhaaseen</h2><div class="chips" id="dsel" role="group" aria-label="Kuski"></div><div id="gap"></div></section>
+<section><h2>Osuusajat, mediaani</h2><p class="note">Vihreä = tiimin paras kyseisellä osuudella. Osuus = jarrutusalue ja sen mutkat; nimi kertoo radan viralliset mutkanumerot (esim. T1–T3).</p><div class="scroll"><table id="sec"></table></div></section>
+<section><h2>Missä aika menee tiimin parhaaseen</h2><div class="chips" id="dsel" role="group" aria-label="Kuski"></div><div id="gap"></div><div id="gapmap" style="margin-top:10px"></div></section>
 <section><h2 id="cmph">Vertailu</h2><p class="note" id="cmpsum"></p><div class="duo2"><div><h3>Stinteittäin (molemmilla puhdas kierros)</h3><div class="scroll"><table id="cmpst"></table></div></div><div><h3>Pitit (aikahäviö: sisään- ja ulostulokierros miinus 2 × normaali kierros)</h3><div class="scroll"><table id="cmppit"></table></div></div></div><h3 style="margin-top:14px">Osuudet: kumpi on nopeampi (tyypillinen osuusaika)</h3><div id="cmpsec"></div></section>
 <section><h2>Kierrosajat kisan aikana</h2><div class="key" id="lkey"></div><div class="fig" id="racefig" style="min-height:340px"></div></section>
 </main>
@@ -86,6 +86,28 @@ let D={cars:{},team:[],tend:0},T=1820,car=null,rival=null,speed=60,playing=!KEY,
 const DC=d=>'--d'+Math.max(0,DRV.indexOf(d))%3;
 const clean=l=>!l.pit&&l.seg;
 const CR=()=>Sorsa.rulesOf(S.cfg).coach;
+/* Osuuksien nimet radan mutkista: Bridge jakaa radan jarrutusalueittain (raja huippunopeudessa ennen jarrutusta),
+   joten osuuteen kuuluu yksi mutka tai mutkayhdistelmä. Nimi kertoo, mitkä viralliset mutkat osuuteen kuuluvat (T1–T3).
+   Mutkien paikat (osuus kierroksesta) ratakohtaisesti; radalle ilman taulukkoa nimet ovat O1, O2… */
+const CORNERS={
+ 349:[[.179,1],[.206,2],[.264,3],[.383,4],[.455,5],[.522,6],[.546,7],[.605,8],[.630,9],[.760,10],[.800,11],[.825,12],[.878,13],[.939,14]]   // Circuit de Barcelona-Catalunya GP (2023-)
+};
+function secInfo(){const tid=S.session?.tid,t=S.track?.[tid];if(!t||!Array.isArray(t.b)||!t.tl||t.b.length!==NS())return null;return{tid,b:t.b.map(x=>x/t.tl),C:CORNERS[tid]||null}}
+function secName(k){const I=secInfo();if(!I||!I.C)return 'O'+(k+1);const n=I.b.length,a=I.b[k],z=I.b[(k+1)%n],rel=p=>(p-a+1)%1,len=rel(z)||1;
+ const cs=I.C.filter(c=>rel(c[0])<len).sort((x,y)=>rel(x[0])-rel(y[0])).map(c=>c[1]);
+ if(cs.length)return cs.length==1?'T'+cs[0]:`T${cs[0]}–T${cs.at(-1)}`;
+ const nx=I.C.slice().sort((x,y)=>rel(x[0])-rel(y[0])).find(c=>rel(c[0])>=len)||I.C[0];return 'suora → T'+nx[1]}
+const SN=k=>secName(k);
+/* Rata osuuksittain: väri kertoo arvon (vertailussa kumpi nopeampi), nimi osuuden keskellä */
+function secMap(host,colorOf){const el=$(host);if(!el)return;const I=secInfo(),M=Sorsa.trackMap({session:S.session,trackmap:S.trackmap},rebuild);
+ if(!I||!M||!M.pts){el.innerHTML='<p class="note">Rata ja osuudet näkyvät, kun Bridge on lähettänyt radan kartan ja osuusrajat.</p>';return}
+ const P=M.pts,N=P.length,xs=P.map(p=>p[0]),ys=P.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),pad=40,W=x1-x0+2*pad,H=y1-y0+2*pad;
+ const pt=i=>P[((i%N)+N)%N],seg=[];const n=I.b.length;
+ for(let k=0;k<n;k++){const a=Math.round(I.b[k]*N),z0=Math.round(I.b[(k+1)%n]*N),z=z0>a?z0:z0+N,pp=[];for(let i=a;i<=z;i++)pp.push(pt(i));const mid=pt(Math.round((a+z)/2));
+  const col=colorOf?colorOf(k):(k%2?css('--d0'):css('--d3'));
+  seg.push(`<polyline points="${pp.map(p=>(p[0]-x0+pad).toFixed(1)+','+(p[1]-y0+pad).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round"/>`+
+   `<text x="${(mid[0]-x0+pad).toFixed(1)}" y="${(mid[1]-y0+pad).toFixed(1)}" dy="-12" text-anchor="middle" font-size="22" font-weight="700" fill="${css('--ink')}" stroke="${css('--panel')}" stroke-width="5" paint-order="stroke">${esc(SN(k))}</text>`)}
+ const sf=pt(0);el.innerHTML=`<svg viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" style="width:100%;max-height:420px" role="img" aria-label="Rata osuuksittain"><polyline points="${P.map(p=>(p[0]-x0+pad).toFixed(1)+','+(p[1]-y0+pad).toFixed(1)).join(' ')}" fill="none" stroke="${css('--line')}" stroke-width="14"/>${seg.join('')}<circle cx="${(sf[0]-x0+pad).toFixed(1)}" cy="${(sf[1]-y0+pad).toFixed(1)}" r="8" fill="${css('--ink')}"/></svg>`}
 const NS=()=>{for(const c of Object.values(D.cars))for(const l of c.laps)if(l.seg)return l.seg.length;return 9};
 const upto=c=>(D.cars[c]?.laps||[]).filter(l=>l.te<=T);
 const lapN=(c,n)=>(D.cars[c]?.laps||[]).find(l=>l.n==n&&l.te<=T);
@@ -94,7 +116,7 @@ const who=c=>{const l=upto(c).at(-1);return l&&l.d?l.d.split(' ').slice(-1)[0]:'
 /* Kahden auton osuusvertailu nimetyillä puolilla: vasemmalle oma auto nopeampi, oikealle vertailuauto nopeampi */
 function duoBars(ds,a,b,ca,cb){const mx=Math.max(0.05,...ds.map(v=>Math.abs(v||0))),hi=ds.indexOf(Math.max(...ds));
  return `<div class="sb duohead"><span></span><div class="dh"><span style="color:${ca}">← ${esc(a)} nopeampi</span><span style="color:${cb}">${esc(b)} nopeampi →</span></div><span></span><span></span></div>`+
-  ds.map((v,k)=>v==null||isNaN(v)?'':`<div class="sb"><span>T${k+1}</span><div class="t"><i style="left:${v<0?50+v/mx*50:50}%;width:${Math.abs(v)/mx*50}%;background:${v<0?ca:cb}${k==hi&&v>0.02?`;box-shadow:0 0 0 2px ${css('--ease')}`:''}"></i><i style="left:50%;width:1px;background:${css('--rule')}"></i></div><span class="num" style="text-align:right">${f2(Math.abs(v),3)}</span><span class="who" style="color:${Math.abs(v)<0.005?css('--mut'):v<0?ca:cb}">${Math.abs(v)<0.005?'tasan':esc(v<0?a:b)}${k==hi&&v>0.02?' · suurin ero':''}</span></div>`).join('')}
+  ds.map((v,k)=>v==null||isNaN(v)?'':`<div class="sb"><span>${esc(SN(k))}</span><div class="t"><i style="left:${v<0?50+v/mx*50:50}%;width:${Math.abs(v)/mx*50}%;background:${v<0?ca:cb}${k==hi&&v>0.02?`;box-shadow:0 0 0 2px ${css('--ease')}`:''}"></i><i style="left:50%;width:1px;background:${css('--rule')}"></i></div><span class="num" style="text-align:right">${f2(Math.abs(v),3)}</span><span class="who" style="color:${Math.abs(v)<0.005?css('--mut'):v<0?ca:cb}">${Math.abs(v)<0.005?'tasan':esc(v<0?a:b)}${k==hi&&v>0.02?' · suurin ero':''}</span></div>`).join('')}
 
 /* ---------- data: demo-tiedosto tai Firebase ---------- */
 function fromDemo(J){const F=J.fields;D={team:J.team,tend:J.tend,cars:{}};
@@ -103,7 +125,7 @@ function fromDemo(J){const F=J.fields;D={team:J.team,tend:J.tend,cars:{}};
 const S={sec:{},secu:{},secsess:{},session:null,field:null,cfg:null,drivers:{},drivershist:{}};let incPrac=false;
 const status=(on,txt)=>{$('liveDot').classList.toggle('on',on);$('liveTxt').textContent=txt};
 /* kaksi striimiä: Pitwallin data (d) ja osuusajat (s) */
-function streams(){Sorsa.stream('',st=>{st=st||{};S.session=st.session;S.field=st.field;S.cfg=st.config;if(S.cfg?.name&&!S._rem){Sorsa.remember(S.cfg.name);S._rem=1}S.drivers=st.drivers||{};S.drivershist=st.drivershist||{};S.laps=st.laps||{};S.pits=st.pits||{};S.stops=st.stops||{};S.cars=st.cars||{};rebuild()},status);Sorsa.stream('s:',st=>{st=st||{};S.sec=st.sec||{};S.secu=st.secu||{};S.secsess=st.secsess||{};rebuild()},status)}
+function streams(){Sorsa.stream('',st=>{st=st||{};S.session=st.session;S.field=st.field;S.cfg=st.config;if(S.cfg?.name&&!S._rem){Sorsa.remember(S.cfg.name);S._rem=1}S.drivers=st.drivers||{};S.drivershist=st.drivershist||{};S.laps=st.laps||{};S.pits=st.pits||{};S.stops=st.stops||{};S.cars=st.cars||{};S.trackmap=st.trackmap||{};rebuild()},status);Sorsa.stream('s:',st=>{st=st||{};S.track=st.track||{};S.sec=st.sec||{};S.secu=st.secu||{};S.secsess=st.secsess||{};rebuild()},status)}
 function driverAt(num,n,d,src){const sw=(src||S.drivers)?.[num]?.swaps;return sw?Sorsa.driverAt(sw,n,d):d}
 let rbT=0;function rebuild(){clearTimeout(rbT);rbT=setTimeout(()=>{
  const rows=S.field?.rows||[],team=Object.keys(S.cfg?.cars||{});D={team:team.length?team:[],tend:0,cars:{},extra:{}};
@@ -153,7 +175,7 @@ function spark(host,vals,lo,hi,limit,col){const W=host.clientWidth,H=host.client
  if(limit!=null)g+=`<line x1="0" x2="${W}" y1="${Y(limit)}" y2="${Y(limit)}" stroke="${css('--ease')}" stroke-width="1.5" stroke-dasharray="4 4"/>`;
  g+=`<polyline fill="none" stroke="${col}" stroke-width="2" points="${vals.map((v,i)=>X(i)+','+Y(v)).join(' ')}"/><circle cx="${X(vals.length-1)}" cy="${Y(vals.at(-1))}" r="4.5" fill="${col}"/></svg>`;host.innerHTML=g}
 function bars(ds,hi,whoArr,meName){const mx=Math.max(0.15,...ds.map(v=>Math.abs(v||0)));
- return ds.map((v,k)=>v==null||isNaN(v)?'':`<div class="sb"><span>T${k+1}</span><div class="t"><i style="left:${v<0?50+v/mx*50:50}%;width:${Math.abs(v)/mx*50}%;background:${k==hi&&v>0?css('--ease'):v<0?css('--good'):css('--mut')}"></i><i style="left:50%;width:1px;background:${css('--rule')}"></i></div><span class="num" style="text-align:right">${sg(v,3)}</span>${whoArr?`<span class="who" title="Osuuden tiimin paras (mediaani)">${whoArr[k]&&whoArr[k]!=meName?'vs. '+esc(whoArr[k]):'vs. oma'}</span>`:''}</div>`).join('')}
+ return ds.map((v,k)=>v==null||isNaN(v)?'':`<div class="sb"><span>${esc(SN(k))}</span><div class="t"><i style="left:${v<0?50+v/mx*50:50}%;width:${Math.abs(v)/mx*50}%;background:${k==hi&&v>0?css('--ease'):v<0?css('--good'):css('--mut')}"></i><i style="left:50%;width:1px;background:${css('--rule')}"></i></div><span class="num" style="text-align:right">${sg(v,3)}</span>${whoArr?`<span class="who" title="Osuuden tiimin paras (mediaani)">${whoArr[k]&&whoArr[k]!=meName?'vs. '+esc(whoArr[k]):'vs. oma'}</span>`:''}</div>`).join('')}
 function live(S2){
  const all=upto(car),cl=all.filter(clean),last=all.at(-1),k3=cl.slice(-3);
  const ref=refSec(S2),b5s=Object.values(S2).map(s=>s.b5).filter(isFinite),tgt=Math.min(...b5s),tgtD=Object.values(S2).find(s=>s.b5==tgt);
@@ -199,13 +221,14 @@ function ana(S2){
   else{const b=F.out[0].v;$('fair').innerHTML='<thead><tr><th>Kuski</th><th>Krs</th><th>Ka korj.</th><th>Ero parhaaseen</th></tr></thead><tbody>'+F.out.map(o=>`<tr><td><span class="dot" style="background:var(${DC(o.d)})"></span>${esc(o.d)}</td><td class="num">${o.n}</td><td class="num">${Sorsa.lap(o.v)}</td><td class="num">${o.v===b?'–':sg(o.v-b)}</td></tr>`).join('')+'</tbody>'}}
  const ss=Object.values(S2).sort((a,b)=>a.ka-b.ka),ref=refSec(S2);
  $('drv').innerHTML='<thead><tr><th>Kuski</th><th>Auto</th><th>Krs</th><th>Ka</th><th>Mediaani</th><th>Paras</th><th>Optimal</th><th>Hajonta s</th></tr></thead><tbody>'+ss.map(s=>`<tr><td><span class="dot" style="background:var(${DC(s.d)})"></span>${esc(s.d)}</td><td>#${esc(s.car)}</td><td class="num">${s.laps.length}</td><td class="num">${fl(s.ka)}</td><td class="num">${fl(s.md)}</td><td class="num">${fl(s.best)}</td><td class="num">${fl(s.opt)}</td><td class="num">${f2(s.sd)}</td></tr>`).join('')+'</tbody>';
- $('sec').innerHTML='<thead><tr><th>Kuski</th>'+[...Array(NS())].map((_,k)=>`<th>T${k+1}</th>`).join('')+'<th>Summa</th></tr></thead><tbody>'+ss.map(s=>`<tr><td><span class="dot" style="background:var(${DC(s.d)})"></span>${esc(s.d)}</td>${s.sm.map((v,k)=>`<td class="num${ref[k]&&ref[k].d==s.d?' best':''}">${f2(v,3)}</td>`).join('')}<td class="num">${f2(s.sm.reduce((a,b)=>a+b,0),3)}</td></tr>`).join('')+
+ $('sec').innerHTML='<thead><tr><th>Kuski</th>'+[...Array(NS())].map((_,k)=>`<th>${esc(SN(k))}</th>`).join('')+'<th>Summa</th></tr></thead><tbody>'+ss.map(s=>`<tr><td><span class="dot" style="background:var(${DC(s.d)})"></span>${esc(s.d)}</td>${s.sm.map((v,k)=>`<td class="num${ref[k]&&ref[k].d==s.d?' best':''}">${f2(v,3)}</td>`).join('')}<td class="num">${f2(s.sm.reduce((a,b)=>a+b,0),3)}</td></tr>`).join('')+
   (ref.every(Boolean)?`<tr><td>Tiimin paras</td>${ref.map(r=>`<td class="num best">${f2(r.v,3)}</td>`).join('')}<td class="num best">${f2(ref.reduce((a,r)=>a+r.v,0),3)}</td></tr>`:'')+'</tbody>';
  if(!dsel||!S2[dsel])dsel=(ss.find(s=>s.car==car&&s!==ss[0])||ss.at(-1)||{}).d;
  $('dsel').innerHTML=ss.map(s=>`<button data-d="${esc(s.d)}" aria-pressed="${s.d==dsel}">${esc(s.d)}</button>`).join('');
  const s=S2[dsel];if(s&&ref.every(Boolean)){const ds=s.sm.map((v,k)=>v-ref[k].v),mx=Math.max(0.05,...ds),tot=ds.reduce((a,b)=>a+b,0);
-  $('gap').innerHTML=`<p class="note">${esc(s.d)} häviää tiimin parhaille osuusajoille yhteensä <b>${f2(tot,2)} s/krs</b>. Suurimmat erot: ${ds.map((v,k)=>[v,k]).sort((a,b)=>b[0]-a[0]).slice(0,3).map(([v,k])=>`T${k+1} ${f2(v,3)} s (vs. ${esc(ref[k].d)})`).join(', ')}.</p>`+
-  ds.map((v,k)=>`<div class="sb"><span>T${k+1}</span><div class="t"><i style="left:0;width:${Math.max(0,v)/mx*100}%;background:var(${DC(s.d)})"></i></div><span class="num" style="text-align:right">${sg(v,3)}</span></div>`).join('')}else $('gap').innerHTML='<p class="note">Ei vielä tarpeeksi kierroksia.</p>';
+  $('gap').innerHTML=`<p class="note">${esc(s.d)} häviää tiimin parhaille osuusajoille yhteensä <b>${f2(tot,2)} s/krs</b>. Suurimmat erot: ${ds.map((v,k)=>[v,k]).sort((a,b)=>b[0]-a[0]).slice(0,3).map(([v,k])=>`${esc(SN(k))} ${f2(v,3)} s (vs. ${esc(ref[k].d)})`).join(', ')}.</p>`+
+  ds.map((v,k)=>`<div class="sb"><span>${esc(SN(k))}</span><div class="t"><i style="left:0;width:${Math.max(0,v)/mx*100}%;background:var(${DC(s.d)})"></i></div><span class="num" style="text-align:right">${sg(v,3)}</span></div>`).join('');
+  secMap('gapmap',k=>ds[k]>=mx*0.6&&ds[k]>0.02?css('--warn'):ds[k]>0.02?css('--d1'):css('--mute'))}else{$('gap').innerHTML='<p class="note">Ei vielä tarpeeksi kierroksia.</p>';secMap('gapmap',null)}
  // vertailu
  if(rival&&D.cars[rival]&&car){const c=compare(car,rival);$('cmph').textContent=`Vertailu: #${car} vs. ${label(rival)}`;
   $('cmpsum').innerHTML=c.nb?`Ero kisan alusta: <b>${sg(c.tot,1)} s</b> (positiivinen = hitaampi). Radalla puhtailla kierroksilla ${sg(c.track,1)} s, pittikierroksilla ${sg(c.pit,1)} s, kierroksella 1 ${sg(c.first,1)} s`+(Math.abs(c.other)>=0.5?`, muut (offtrack- tai puuttuvat kierrokset) ${sg(c.other,1)} s`:'')+'.':'Ei vielä yhteisiä kierroksia.';
@@ -215,7 +238,8 @@ function ana(S2){
   const na=who(car),nb=who(rival),ca=css('--d0'),cb=css('--d3'),fast=x=>Math.abs(x)<0.005?'tasan':`${esc(x<0?na:nb)} ${f2(Math.abs(x),2)} s/krs nopeampi`;
   const ssum=c.sec?c.sec.reduce((x,y)=>x+(y||0),0):null,lap=c.st.length?c.st.reduce((x,y)=>x+y.d,0)/c.st.reduce((x,y)=>x+y.k,0):null;
   $('cmpsec').innerHTML=c.sec?duoBars(c.sec,na,nb,ca,cb)+`<p class="note" style="margin-top:8px">Osuuksien tyypilliset ajat yhteensä: <b>${fast(ssum)}</b>.`+
-   (lap!=null?` Toteutunut kierrosero (puhtaat kierrokset): <b>${fast(lap)}</b>.`+(Math.sign(lap)!==Math.sign(ssum)&&Math.abs(lap-ssum)>0.05?` Ero johtuu yksittäisistä hitaista osuuksista (liikenne, virheet): osuuksissa käytetään mediaania, kierrosajassa kaikki.`:''):'')+'</p>':'<p class="note">Ei vielä tarpeeksi yhteisiä kierroksia.</p>'}
+   (lap!=null?` Toteutunut kierrosero (puhtaat kierrokset): <b>${fast(lap)}</b>.`+(Math.sign(lap)!==Math.sign(ssum)&&Math.abs(lap-ssum)>0.05?` Ero johtuu yksittäisistä hitaista osuuksista (liikenne, virheet): osuuksissa käytetään mediaania, kierrosajassa kaikki.`:''):'')+'</p>':'<p class="note">Ei vielä tarpeeksi yhteisiä kierroksia.</p>';
+  if(c.sec){$('cmpsec').insertAdjacentHTML('beforeend','<div id="cmpmap" style="margin-top:10px"></div>');secMap('cmpmap',k=>c.sec[k]<-0.005?ca:c.sec[k]>0.005?cb:css('--mute'))}}
  const lk=[...DRV.map(d=>({d,c:css(DC(d))}))];if(rival&&D.cars[rival])lk.push({d:label(rival),c:css('--mute')});
  $('lkey').innerHTML=lk.map(x=>`<span><span class="dot" style="background:${x.c}"></span>${esc(x.d)}</span>`).join('');
  const host=$('racefig'),W=host.clientWidth,H=host.clientHeight,m={l:64,r:12,t:10,b:28};
