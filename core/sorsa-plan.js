@@ -103,7 +103,8 @@
       const S = St(), c = S.cars[num] || {}, cfg = carCfg(num), o = otherCars(num), tank = c.tank || cfg.tank || o.tank || 100;
       const fpl = Sorsa.fuelPerLap(S, num, cfg.fpl || o.fpl || 3), lt = c.avg3 || c.avg5 || cfg.lap || c.estLap || (c.best ? c.best * 1.02 : null) || o.lap || 120;
       const miss = [!(cfg.lap || c.avg3 || c.avg5 || c.estLap || c.best) && 'kierrosaika', !(cfg.fpl || c.fpl || c.fplEst) && 'kulutus', !(cfg.tank || c.tank) && 'tankki'].filter(Boolean);
-      return { tank, fpl, lt, sl: Math.max(1, Math.floor(tank / fpl + 1e-9)), est: !(c.fpl && (c.avg3 || c.avg5)), miss };
+      const pv = parseFloat(S.config?.planner?.[num]?.v?.res), res = Math.max(0, +(cfg.res ?? (isFinite(pv) ? pv : 0.3)) || 0);   // varabensa: auton arvo (Taktiikka-paneeli) tai oletus 0,3 l
+      return { tank, fpl, lt, res, sl: Math.max(1, Math.floor((tank - res) / fpl + 1e-9)), est: !(c.fpl && (c.avg3 || c.avg5)), miss };
     }
     /* Turva-autopitti: montako pittiä maaliin, jos pitataan nyt (täysi tankki) tai jatketaan nykyisellä bensalla. */
     function scStops(num) { const c = St().cars[num] || {}, cp = carP(num), T = timing(num), L = Math.max(0, (T.remain || 0) / cp.lt), sl = Math.max(1, cp.sl), fl = c.fuel != null ? c.fuel / cp.fpl : sl;
@@ -169,6 +170,13 @@
     function planDev(num) { const q = St().config?.plan?.cars?.[num] || {}, P = pastStints(num); if (!q.stints?.length) return null;
       for (let i = P.length - 1; i >= 0; i--) { const pl = +q.stints[i]; if (pl > 0 && Math.abs(P[i].laps - pl) > 2) return { n: P[i].n, laps: P[i].laps, pl } }
       return null }
+    /* Fuel target: kulutus, jolla bensa (miinus varabensa) riittää suunniteltuun pittiin, ja kierrosta pidempään (+1).
+       Matka lasketaan kierroksen osina (sijainti kierroksella), joten tavoite päivittyy tasaisesti kierroksen aikana. */
+    function fuelTarget(num) { const S = St(), c = S.cars?.[num]; if (!c || c.fuel == null || c.field) return null;
+      const cp = carP(num), cur = (buildPlan(num).rows || []).find(x => x.cur); if (!cur || !(cur.laps > 0)) return null;
+      const lt = cp.lt || 120, pct = c.pct != null ? Math.min(0.99, c.pct + Math.max(0, Sorsa.now() - (c.ts || Sorsa.now())) / lt) : 0;
+      const dist = Math.max(0.05, cur.laps - pct), use = Math.max(0, c.fuel - cp.res), fpl = cp.fpl, t0 = use / dist, t1 = use / (dist + 1);
+      return { lap: (c.laps || 0) + cur.laps, last: !!cur.isLast, res: cp.res, fuel: c.fuel, cur: fpl, t0, t1, ok0: t0 >= fpl * 0.85, ok1: t1 >= fpl * 0.85, save0: fpl - t0, save1: fpl - t1 } }
     function pastStints(num) {
       if (preRace()) return [];
       const S = St(), T = timing(num), ov = S.config?.plan?.cars?.[num]?.over || {}, pick = anchorer(ov);
@@ -194,7 +202,7 @@
       const rows = []; let n = past.length + 1, first = true, t = T.tod0;
       const canDo = (d, l) => (!isFinite(r.lc) || ((d === cur ? cons : 0) + l <= r.lc)) && (!isFinite(r.lt) || ((tot[d] || 0) + l <= r.lt));
       while (rows.length < 80) {
-        const live = first && !pre && (c.fuel != null || !!c.field), fuelNow = !live ? cp.tank : c.fuel != null ? c.fuel : Math.max(0, cp.tank - (c.stint || 0) * fpl), fuelLaps = Math.max(0, Math.floor(fuelNow / fpl + 1e-9)), saveLaps = Math.max(1, Math.floor(fuelNow / (fpl * 0.85) + 1e-9));
+        const live = first && !pre && (c.fuel != null || !!c.field), fuelNow = !live ? cp.tank : c.fuel != null ? c.fuel : Math.max(0, cp.tank - (c.stint || 0) * fpl), fuelLaps = Math.max(0, Math.floor((fuelNow - cp.res) / fpl + 1e-9)), saveLaps = Math.max(1, Math.floor(fuelNow / (fpl * 0.85) + 1e-9));
         const toEnd = Math.max(1, Math.ceil((raceEnd - t) / lt - 1e-9));   // kierroksia maaliin: maaliviiva ylitetään ajan loputtua
         const pl = +(q.stints?.[n - 1]) || 0, plRem = pl && live ? Math.max(1, pl - (c.stint || 0)) : pl;   // taktiikan stintin pituus (nykyisestä stintistä jäljellä oleva osa)
         const tacLast = !pl && q.stints?.length && n - 1 >= q.stints.length;   // taktiikan viimeinen stintti (loput): maaliin, jos bensa riittää säästäen
@@ -318,7 +326,7 @@
       <p class="mute" style="font-size:13px;margin:8px 0 0">${o.editable ? 'Himmeät rivit on ajettu, vihreäreunainen on nyt ajossa. Keltainen reuna = valittu käsin (pysyy samassa kellonajassa, vaikka pittejä tulisi lisää), "(auto)" = kierron mukaan. ' : ''}Punainen reuna = kuski ylittäisi ajorajan. Krs-sarakkeen l/krs = stintti vaatii bensansäästöä (tavoitekulutus). Arvioitu kisan loppu: ${(e => klo(e) + (irl(e) ? ` (irl ${irl(e)})` : ''))(nums.length ? plans[nums[0]].rows.slice(-1)[0]?.end : null)}. Ajat ovat simun kellonaikoja (radan kello)${realOff() != null ? ', irl = oikea kellonaika' : '. Oikea kellonaika (irl) näkyy, kun kisa on käynnissä tai Asetuksissa on kisan alku oikeana aikana'}.</p>`;
     }
 
-    return { realOff, irl, modelKey, modelOf, modelProf, carCfg, reoptPlan, CORN, R, isRace, effCls, ruleCls, roster, swapsOf, lapsByDriver, rotation, unknownDrivers, similarNames, changedAt, stintWear, fitWear, rateAt, tyreLimit, fcTemp, colorMap, otherCars, carP, scStops, raceLen, carRate, pitTime, preRace, startTod, timing, raceLapsEst, pitsDone, mandPits, spotAuto, pastStints, buildPlan, nextDriver, rota, optLine, html, klo };
+    return { fuelTarget, realOff, irl, modelKey, modelOf, modelProf, carCfg, reoptPlan, CORN, R, isRace, effCls, ruleCls, roster, swapsOf, lapsByDriver, rotation, unknownDrivers, similarNames, changedAt, stintWear, fitWear, rateAt, tyreLimit, fcTemp, colorMap, otherCars, carP, scStops, raceLen, carRate, pitTime, preRace, startTod, timing, raceLapsEst, pitsDone, mandPits, spotAuto, pastStints, buildPlan, nextDriver, rota, optLine, html, klo };
   }
   window.SorsaPlan = { make, CORN, klo };
 })();

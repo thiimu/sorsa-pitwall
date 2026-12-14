@@ -14,6 +14,7 @@
 <body>
 
 <style>
+.ftl{font-size:13px;margin:6px 0 2px;color:var(--ink)}.ftl b.warn{color:var(--warn)}.ftl b.ok{color:var(--ok)}
 </style>
 <header class="top">
   <div class="brand">SORSA <b>PITWALL</b><span class="rname" id="rname"></span></div>
@@ -911,6 +912,7 @@ function carCard(num,now){
    <div class="kpi ${fuelCls}"><span>Bensa riittää</span><span class="n">${lapsFuel==null?'–':Sorsa.dec(lapsFuel,1)}</span><small>krs · ${c.fuel!=null?Sorsa.dec(c.fuel,1)+' l':'–'} · ${fplU?Sorsa.dec(fplU,2)+' l/krs':''}${c.tank?' · tankki '+Sorsa.dec(c.tank,0)+' l':''}</small></div>
    <div class="kpi"><span>Stintti</span><span class="n">${c.stint??'–'}</span><small>krs · pittejä ${c.pits??'–'}${c.prevStint!=null?' · ed. stintti '+c.prevStint:''}</small></div>
   </div>
+  ${(ft=>ft?`<div class="ftl" title="Fuel target: kulutus, jolla bensa (miinus varabensa ${Sorsa.dec(ft.res,1)} l) riittää">Fuel target ${ft.last?'maaliin':'krs '+ft.lap}: <b class="${ft.cur>ft.t0?'warn':'ok'}">${Sorsa.dec(ft.t0,2)}</b> · ${ft.last?'maali +1':'+1 krs'}: <b>${ft.ok1?Sorsa.dec(ft.t1,2):'ei realistinen'}</b> <span class="mute">l/krs · nyt ${Sorsa.dec(ft.cur,2)}</span></div>`:'')(PL.fuelTarget(num))}
   <div class="grid4">
    <div><span>Viimeisin</span><b>${fmtLap(c.last)}</b></div><div><span>Ka 3 krs</span><b>${fmtLap(c.avg3??c.avg5)}</b></div>
    <div><span>Väli edellä</span><b>${c.gapA!=null?c.gapA.toFixed(1):'–'}</b></div><div><span>Väli takana</span><b>${c.gapB!=null?Math.abs(c.gapB).toFixed(1):'–'}</b></div>

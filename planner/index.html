@@ -141,7 +141,7 @@ ul.plain{margin:6px 0;padding-left:18px}
 <div class="r"><label for="lap">Keskikierrosaika</label><input class="in w" id="lap" value="1:11.000" inputmode="decimal"><span class="u">m:ss.mmm</span></div>
 <div class="r"><label for="f">Bensankulutus</label><input class="in" id="f" value="2.41" inputmode="decimal"><span class="u">l/krs</span></div>
 <div class="r"><label for="tank">Tankin koko</label><input class="in" id="tank" value="75" inputmode="decimal"><span class="u">l</span></div>
-<div class="r"><label for="res">Varabensa (ei käytetä)</label><input class="in" id="res" value="0" inputmode="decimal"><span class="u">l</span></div>
+<div class="r"><label for="res">Varabensa</label><input class="in" id="res" value="0.3" inputmode="decimal"><span class="u">l</span></div>
 <div class="r"><label for="race">Kisan pituus</label><input class="in" id="race" value="240" inputmode="decimal"><span class="u">min</span></div>
 <div class="r"><label for="clock">Kisan alku</label><input class="in w" id="clock" value="18:40"><span class="u">kello</span></div>
 <div class="r" data-f="mand"><label for="mp">Pakollisia pittejä (säännöt)</label><input class="in" id="mp" value="0" inputmode="decimal"><span class="u">kpl</span></div>
@@ -985,7 +985,7 @@ async function loadCar(num){if(!num||!RACE)return;PROFREADY=false;PVINIT=true;le
   $("xferMsg").textContent=p&&p.v?`Auton #${num} profiili ja kisan asetukset ladattu.`:!(+c.lap>0&&+c.fpl>0&&+c.tank>0)?`Autolla #${num} ei vielä ole kaikkia arvoja: valitse Rata ja auto -esiasetus, syötä ne Lähtötietoihin tai opeta kisan datasta.`:from.length?`Auton #${num} arvot kisan asetuksista. Tarkista mallit (kuluma, säästö) ja valitse taktiikka.`:`Autolla #${num} ei vielä ole arvoja: syötä ne tai opeta kisan datasta, ja ota käyttöön.`}
 $("xferCar").onchange=()=>loadCar($("xferCar").value);
 /* Käytössä oleva taktiikka ja tallentamattomat auton arvot yläpalkissa */
-function carNow(){return{tank:I.tank,lap:+I.lap.toFixed(3),fpl:+I.f.toFixed(3),rate:I.rate,tt:I.tr,loss:I.pl,to:I.to,sim:I.sim?1:0}}
+function carNow(){return{tank:I.tank,lap:+I.lap.toFixed(3),fpl:+I.f.toFixed(3),rate:I.rate,tt:I.tr,loss:I.pl,to:I.to,sim:I.sim?1:0,res:+I.res.toFixed(2)}}
 function selPlan(){const x=selT(),k=F.sc?+V("ssel")||0:0,q=x&&x.r[k];if(!q)return null;return{x,stints:q.st.slice(0,-1).map(s=>Math.round(s.l)),tyres:q.pits.map(p=>!!p.m),tmask:q.pits.map(p=>p.m|0),lit:q.pits.map(p=>+(+p.lit).toFixed(2))}}   // tmask: mitkä renkaat (1=VE 2=OE 4=VT 8=OT), lit: tankkaus pitissä (sama pittiaika stint planissa)
 function activeInfo(){if(!RACE||!RS||!$("activeTac"))return;const num=curCar(),q=RS.config?.plan?.cars?.[num]||{},sp=selPlan(),c=RS.config?.cars?.[num]||{};
   const same=!BADIN&&sp&&q.stints&&(sp.x.kind==="sp"||JSON.stringify(q.stints.map(Number))===JSON.stringify(sp.stints)&&JSON.stringify((q.tyres||[]).map(Boolean))===JSON.stringify(sp.tyres));

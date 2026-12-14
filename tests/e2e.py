@@ -319,6 +319,16 @@ async def main():
         await pw.evaluate("()=>document.getElementById('repBtn').click()"); await pw.wait_for_timeout(500)
         rep = await pw.inner_text('#repBody')
         check('24,7' in rep or '24.7' in rep, 'E kisaraportissa pitin tankkaus', rep[-200:].replace('\n', ' '))
+        # fuel target: bensa miinus varabensa jaettuna matkalla suunniteltuun pittiin (kierroksen osat mukana) ja +1
+        req('PATCH', f'/e/{K2}/d/cars/54', {'fuel': 20.0, 'pct': 0.5, 'ts': time.time()}); await pw.wait_for_timeout(800)
+        ft = await pw.evaluate("()=>{const f=PL.fuelTarget('54'),r=PL.buildPlan('54').rows.find(x=>x.cur),cp=PL.carP('54');return f&&{t0:f.t0,t1:f.t1,res:f.res,laps:r.laps,lt:cp.lt}}")
+        if ft:
+            exp0 = (20.0 - ft['res']) / (ft['laps'] - 0.5); exp1 = (20.0 - ft['res']) / (ft['laps'] + 0.5)
+            check(abs(ft['t0'] - exp0) < 0.02 and abs(ft['t1'] - exp1) < 0.02 and ft['res'] == 0.3, 'M fuel target suunniteltuun pittiin ja +1 (varabensa mukana)', json.dumps(ft))
+        else:
+            check(False, 'M fuel target suunniteltuun pittiin ja +1 (varabensa mukana)', 'ei tulosta')
+        check('Fuel target' in await pw.evaluate("()=>{document.querySelector('[data-view=race]')?.click();return document.body.innerText}"), 'M fuel target näkyy Pitwallin auton kortissa')
+        await pw.evaluate("()=>document.querySelector('[data-view=plan]').click()"); await pw.wait_for_timeout(300)
         # tiimin toinen auto ilman omaa Bridgeä: pitit ja nykyinen stintti kenttädatasta
         req('PATCH', f'/e/{K2}/d/config/cars', {'44': {'crew': 'Purple4 Las Palmas', 'drivers': ['Jan Ülle', 'B Kuski'], 'tank': 60, 'lap': 104.4, 'fpl': 1.09}}); await pw.wait_for_timeout(900)
         fs = await pw.evaluate("()=>{const p=PL.pastStints('44'),r=PL.buildPlan('44').rows.find(x=>x.cur);return{past:p.map(x=>x.laps),done:r&&r.done,laps:r&&r.laps}}")

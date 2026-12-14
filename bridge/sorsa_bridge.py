@@ -1676,6 +1676,7 @@ class Pusher:
                                       "pos": r["pos"], "cpos": k + 1, "laps": r["laps"], "last": r["last"],
                                       "avg5": avg_lap, "avg3": r["avg3"], "best": r["best"], "fuel": round(fl, 2) if isinstance(fl, (int, float)) else None,
                                       "fpl": avg_fuel, "nFpl": n_avg, "fplEst": fpl_est, "estLap": est,
+                                      "pct": round(src.get("LapDistPct"), 3) if isinstance(src.get("LapDistPct"), (int, float)) and src.get("LapDistPct") >= 0 else None,   # sijainti kierroksella (fuel target)
                                       "tank": round(fmax * fpct, 1) if fmax else None, "tyres": {c: lc - tr.corner_start[c] for c in CORNERS},
                                       "wearPit": tr.corner_readings[-1] if tr.corner_readings else None,
                                       "stint": r["stint"], "prevStint": r["prevStint"], "pits": r["pits"], "onPit": r["onPit"],

@@ -24,7 +24,7 @@ body{display:flex;flex-direction:column;font-size:clamp(14px,1.25vw,26px);overfl
 .msg button.ack{display:block;margin:.25em auto .1em;font:700 .45em/1 Barlow,sans-serif;padding:.35em 1.6em;border:0;border-radius:10px;background:#111;color:#fff;min-height:48px;cursor:pointer}
 .msg small{display:block;font:500 .28em Barlow,sans-serif;opacity:.75;letter-spacing:0}
 @keyframes fl{50%{filter:brightness(1.35)}}
-main{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto auto 1fr;gap:1vw;padding:1vw 1.2em;min-height:0}
+main{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto auto 1fr;gap:1vw;padding:1vw 1.2em;min-height:0}
 .t{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:.7em 1em;display:flex;flex-direction:column;min-height:0}
 .t h2{font:500 .8em/1.2 Barlow,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.2em}
 .big{font:700 4.4em/1 "Barlow Condensed",sans-serif;letter-spacing:-.01em}
@@ -33,7 +33,7 @@ main{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-temp
 .sub b{color:var(--ink);font-family:"Barlow Condensed",sans-serif;font-size:1.15em}
 .warn{color:var(--warn)}.bad{color:var(--bad)}.ok{color:var(--ok)}
 .bar{height:.55em;background:var(--panel2);border-radius:4px;overflow:hidden;margin-top:.5em}.bar div{height:100%;background:var(--ok)}
-.gaps{grid-column:span 3;display:grid;grid-template-columns:1fr 1fr;gap:1vw}
+.gaps{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:1vw}
 .gap{display:grid;grid-template-columns:auto 1fr auto;gap:.2em 1em;align-items:baseline}
 .gap .lbl{font:500 .8em Barlow,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;grid-column:span 3}
 .gap .who{font:600 1.5em/1.1 "Barlow Condensed",sans-serif}
@@ -41,7 +41,7 @@ main{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-temp
 .gap .v{font:700 3.6em/1 "Barlow Condensed",sans-serif;text-align:right}
 .gap .tr{font:600 1.3em "Barlow Condensed",sans-serif;text-align:right;min-width:5.5em}
 .pit{background:var(--warn);color:#111;border-radius:4px;padding:0 .3em;font-weight:700}
-.laps{grid-column:span 3;display:grid;grid-template-columns:repeat(4,1fr);gap:1vw}
+.laps{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:1vw}
 .laps .t{align-items:flex-start}
 .laps .big{font-size:3em}
 .fbbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px max(1.2vw,14px) 12px;font-size:.85em;color:var(--mute)}
@@ -81,7 +81,7 @@ body.field .msg{font-size:2.2em;top:12vh}
 .ft .up{color:var(--ok)}.ft .dn{color:var(--bad)}.ft .pb{color:#c58bff}
 .ft svg{width:4.6em;height:1.1em;vertical-align:middle}
 .ft tr.gap td{text-align:center;color:var(--mute);font-size:.7em;padding:0}
-.empty{grid-column:span 3;text-align:center;color:var(--mute);padding:4em 1em;font-size:1.3em}
+.empty{grid-column:1/-1;text-align:center;color:var(--mute);padding:4em 1em;font-size:1.3em}
 @media (max-width:800px){body{overflow:auto}main{grid-template-columns:1fr;grid-template-rows:none;flex:none}html,body{height:auto}.gaps,.laps{grid-column:span 1;grid-template-columns:1fr}.empty{grid-column:span 1}}
 #ltxt{display:inline-block;width:11.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}   /* kiinteä leveys: kello ei hypi tilatekstin vaihtuessa */
 </style>
@@ -165,6 +165,8 @@ function render(){
   <div class="t"><h2>Bensa</h2><div class="big ${fl!=null&&fl<=2?'bad':fl!=null&&fl<=5?'warn':''}">${fl??'–'}<small>krs</small></div>
     <div class="sub"><b>${c.fuel!=null?Sorsa.dec(c.fuel,1)+' l':'–'}</b> · ${fpl?Sorsa.dec(fpl,2)+' l/krs':'kulutus ei vielä tiedossa'}${pitLap?` · pitti viimeistään kierroksella <b>${pitLap}</b>`:''}</div>
     ${tank&&c.fuel!=null?`<div class="bar"><div style="width:${Math.min(100,c.fuel/tank*100)}%;background:${fl<=2?'var(--bad)':fl<=5?'var(--warn)':'var(--ok)'}"></div></div>`:''}</div>
+  ${(ft=>ft?`<div class="t ft"><h2>Fuel target</h2><div class="big ${ft.ok0?ft.cur>ft.t0?'warn':'ok':'bad'}">${Sorsa.dec(ft.t0,2)}<small>l/krs</small></div>
+    <div class="sub">${ft.last?'Maaliin':'Pittiin krs <b>'+ft.lap+'</b>'} · nyt ${Sorsa.dec(ft.cur,2)} ${ft.save0>0.005?`<span class="warn">säästä ${Sorsa.dec(ft.save0,2)}</span>`:`<span class="ok">varaa ${Sorsa.dec(-ft.save0,2)}</span>`}<br><b>${ft.last?'Maali +1':'+1 krs'}: ${ft.ok1?Sorsa.dec(ft.t1,2)+' l/krs':'ei realistinen'}</b>${ft.ok1&&ft.save1>0.005?` (säästä ${Sorsa.dec(ft.save1,2)})`:''} · vara ${Sorsa.dec(ft.res,1)} l</div></div>`:`<div class="t ft"><h2>Fuel target</h2><div class="big">–</div><div class="sub">Tarvitsee bensan ja stint planin</div></div>`)(DPL.fuelTarget(car))}
   <div class="t"><h2>Stintti</h2><div class="big">${me?.stint??c.stint??'–'}<small>krs</small></div>
     <div class="sub">${isFinite(stintEnd)?`Stintti päättyy ~<b>${Math.max(0,stintEnd)}</b> krs päästä (${why})`:'Ei rajaa'}${pwTxt}${next?` · seuraavaksi <b>${esc(next)}</b>${nx.tod!=null?` ${DPL.klo(nx.tod)}${DPL.irl(nx.tod)?` (irl ${DPL.irl(nx.tod)})`:''}`:''}`:''}</div></div>
   <div class="t"><h2>Kuskin ajot</h2><div class="big ${consLeft!=null&&consLeft<=3?'warn':''}">${cons}<small>${consLeft!=null?'/ '+lim.lc:'krs'}</small></div>
