@@ -300,6 +300,7 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 <h2>Hyvä tietää</h2>
 <ul>
 <li>Tankin koko tulee iRacingista auton mukaan, kun Bridge on käynnissä. GT3-autojen tankki vaihtelee BoP:n mukaan.</li>
+<li><b>Tila yläpalkissa:</b> <i>Live</i> = data tulee (täysi pallo). <i>Ei dataa Bridgeltä</i> = yhteys palvelimeen on, mutta yksikään Bridge ei lähetä. <i>Data jäässä</i> = Bridge vastaa, mutta sessio ei päivity (rengas). <i>Ei yhteyttä palvelimeen</i> = netti tai Firebase poikki (neliö). Vie hiiri tilan päälle: näet, kenen Bridge lähettää.</li>
 <li>Kellonajat tulevat palvelimelta. Jos rigin Windows-kello on pielessä, Bridge ilmoittaa siitä ja korjaa ajan itse; <i>Jaa kisa</i> -ikkuna näyttää koneiden kello-erot.</li>
 <li>Jos tiimin autolla ei ole omaa Bridgeä, sen pitit ja stintit tulevat kenttädatasta, mutta renkaat ja bensa eivät.</li>
 <li>Laskuria voi käyttää myös ilman kisaa erillisenä <a href="planner/">Planner-sivuna</a>. Rigillä se toimii osoitteessa localhost:8765, kun Bridge on käynnissä.</li>
@@ -737,8 +738,8 @@ function renderAlerts(){
   const out=[],now=Sorsa.now();
   /* Bridge ajaa autoa, jota ei ole Asetuksissa: lisäys yhdellä napilla (ei automaattisesti) */
   if(KEY&&!demoOn){const seen=new Set();/* vain auto, jolla Bridge on ajanut (ei katsojan tai ajamattoman koneen omaa harjoitusautoa) */for(const b of Object.values(S.bridges||{}))if(b&&b.car&&b.driving&&!DROVE.has(String(b.car))){DROVE.add(String(b.car));try{localStorage.setItem('pw-drove-'+KEY,JSON.stringify([...DROVE]))}catch(e){}}Object.values(S.bridges||{}).filter(b=>b&&b.car&&!b.spectator&&DROVE.has(String(b.car))&&now-(b.ts||0)<90&&!S.config?.cars?.[b.car]&&!ADDSKIP.has(String(b.car))).forEach(b=>{const n=String(b.car);if(seen.has(n))return;seen.add(n);
-    out.push([1,'warn',`Bridge ${b.machine} lähettää autosta #${n}, jota ei ole Asetuksissa. `,`<button class="ghost" data-addcar="${esc(n)}" style="min-height:26px;padding:1px 10px;margin-left:6px">Lisää tiimin autoksi</button><button class="ghost" data-skipcar="${esc(n)}" style="min-height:26px;padding:1px 10px;margin-left:6px">Ohita</button>`])})}
-  Object.values(S.bridges||{}).filter(b=>b&&now-(b.ts||0)<120&&Sorsa.vnum(b.v)<Sorsa.vnum(Sorsa.BRIDGE_VERSION)).forEach(b=>out.push([1,'warn',`Bridge ${b.machine}: versio ${b.v}, päivitä uusimpaan (${Sorsa.BRIDGE_VERSION})`]));
+    out.push([1,'warn',`Bridge${b.user?' ('+esc(b.user)+')':''} lähettää autosta #${n}, jota ei ole Asetuksissa. `,`<button class="ghost" data-addcar="${esc(n)}" style="min-height:26px;padding:1px 10px;margin-left:6px">Lisää tiimin autoksi</button><button class="ghost" data-skipcar="${esc(n)}" style="min-height:26px;padding:1px 10px;margin-left:6px">Ohita</button>`])})}
+  Object.values(S.bridges||{}).filter(b=>b&&now-(b.ts||0)<120&&Sorsa.vnum(b.v)<Sorsa.vnum(Sorsa.BRIDGE_VERSION)).forEach(b=>out.push([1,'warn',`Bridge ${[b.car?'#'+esc(b.car):'',esc(b.user||'')].filter(Boolean).join(' ')||''}: versio ${esc(b.v)}, päivitä uusimpaan (${Sorsa.BRIDGE_VERSION})`]));
   if(!isRace())out.push([1,'info',`${S.session.type}: pitit, kierrokset ja kuskinvaihdot nollautuvat, kun Race alkaa. Standings parhaan kierroksen mukaan.`]);
   Object.keys(S.config?.cars||{}).forEach(num=>{
     const c=S.cars[num]||{},r=rotation(num);
@@ -1146,7 +1147,7 @@ $('helpLink').onclick=e=>{e.preventDefault();$('startDlg').close();setView('help
 $('startDemo').onclick=()=>{location.hash='demo';location.reload()};
 const shareUrl=()=>location.origin+location.pathname+'#k='+KEY;
 function renderBridges(){const now=Sorsa.now(),B=Object.values(S.bridges||{}).filter(b=>b&&b.ts).sort((a,b)=>b.ts-a.ts);
-  $('brList').innerHTML=B.length?`<table class="t"><thead><tr><th class="l">Kone</th><th class="l">Auto</th><th class="l">Tila</th><th>Versio</th><th>Viimeksi</th></tr></thead><tbody>${B.map(b=>{const age=now-b.ts,on=age<30;return`<tr><td class="l">${esc(b.machine)}</td><td class="l">${b.car?'#'+esc(b.car):'–'}</td><td class="l">${!on?'<span style="color:var(--bad)">ei yhteyttä</span>':b.driving?'ajaa':b.spectator?'katsoja':'iRacing auki'}${on&&b.lead?' · <b>lähettää kentän</b>':''}${on&&Math.abs(b.clk||0)>2?` · <span style="color:var(--warn)" title="Bridge korjaa ajan palvelimen kelloon, mutta Windowsin kello kannattaa synkronoida">koneen kello ${Math.round(Math.abs(b.clk))} s ${b.clk>0?'jäljessä':'edellä'}</span>`:''}${on&&b.queue>20?` · <span style="color:var(--warn)">jonossa ${b.queue}</span>`:''}</td><td>${esc(b.v)}</td><td>${age<90?Math.round(age)+' s':Math.round(age/60)+' min'}</td></tr>`}).join('')}</tbody></table>`:'Yhtään Bridgeä ei ole vielä yhdistetty tähän kisaan.'}
+  $('brList').innerHTML=B.length?`<table class="t"><thead><tr><th class="l">Kuski</th><th class="l">Auto</th><th class="l">Tila</th><th>Versio</th><th>Viimeksi</th></tr></thead><tbody>${B.map(b=>{const age=now-b.ts,on=age<30;return`<tr><td class="l">${esc(b.user||'–')}</td><td class="l">${b.car?'#'+esc(b.car):'–'}</td><td class="l">${!on?'<span style="color:var(--bad)">ei yhteyttä</span>':b.driving?'ajaa':b.spectator?'katsoja':'iRacing auki'}${on&&b.lead?' · <b>lähettää kentän</b>':''}${on&&Math.abs(b.clk||0)>2?` · <span style="color:var(--warn)" title="Bridge korjaa ajan palvelimen kelloon, mutta Windowsin kello kannattaa synkronoida">koneen kello ${Math.round(Math.abs(b.clk))} s ${b.clk>0?'jäljessä':'edellä'}</span>`:''}${on&&b.queue>20?` · <span style="color:var(--warn)">jonossa ${b.queue}</span>`:''}</td><td>${esc(b.v)}</td><td>${age<90?Math.round(age)+' s':Math.round(age/60)+' min'}</td></tr>`}).join('')}</tbody></table>`:'Yhtään Bridgeä ei ole vielä yhdistetty tähän kisaan.'}
 /* QR-koodit: kirjasto ladataan vasta tarvittaessa (jsDelivr); ilman verkkoa näytetään pelkät linkit */
 function qrLoad(){return window.qrcode?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 function renderQR(){const L=[['Pitwall',Sorsa.link('')],['Standings tiimin TV:lle',Sorsa.link('standings/').replace('#','?tv=1#')],['Stint plan ja taktiikka',Sorsa.link('?view=plan')],['Coach',Sorsa.link('coach/')],
@@ -1161,7 +1162,11 @@ $('shareOk').onclick=()=>$('shareDlg').close();
 
 /* ---------- data ---------- */
 let demoOn=false;
-function setLive(on,txt){$('liveDot').classList.toggle('on',on);$('liveTxt').textContent=txt}
+/* yläpalkin tila: palvelinyhteys + tuleeko Bridgeltä dataa (Sorsa.liveState) */
+const CONN={ok:false,seen:false,txt:'',fixed:null};
+function setLive(on,txt){CONN.ok=on;CONN.txt=txt;if(on)CONN.seen=true;CONN.fixed=null;liveUpd()}
+function liveUpd(){const s=CONN.fixed||(demoOn?{k:'on',txt:'Demo',tip:'Demodata, ei oikea kisa'}:Sorsa.liveState(S,CONN));Sorsa.liveUI($('liveDot'),$('liveTxt'),s)}
+setInterval(liveUpd,2000);
 function apply(path,data,patch){S=Sorsa.apply(S,patch?'patch':'put',path,data);norm()}
 function norm(){S=S&&typeof S==='object'?S:{};for(const k of ['cars','drivers','pits','laps','stops','temps','events','fb'])if(!S[k]||typeof S[k]!=='object')S[k]={}}
 applyVis();
@@ -1171,10 +1176,10 @@ if(KEY){
   /* vain Pitwallin tarvitsemat osat: osuusajat (sec) ovat Coachin ja voivat olla megatavuja */
   /* yksi striimi koko Pitwallin datalle; osuusajat ovat erillään (s), joten ne eivät kuormita Pitwallia */
   let remembered=false;
-  Sorsa.stream('',(st,ev)=>{S=st;norm();if(!remembered&&S.config?.name){Sorsa.remember(S.config.name);remembered=true}upd(ev.path);if(ev.path==='/'&&!S.config)setLive(false,'Kisaa ei löytynyt tällä avaimella')},setLive);
+  Sorsa.stream('',(st,ev)=>{S=st;norm();if(!remembered&&S.config?.name){Sorsa.remember(S.config.name);remembered=true}upd(ev.path);if(ev.path==='/'&&!S.config)CONN.fixed={k:'off',txt:'Kisaa ei löytynyt tällä avaimella'};liveUpd()},setLive);
 }else if(location.hash==='#demo'){
-  demoOn=true;$('demoBar').hidden=false;norm();setLive(true,'Demo');
-  Sorsa.demoState().then(st=>{S=st;norm();render()}).catch(()=>setLive(false,'Demon lataus epäonnistui'));
+  demoOn=true;$('demoBar').hidden=false;norm();liveUpd();
+  Sorsa.demoState().then(st=>{S=st;norm();render()}).catch(()=>{CONN.fixed={k:'off',txt:'Demon lataus epäonnistui'};liveUpd()});
   // pidetään demo "tuoreena": aikaleimat siirtyvät nykyhetkeen
   setInterval(()=>{const now=Sorsa.now();Object.values(S.cars||{}).forEach(c=>{if(c)c.ts=now-2});Object.values(S.bridges||{}).forEach(b=>{if(b)b.ts=now-3})},5000);
 }else{

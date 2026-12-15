@@ -245,14 +245,19 @@ function wheelUI(){const u=S.ui?.[car]||{},b=$('wheelBtn');if(!b)return;b.hidden
 $('wheelBtn').onclick=async()=>{if(!car||!Sorsa.KEY)return;LEARN=Sorsa.now();wheelUI();try{await Sorsa.put(`ui/${car}/learn`,LEARN)}catch(x){LEARN=0;wheelUI()}};
 setInterval(wheelUI,500);
 addEventListener('resize',()=>{if(FIELD)render()});
-function status(ok,txt){live=ok;$('ldot').classList.toggle('on',ok);$('ltxt').textContent=ok?'Live':(txt||'Ei yhteyttä')}   // aina sama teksti yhteyden ollessa päällä (ei vaihtelua)
+/* tila: palvelinyhteys + Bridgen data (Sorsa.liveState); lyhyet tekstit, koska kenttä on kapea ja kiinteän levyinen */
+const CONN={ok:false,seen:false,txt:'',fixed:null};
+function status(ok,txt){live=ok;CONN.ok=ok;CONN.txt=txt;if(ok)CONN.seen=true;liveUpd()}
 /* Bridge lakkasi lähettämästä (rigi sammui, toisto loppui): ei näytetä vanhaa dataa ajantasaisena */
 const stale=()=>{const ts=S.cars?.[car]?.ts;return !!(car&&ts&&Sorsa.now()-ts>30)};
-setInterval(()=>{if(!live)return;const ts=S.cars?.[car]?.ts;if(stale()){$('ldot').classList.remove('on');$('ltxt').textContent=`Ei tuoretta dataa (${Math.round((Sorsa.now()-ts)/60)} min)`;$('ltxt').title=$('ltxt').textContent}else{$('ldot').classList.add('on');$('ltxt').textContent='Live'}},5000);
+function liveUpd(){let s=CONN.fixed||Sorsa.liveState(S,CONN);const ts=S.cars?.[car]?.ts;
+  if(!CONN.fixed&&s.k==='on'&&stale())s={k:'warn',short:`#${car}: data ${Math.round((Sorsa.now()-ts)/60)} min vanha`,tip:`Auton #${car} Bridge ei ole lähettänyt ${Math.round((Sorsa.now()-ts)/60)} minuuttiin. Muut Bridget lähettävät.`};
+  Sorsa.liveUI($('ldot'),$('ltxt'),s,true)}
+setInterval(liveUpd,2000);
 setInterval(()=>{const ss=S.session||{};if(ss.remain!=null)$('remain').textContent=Sorsa.hms(ss.remain-(live&&ss.ts?Sorsa.now()-ss.ts:0));renderMsg()},1000);
 if(Sorsa.KEY){let t=0,rem=0;Sorsa.stream('',st=>{S=st||{};if(!rem&&S.config?.name){Sorsa.remember(S.config.name);rem=1}clearTimeout(t);t=setTimeout(render,150)},status)}
-else{$('demoBar').hidden=false;status(false,'Demo');car=car||'54';
-  Sorsa.demoState().then(st=>{S=st;S.msg={'54':{t:'BOX NEXT LAP',ts:Sorsa.now()}};render()}).catch(()=>status(false,'Demon lataus epäonnistui'))}
+else{$('demoBar').hidden=false;CONN.fixed={k:'on',txt:'Demo',tip:'Demodata, ei oikea kisa'};liveUpd();car=car||'54';
+  Sorsa.demoState().then(st=>{S=st;S.msg={'54':{t:'BOX NEXT LAP',ts:Sorsa.now()}};render()}).catch(()=>{CONN.fixed={k:'off',txt:'Demon lataus epäonnistui'};liveUpd()})}
 </script>
 </body>
 </html>

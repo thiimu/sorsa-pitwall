@@ -348,5 +348,31 @@
   function forget(key) { try { localStorage.setItem('sorsa-recent', JSON.stringify(recent().filter(x => x.key !== key))) } catch (e) {} }
   const linkFor = (path, key) => PUBLIC + path + '#k=' + key;
 
-  window.Sorsa = { now, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
+  /* Yhteyden ja datan tila yhdellä tekstillä (yläpalkit). conn = striimin tila {ok, txt, seen}.
+     "Yhteys päällä" yksin ei kerro, tuleeko dataa: Bridgen elonmerkki (10 s välein) ja session aika (10 s välein) kertovat. */
+  function liveState(st, conn) {
+    const now = Sorsa_now(), br = Object.values((st && st.bridges) || {}).filter(b => b && b.ts);
+    const fresh = br.filter(b => now - b.ts < 35), last = br.reduce((a, b) => (!a || b.ts > a.ts ? b : a), null);
+    const who = b => [b.car ? '#' + b.car : '', b.user || ''].filter(Boolean).join(' ') || 'Bridge';   // koneen nimeä ei näytetä
+    const ago = s => s < 120 ? Math.round(s) + ' s' : s < 7200 ? Math.round(s / 60) + ' min' : Math.round(s / 3600) + ' h';
+    if (!conn || !conn.ok) return conn && conn.seen
+      ? { k: 'off', txt: 'Ei yhteyttä palvelimeen', short: 'Ei yhteyttä', tip: ((conn && conn.txt) || 'Yhteys katkesi.') + ' Sivu yrittää yhdistää uudelleen itse.' }
+      : { k: 'wait', txt: 'Yhdistetään…', short: 'Yhdistetään…', tip: 'Avataan yhteyttä palvelimeen.' };
+    if (!fresh.length) return { k: 'warn', txt: 'Ei dataa Bridgeltä', short: 'Ei Bridgeä',
+      tip: 'Yhteys palvelimeen on päällä, mutta yksikään Bridge ei ole lähettänyt 35 sekuntiin: Bridge tai iRacing on kiinni, tai rigillä ei ole nettiä.' +
+        (last ? ` Viimeksi ${who(last)} ${ago(now - last.ts)} sitten.` : ' Tähän kisaan ei ole vielä yhdistetty Bridgeä.') };
+    const list = fresh.map(b => who(b) + (b.lead ? ' (lähettää kentän)' : '')).join(', ');
+    if (fresh.every(b => b.ir === false)) return { k: 'warn', txt: 'iRacing kiinni', short: 'iRacing kiinni', tip: `Bridge on käynnissä (${list}), mutta iRacing ei ole auki.` };
+    const ss = (st && st.session) || {}, age = ss.ts ? now - ss.ts : null;
+    if (age != null && age > 35) return { k: 'warn', txt: `Data jäässä (${ago(age)})`, short: `Jäässä ${ago(age)}`,
+      tip: `Bridge vastaa (${list}), mutta session data ei ole päivittynyt ${ago(age)}. Jos tila jatkuu, käynnistä johtavan koneen Bridge uudelleen.` };
+    if (fresh.some(b => b.replay)) return { k: 'on', txt: 'Toisto', short: 'Toisto', tip: `Bridge toistaa lokia (${list}): data ei ole oikeasta kisasta.` };
+    return { k: 'on', txt: 'Live', short: 'Live', tip: 'Data tulee: ' + list };
+  }
+  /* tila näkyviin: pallon muoto (täysi / rengas / neliö) ja teksti, ei pelkkä väri */
+  function liveUI(dot, el, s, short) {
+    if (dot) { dot.classList.toggle('on', s.k === 'on'); dot.classList.toggle('warn', s.k === 'warn' || s.k === 'wait'); dot.classList.toggle('off', s.k === 'off') }
+    if (el) { el.textContent = short ? s.short || s.txt : s.txt; el.title = s.tip || '' }
+  }
+  window.Sorsa = { now, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
 })();

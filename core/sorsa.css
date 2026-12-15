@@ -28,6 +28,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .live{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
 .ldot{width:9px;height:9px;border-radius:50%;background:var(--mute)}
 .ldot.on{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 25%,transparent)}
+.ldot.warn{background:transparent;border:2px solid var(--warn);width:7px;height:7px}
+.ldot.off{background:var(--bad);border-radius:2px}
 .demo{background:var(--warn);color:#111;font-size:13px;padding:6px max(2vw,16px);font-weight:600}
 
 /* painikkeet ja kentät */

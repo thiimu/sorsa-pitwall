@@ -198,12 +198,15 @@ setInterval(()=>{const cl=classes();
   if(live&&S.session?.remain!=null&&S.session.ts){$('remain').textContent=Sorsa.hms(S.session.remain-(Sorsa.now()-S.session.ts))}
 },500);
 addEventListener('resize',()=>renderRows());
-function status(ok,txt){live=ok;$('ldot').classList.toggle('on',ok);$('ltxt').textContent=txt||(ok?'Live':'Ei yhteyttä')}
+const CONN={ok:false,seen:false,txt:'',fixed:null};
+function status(ok,txt){live=ok;CONN.ok=ok;CONN.txt=txt;if(ok)CONN.seen=true;liveUpd()}
+function liveUpd(){Sorsa.liveUI($('ldot'),$('ltxt'),CONN.fixed||Sorsa.liveState(S,CONN))}
+setInterval(liveUpd,2000);
 
 if(Sorsa.KEY){let t=0,rem=0;Sorsa.stream('',st=>{S=st||{};if(!rem&&S.config?.name){Sorsa.remember(S.config.name);rem=1}clearTimeout(t);t=setTimeout(render,150)},(ok,txt)=>status(ok,txt))}
 else{
-  $('demoBar').hidden=false;status(false,'Demo');
-  Sorsa.demoState().then(st=>{S=st;render()}).catch(()=>status(false,'Demon lataus epäonnistui'));
+  $('demoBar').hidden=false;CONN.fixed={k:'on',txt:'Demo',tip:'Demodata, ei oikea kisa'};liveUpd();
+  Sorsa.demoState().then(st=>{S=st;render()}).catch(()=>{CONN.fixed={k:'off',txt:'Demon lataus epäonnistui'};liveUpd()});
 }
 </script>
 </body>

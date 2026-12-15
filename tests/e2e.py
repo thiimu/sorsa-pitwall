@@ -374,6 +374,18 @@ async def main():
         check(not n0 and n1 and n2, 'N auton lisäysilmoitus vain ajaneesta Bridgestä, pysyy varikolla', f'ei ajanut {n0}, ajaa {n1}, varikolla {n2}')
         await pw.evaluate("()=>{document.getElementById('repDlg')?.close();document.querySelector('[data-addcar=\"98\"]').click()}"); await pw.wait_for_timeout(800)
         check('98' in (req('GET', f'/e/{K2}/d/config/cars') or {}), 'N Lisää tiimin autoksi lisää auton Asetuksiin')
+        # yläpalkin tila: Live vain kun Bridge lähettää ja session aika päivittyy; koneen nimeä ei näytetä
+        LT = "()=>[document.getElementById('liveTxt').textContent,document.getElementById('liveTxt').title,document.getElementById('liveDot').className]"
+        req('PATCH', BR, {'ts': time.time(), 'user': 'Testi Kuski'}); req('PATCH', f'/e/{K2}/d/session', {'ts': time.time()}); await pw.wait_for_timeout(2300)
+        l1 = await pw.evaluate(LT)
+        req('PATCH', f'/e/{K2}/d/session', {'ts': time.time() - 60}); await pw.wait_for_timeout(2300)
+        l2 = await pw.evaluate(LT)
+        req('PATCH', BR, {'ts': time.time() - 300}); await pw.wait_for_timeout(2300)
+        l3 = await pw.evaluate(LT)
+        check(l1[0] == 'Live' and '#98 Testi Kuski' in l1[1] and 'THIIMU' not in l1[1] and 'on' in l1[2], 'P tila Live: Bridge lähettää, tooltip kuski ilman koneen nimeä', str(l1))
+        check(l2[0].startswith('Data jäässä') and 'warn' in l2[2], 'P tila Data jäässä, kun session aika ei päivity', str(l2))
+        check(l3[0] == 'Ei dataa Bridgeltä' and 'Viimeksi #98 Testi Kuski' in l3[1] and 'warn' in l3[2], 'P tila Ei dataa Bridgeltä (yhteys palvelimeen päällä)', str(l3))
+        req('PATCH', f'/e/{K2}/d/session', {'ts': time.time()})
         req('DELETE', BR)
         check(not e3, 'E Pitwall: ei JS-virheitä', '; '.join(e3[:2]))
         await b.close()
