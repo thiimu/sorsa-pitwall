@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RT24h autovertailu</title>
+<meta name="claude:search" content="Selaimessa toimiva työkalu, joka lukee iRacingin .ibt-telemetriatiedostot ja vertailee GT3-autojen kierrosaikoja, kulutusta ja renkaiden kulumista Nürburgringin Gesamtstrecke 24h -radalla. Vertailu tasoittaa kuljettajien väliset tasoerot. Sivulla on myös testiohjeet, kisan referenssikeli ja autojen tasapainotustaulukko. Tyyliltään kartan selitettä muistuttava testi- ja analyysipaneeli.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--panel:light-dark(#ffffff,#132a35);--sea:light-dark(#bfe3ee,#173847);--ink:light-dark(#13242e,#e8f1f4);--mut:light-dark(#4d5f69,#9fb4bd);--line:light-dark(#d9ddd0,#24414f);--brown:light-dark(#a8551b,#e39a62);--acc:light-dark(#d6127e,#ff5fae);--blue:light-dark(#1f6fd1,#6aa8ff);--orange:light-dark(#e8820c,#ffad4d);--gray:light-dark(#6b7680,#a9b6bf)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.08;margin:0 0 .4em}h2{font-size:clamp(24px,3.4vw,34px)}h3{font-size:19px}
+.w{max-width:1240px;margin:0 auto;padding:0 18px}section{padding:34px 0}
+.mut{color:var(--mut)}.small{font-size:14px}
+button,.btn{font:600 15px Overpass,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select,textarea{font:16px Overpass,sans-serif;color:var(--ink);background:var(--panel);border:1.5px solid var(--line);border-radius:8px;min-height:44px;padding:6px 10px}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mut);font-weight:600}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{background:var(--sea);border-bottom:2px solid var(--brown)}
+header .w{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;padding-top:30px;padding-bottom:30px;align-items:center}
+header h1{font-size:clamp(32px,5vw,50px)}
+nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}nav a{color:var(--ink);font-weight:600;text-decoration-color:var(--brown);text-underline-offset:4px}
+#drop{display:block;border:2.5px dashed var(--brown);border-radius:14px;background:var(--panel);padding:22px;text-align:center;cursor:pointer}
+#drop.over{border-style:solid;background:var(--bg)}#drop b{display:block;font-size:20px;margin-bottom:4px}
+#prog{margin-top:10px;font-size:14px}#prog div{display:flex;gap:8px;align-items:center}#prog i{display:block;height:6px;background:var(--brown);border-radius:3px}
+@media(max-width:760px){header .w{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header><div class="w">
+  <div>
+    <h1>Mikä auto Rengas Turku 24h:hon?</h1>
+    <p>Pudota testistinttien .ibt-tiedostot. Työkalu laskee kierrosajat, kulutuksen ja renkaiden kulumisen sekä vertaa autoja niin, että kuljettajien tasoerot eivät vääristä tulosta.</p>
+    <nav><a href="#tulokset">Tulokset</a><a href="#tiedostot">Tiedostot</a><a href="#ohjeet">Testiohjeet</a><a href="#keli">Referenssikeli</a><a href="#bop">BoP</a></nav>
+  </div>
+  <div>
+    <label id="drop" for="file"><b>Pudota .ibt-tiedostot tähän</b><span class="mut">tai valitse tiedostot · useita kerralla</span></label>
+    <input id="file" type="file" accept=".ibt" multiple hidden>
+    <div id="prog"></div>
+  </div>
+</div></header>
+
+<style>
+#sampleNote{background:var(--acc);color:#fff;font-weight:600;padding:8px 14px;border-radius:8px;margin-bottom:18px;display:none}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:8px 0 24px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card .big{font-size:40px;font-weight:800;line-height:1;margin:6px 0;font-variant-numeric:tabular-nums}
+.card .v{font-weight:600;color:var(--brown)}.card.base{background:var(--sea)}
+.opts{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:end;margin:6px 0 18px}.opts label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+.chart{width:100%;display:block}.chart text{fill:var(--ink);font:13px Overpass,sans-serif}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px}@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="tulokset"><div class="w">
+  <div id="sampleNote">Näytetään esimerkkidataa. Se poistuu, kun lisäät omat tiedostot.</div>
+  <h2 id="headline">Tulokset</h2>
+  <p class="mut" id="sub"></p>
+  <div class="opts">
+    <label>Vertailuauto<select id="baseline"></select></label>
+    <label>Vaihtokynnys (s/kierros)<input id="thr" type="number" step="0.1" min="0" value="1.5" style="width:110px"></label>
+    <label>Vähimmäiskierrokset / kuski ja auto<input id="minl" type="number" step="1" min="1" value="3" style="width:110px"></label>
+  </div>
+  <div class="cards" id="cards"></div>
+  <h3>Yhteenveto autoittain</h3>
+  <div class="scroll"><table id="sum"></table></div>
+  <p class="small mut">Ero = kuljettajatasoitettu mediaaniero vertailuautoon: jokaisen kuljettajan oma taso vähennetään, joten nopea kuski ei nosta autoa. Kaikki kierrokset ovat mukana, myös offit ja incidentit; vain varikon sisään- ja ulostulokierrokset sekä katkenneet kierrokset (resetit, hinaukset) jätetään pois. Kierrosta/tankki = tankin tilavuus BoP:lla jaettuna mediaanikulutuksella.</p>
+  <div class="two" style="margin-top:26px">
+    <div><h3>Kierrosajat, kuljettajatasoitettu</h3><p class="small mut">Ero vertailuauton mediaaniin, nopeampi alempana. Pisteet ovat kierroksia ja viiva auton mediaani.</p><svg class="chart" id="strip" height="320"></svg></div>
+    <div><h3>Kierrosaika stintin aikana</h3><p class="small mut">Mediaani kierrosnumeroittain, nopeampi alempana. Nouseva käyrä kertoo renkaiden kulumisesta.</p><svg class="chart" id="deg" height="320"></svg></div>
+  </div>
+  <h3 style="margin-top:26px">Kuljettajat ja autot</h3>
+  <p class="small mut">Kunkin kuljettajan mediaanikierros autoittain ja kierrosten määrä. Suluissa ero kuljettajan omaan aikaan vertailuautolla. Vertailu on luotettavin, kun samat kuskit ovat ajaneet useampaa autoa.</p>
+  <div class="scroll"><table id="mx"></table></div>
+</div></section>
+
+<style>#files td button{min-height:36px;padding:0 10px;font-size:14px}.warn{color:var(--acc);font-weight:600}.ok{color:var(--mut)}</style>
+<section id="tiedostot" style="background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line)"><div class="w">
+  <h2>Tiedostot</h2>
+  <p class="mut small">Jokaisesta tiedostosta tarkistetaan rata ja auton BoP (teho, lisäpaino, tankki) iRacingin session tiedoista. Poista ruksi, jos haluat jättää stintin pois vertailusta.</p>
+  <div class="scroll"><table id="files" class="stack"></table></div>
+  <details style="margin-top:20px"><summary style="cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center">Jaa tulokset tiimille (vienti ja tuonti)</summary>
+    <p class="small mut">Data on vain tässä selaimessa. Kopioi tulokset ja liitä ne tiimikaverin sivulle, niin vertailu kattaa kaikkien stintit. Mukana ovat vain lasketut kierrokset, ei raakatelemetriaa.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px"><button id="copy">Kopioi tulokset</button><button id="imp">Tuo liitetyt tulokset</button><button id="clear">Tyhjennä kaikki</button></div>
+    <textarea id="io" rows="5" style="width:100%" placeholder="Liitä tähän toiselta kopioidut tulokset ja paina Tuo liitetyt tulokset"></textarea>
+    <p id="iomsg" class="small mut"></p>
+  </details>
+</div></section>
+
+<style>.steps{counter-reset:s;list-style:none;padding:0;display:grid;gap:12px}.steps li{counter-increment:s;padding-left:46px;position:relative}.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--brown);color:#fff;font-weight:800;display:grid;place-items:center}
+.kv{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr);gap:0}.kv div{padding:8px 10px;border-bottom:1px solid var(--line)}.kv div:nth-child(odd){color:var(--mut);font-size:14px}
+@media(max-width:600px){.kv{grid-template-columns:minmax(0,1fr)}.kv div:nth-child(odd){border:0;padding-bottom:0}}</style>
+<section id="ohjeet"><div class="w">
+  <h2>Testiohjeet: näin stintti ajetaan</h2>
+  <div class="two">
+    <div>
+      <h3>Testistintti</h3>
+      <ol class="steps">
+        <li><b>Hostattu sessio kisan asetuksilla.</b> Käytä alla olevaa referenssikeliä ja BoP-taulukkoa. Tarkista, että autot on asetettu oikein; työkalu varoittaa, jos tiedoston BoP poikkeaa.</li>
+        <li><b>Ulos varikolta täydellä tankilla.</b> Tankki on mitoitettu noin 7 kierrokselle. Aja tankki loppuun ja tule varikolle. Ei renkaanvaihtoa kesken stintin.</li>
+        <li><b>Aja normaalia kisavauhtia, ei aika-ajokierroksia.</b> Kaikki kierrokset lasketaan, myös offit. Ulos- ja sisäänkierros jäävät automaattisesti pois.</li>
+        <li><b>Sama kuski ajaa saman stintin jokaisella vertailtavalla autolla.</b> Vuorottele järjestystä (esim. Aston–Porsche–Mustang, seuraavaksi Mustang–Porsche–Aston), koska rata kumittuu ja keli muuttuu session aikana.</li>
+        <li><b>Vähintään kaksi kuskia jokaisella autolla</b>, mieluiten samat kuskit kaikilla autoilla. Yhden kuskin tulos ei vielä riitä vaihtopäätökseen.</li>
+        <li><b>Sama setti-työ kaikille autoille.</b> Sovi setti ennen mittausta ja anna jokaiselle autolle sama säätöaika (esim. 2 h). Mittausstintin aikana vain autosta tehtävät säädöt: jarrutasapaino, ABS ja TC.</li>
+        <li><b>Valinnaisesti yöstintti ja tuplastintti.</b> Kisa ajetaan pimeän läpi: aja yksi stintti yöllä (aloitusaika esim. 01:00). Tuplastintti samoilla renkailla näyttää renkaiden kestävyyden.</li>
+      </ol>
+    </div>
+    <div>
+      <h3>Telemetrian tallennus</h3>
+      <ol class="steps">
+        <li><b>Laita tallennus päälle autossa: Alt+L.</b> Tai pysyvästi iRacingin <code>app.ini</code>-tiedostossa: <code>irsdkEnableDisk=1</code>.</li>
+        <li><b>Tiedostot löytyvät kansiosta</b> <code>Dokumentit\iRacing\telemetry</code>. Jokainen autoon nousu tekee oman .ibt-tiedoston.</li>
+        <li><b>Pudota tiedostot tälle sivulle</b>, useita kerralla. Tiedostot luetaan selaimessa eikä niitä lähetetä mihinkään.</li>
+        <li><b>Jaa tulokset tiimille</b> Tiedostot-osion vienti- ja tuontitoiminnolla.</li>
+      </ol>
+      <h3 style="margin-top:22px">Päätössääntö</h3>
+      <p>Vaihda vertailuautosta vain, jos toinen auto on kuljettajatasoitettuna vähintään vaihtokynnyksen verran nopeampi, ainakin kaksi kuskia on ajanut kummallakin autolla eikä kierrosaikojen hajonta kasva. Pienempi ero ei korvaa valmiita settejä ja kokemusta.</p>
+    </div>
+  </div>
+</div></section>
+
+<section id="keli" style="background:var(--sea)"><div class="w">
+  <h2>Referenssikeli</h2>
+  <p>Kisan asetukset RacePalmin säännöistä (päivitetty 10.12.2026). Aja testit samoilla asetuksilla.</p>
+  <div class="kv" style="background:var(--panel);border-radius:12px;padding:6px 8px">
+    <div>Rata</div><div>Nürburgring Combined – Gesamtstrecke 24h</div>
+    <div>Sää</div><div><b>Forecasted weather</b>, muuten automaattiset asetukset. Sateen mahdollisuus poistettu, tuuli enintään <b>Light</b>. Sää muuttuu session aikana.</div>
+    <div>Virtuaalinen päivämäärä</div><div>20.6.2027</div>
+    <div>Vuorokaudenaika</div><div>Muuttuva. Palvelimen virtuaalinen alkuaika 13:00, kisan lähtö 14:00. Päivätestit aloitusajalla 14:00, yötesti esim. 01:00.</div>
+    <div>Rata-olosuhteet</div><div>Dynaaminen rata, kumimäärä automaattisesti generoitu. Radan kunto siirtyy aika-ajosta kisaan.</div>
+    <div>Varikkosääntö</div><div>iRacingin sarjakohtainen sääntö <b>None</b>. Pro ja Pro-Am: varikkokäynnit vapaat.</div>
+    <div>Säädöt</div><div>Pro ja Pro-Am: vapaat. Kisaan lähdetään täydellä tankilla.</div>
+  </div>
+</div></section>
+
+<section id="bop"><div class="w">
+  <h2>BoP 2027</h2>
+  <p>Järjestäjän tasapainotus RacePalmista. Tasapainotus lukitaan 20.12.2026, eikä sitä muuteta sen jälkeen, ellei iRacing itse muuta autojen suorituskykyarvoja. Hostatussa sessiossa: tehon säätö = teho − 100 %.</p>
+  <div class="scroll"><table id="boptab"></table></div>
+</div></section>
+
+<footer style="border-top:2px solid var(--brown);padding:18px 0 40px"><div class="w small mut">Rengas Turku 24h 2027 · Telemetria luetaan selaimessa eikä sitä lähetetä minnekään.</div></footer>
+
+<script>
+// iRacing .ibt parser: reads only the channels needed for lap / fuel analysis.
+// readRange(start, length) -> Promise<ArrayBuffer>
+async function parseIbt(readRange, fileSize, fileName, onProgress) {
+  const hb = new DataView(await readRange(0, 144));
+  const tickRate = hb.getInt32(8, true) || 60;
+  const siLen = hb.getInt32(16, true), siOff = hb.getInt32(20, true);
+  const numVars = hb.getInt32(24, true), vhOff = hb.getInt32(28, true);
+  const bufLen = hb.getInt32(36, true);
+  const bufOff = hb.getInt32(52, true);
+  let startDate = null;
+  try { const s = Number(hb.getBigInt64(112, true)); if (s > 1e9 && s < 4e9) startDate = s * 1000; } catch (e) {}
+  const recCountHdr = hb.getInt32(140, true);
+  if (!(bufLen > 0) || !(numVars > 0) || !(bufOff > 0)) throw new Error('Ei näytä .ibt-tiedostolta');
+
+  const vb = new DataView(await readRange(vhOff, numVars * 144));
+  const str = (dv, o, n) => { let s = ''; for (let i = 0; i < n; i++) { const c = dv.getUint8(o + i); if (!c) break; s += String.fromCharCode(c); } return s; };
+  const vars = {};
+  for (let i = 0; i < numVars; i++) {
+    const o = i * 144;
+    vars[str(vb, o + 16, 32)] = { type: vb.getInt32(o, true), offset: vb.getInt32(o + 4, true), unit: str(vb, o + 112, 32) };
+  }
+  const siBuf = new Uint8Array(await readRange(siOff, siLen));
+  let si = ''; for (let i = 0; i < siBuf.length; i++) { if (!siBuf[i]) break; si += String.fromCharCode(siBuf[i]); }
+  const meta = parseSessionInfo(si);
+
+  for (const need of ['SessionTime', 'LapDistPct']) if (!vars[need]) throw new Error('Kanava puuttuu: ' + need);
+  let n = Math.floor((fileSize - bufOff) / bufLen);
+  if (recCountHdr > 0 && recCountHdr < n) n = recCountHdr;
+  if (n < 2) throw new Error('Tiedostossa ei ole dataa');
+
+  const ch = {
+    t: ['SessionTime', Float64Array], p: ['LapDistPct', Float32Array], f: ['FuelLevel', Float32Array],
+    pit: ['OnPitRoad', Uint8Array], on: ['IsOnTrack', Uint8Array], llt: ['LapLastLapTime', Float32Array],
+    inc: ['PlayerCarMyIncidentCount', Int32Array], tt: [vars.TrackTempCrew ? 'TrackTempCrew' : 'TrackTemp', Float32Array]
+  };
+  const A = {}, V = {};
+  for (const k in ch) { A[k] = new ch[k][1](n); V[k] = vars[ch[k][0]] || null; }
+  if (!V.on) A.on.fill(1);
+  const rd = (dv, o, v) => { switch (v.type) { case 0: case 1: return dv.getUint8(o + v.offset); case 2: case 3: return dv.getInt32(o + v.offset, true); case 4: return dv.getFloat32(o + v.offset, true); case 5: return dv.getFloat64(o + v.offset, true); } return 0; };
+  const per = Math.max(1, Math.floor((16 << 20) / bufLen));
+  for (let r0 = 0; r0 < n; r0 += per) {
+    const cnt = Math.min(per, n - r0);
+    const dv = new DataView(await readRange(bufOff + r0 * bufLen, cnt * bufLen));
+    for (let j = 0; j < cnt; j++) {
+      const o = j * bufLen, i = r0 + j;
+      for (const k in V) if (V[k]) A[k][i] = rd(dv, o, V[k]);
+    }
+    if (onProgress) onProgress((r0 + cnt) / n);
+  }
+
+  // S/F crossings, interpolated on LapDistPct
+  const X = [];
+  for (let i = 1; i < n; i++) {
+    const p0 = A.p[i - 1], p1 = A.p[i];
+    if (p0 > 0.9 && p1 < 0.1 && A.on[i] && A.on[i - 1] && A.t[i] - A.t[i - 1] < 0.5) {
+      const fr = (1 - p0) / (p1 + 1 - p0);
+      X.push({ i, t: A.t[i - 1] + fr * (A.t[i] - A.t[i - 1]), f: A.f[i - 1] + fr * (A.f[i] - A.f[i - 1]) });
+    }
+  }
+  const laps = []; let stint = 1, stintLap = 0, broken = 0, newStint = false;
+  for (let k = 0; k + 1 < X.length; k++) {
+    const a = X[k], b = X[k + 1];
+    let gap = false, pit = false, refuel = false, ts = 0, tn = 0;
+    for (let j = a.i; j <= b.i; j++) {
+      if (j > a.i && (A.t[j] - A.t[j - 1] > 1 || !A.on[j])) gap = true;
+      if (A.pit[j]) pit = true;
+      if (j > a.i && A.f[j] - A.f[j - 1] > 0.3) refuel = true;
+      if (V.tt) { ts += A.tt[j]; tn++; }
+    }
+    let time = b.t - a.t;
+    if (gap || time < 20) { broken++; continue; }
+    let official = false;
+    if (V.llt) for (let j = b.i; j < Math.min(n, b.i + tickRate * 4); j++) { const v = A.llt[j]; if (v > 0 && Math.abs(v - time) < 0.5) { time = v; official = true; break; } }
+    pit = pit || refuel;
+    if (pit) { if (stintLap > 0) newStint = true; }
+    else { if (newStint) { stint++; stintLap = 0; newStint = false; } stintLap++; }
+    laps.push({ n: laps.length + 1, time: +time.toFixed(3), fuel: pit ? null : +(a.f - b.f).toFixed(3), pit, inc: V.inc ? A.inc[b.i - 1] - A.inc[a.i] : null, temp: tn ? +(ts / tn).toFixed(1) : null, stint, stintLap: pit ? null : stintLap, official });
+  }
+  return {
+    id: fileName + '|' + fileSize + '|' + (startDate || ''), fileName, size: fileSize, date: startDate,
+    driver: meta.driver, team: meta.team, car: meta.car, track: meta.track, tankL: meta.tankL, bop: meta.bop,
+    timeOfDay: meta.timeOfDay, simDate: meta.simDate, weather: meta.weather, skies: meta.skies,
+    laps, broken
+  };
+}
+
+function parseSessionInfo(si) {
+  const g = (re, s = si) => { const m = s.match(re); return m ? m[1].trim() : null; };
+  const idx = g(/DriverCarIdx:\s*(\d+)/);
+  let driver = null, car = null, team = null, pw = NaN, wt = NaN, cf = NaN;
+  const parts = si.split(/\n\s*-\s*CarIdx:\s*/);
+  for (let i = 1; i < parts.length; i++) {
+    const ci = parseInt(parts[i], 10);
+    if (String(ci) === idx) {
+      const e = parts[i].split(/\n(?=\S)/)[0];
+      driver = g(/\n\s*UserName:\s*(.*)/, e); car = g(/\n\s*CarScreenName:\s*(.*)/, e); team = g(/\n\s*TeamName:\s*(.*)/, e);
+      pw = parseFloat(g(/CarClassPowerAdjust:\s*([-\d.]+)/, e)); wt = parseFloat(g(/CarClassWeightPenalty:\s*([-\d.]+)/, e)); cf = parseFloat(g(/CarClassMaxFuelPct:\s*([-\d.]+)/, e));
+      break;
+    }
+  }
+  const tr = g(/TrackDisplayName:\s*(.*)/), cfg = g(/TrackConfigName:\s*(.*)/);
+  const max = parseFloat(g(/DriverCarFuelMaxLtr:\s*([\d.]+)/)), pct = parseFloat(g(/DriverCarMaxFuelPct:\s*([\d.]+)/));
+  return {
+    driver: driver || 'Tuntematon', team, car: car || 'Tuntematon auto',
+    track: [tr, cfg].filter(Boolean).join(' – ') || null,
+    tankL: isFinite(max) ? +(max * (isFinite(pct) ? pct : 1)).toFixed(1) : null,
+    bop: { power: isFinite(pw) ? 100 + pw : null, weight: isFinite(wt) ? wt : null, fuel: isFinite(pct) ? +(pct * 100).toFixed(1) : (isFinite(cf) ? +(cf * 100).toFixed(1) : null) },
+    timeOfDay: g(/TimeOfDay:\s*(.*)/), simDate: g(/\n\s*Date:\s*(.*)/), weather: g(/TrackWeatherType:\s*(.*)/), skies: g(/TrackSkies:\s*(.*)/)
+  };
+}
+
+
+// Car comparison with driver adjustment.
+function median(a) { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+function mean(a) { return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; }
+function sd(a) { if (a.length < 2) return null; const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); }
+
+function analyse(sessions, opt) {
+  const minLaps = opt.minLaps || 3, thr = opt.threshold || 1.5;
+  const S = sessions.filter(s => s.on !== false);
+  const cars = [...new Set(S.map(s => s.car))];
+  const drivers = [...new Set(S.map(s => s.driver))];
+  const base = cars.includes(opt.baseline) ? opt.baseline : (cars.find(c => /aston/i.test(c)) || cars[0]);
+  // clean laps per driver-car
+  const cell = {};
+  for (const s of S) for (const l of s.laps) if (!l.pit) {
+    const k = s.driver + '\u0001' + s.car;
+    (cell[k] = cell[k] || { d: s.driver, c: s.car, t: [], f: [] }).t.push(l.time);
+    if (l.fuel > 0) cell[k].f.push(l.fuel);
+  }
+  const cells = Object.values(cell).filter(x => x.t.length >= minLaps);
+  for (const x of cells) x.m = median(x.t);
+  // fit m = a[d] + b[c], b[base] = 0
+  const a = {}, b = {};
+  for (const d of drivers) a[d] = 0; for (const c of cars) b[c] = 0;
+  for (let it = 0; it < 300; it++) {
+    for (const d of drivers) { const r = cells.filter(x => x.d === d); if (r.length) a[d] = mean(r.map(x => x.m - b[x.c])); }
+    for (const c of cars) { const r = cells.filter(x => x.c === c); if (r.length) b[c] = mean(r.map(x => x.m - a[x.d])); }
+    const sh = b[base] || 0; for (const c of cars) b[c] -= sh; for (const d of drivers) a[d] += sh;
+  }
+  // which cars are linked to the baseline through shared drivers
+  const linked = new Set([base]); let grew = true;
+  const linkedD = new Set();
+  while (grew) {
+    grew = false;
+    for (const x of cells) {
+      if (linked.has(x.c) && !linkedD.has(x.d)) { linkedD.add(x.d); grew = true; }
+      if (linkedD.has(x.d) && !linked.has(x.c)) { linked.add(x.c); grew = true; }
+    }
+  }
+  const baseSd = sd(adjLaps(base));
+  function adjLaps(c) { const out = []; for (const s of S) if (s.car === c && a[s.driver] != null && cells.some(x => x.d === s.driver && x.c === c)) for (const l of s.laps) if (!l.pit) out.push(l.time - a[s.driver]); return out; }
+  const rows = cars.map(c => {
+    const raw = [], fuel = [], tank = [];
+    for (const s of S) if (s.car === c) { if (s.tankL) tank.push(s.tankL); for (const l of s.laps) if (!l.pit) { raw.push(l.time); if (l.fuel > 0) fuel.push(l.fuel); } }
+    const adj = adjLaps(c);
+    // within-stint degradation slope, pooled
+    let sxy = 0, sxx = 0;
+    for (const s of S) if (s.car === c) {
+      const by = {}; for (const l of s.laps) if (!l.pit) (by[l.stint] = by[l.stint] || []).push(l);
+      for (const k in by) { const L = by[k]; if (L.length < 3) continue; const mx = mean(L.map(l => l.stintLap)), my = mean(L.map(l => l.time)); for (const l of L) { sxy += (l.stintLap - mx) * (l.time - my); sxx += (l.stintLap - mx) ** 2; } }
+    }
+    const shared = cells.filter(x => x.c === c).map(x => x.d).filter(d => c !== base && cells.some(y => y.d === d && y.c === base));
+    const pairs = shared.map(d => ({ d, delta: cells.find(x => x.d === d && x.c === c).m - cells.find(x => x.d === d && x.c === base).m }));
+    const fm = median(fuel), tk = median(tank);
+    const delta = linked.has(c) && cells.some(x => x.c === c) ? b[c] : null;
+    const s2 = sd(adj);
+    let verdict;
+    if (c === base) verdict = 'Vertailuauto';
+    else if (delta == null) verdict = 'Ei vertailukelpoinen: kukaan ei ole ajanut sekä tätä että vertailuautoa';
+    else if (delta <= -thr) verdict = shared.length >= 2 && (baseSd == null || s2 == null || s2 <= baseSd + 0.3) ? 'Selvästi nopeampi' : (shared.length < 2 ? 'Lupaava, tarvitaan toinen kuski' : 'Nopeampi, mutta epätasaisempi');
+    else if (delta >= thr) verdict = 'Hitaampi';
+    else verdict = 'Ei riittävää eroa';
+    return {
+      car: c, isBase: c === base, laps: raw.length, drivers: [...new Set(cells.filter(x => x.c === c).map(x => x.d))],
+      rawMedian: median(raw), best: raw.length ? Math.min(...raw) : null, sd: s2,
+      fuel: fm, tank: tk, tankLaps: fm && tk ? tk / fm : null, deg: sxx ? sxy / sxx : null,
+      delta, pairs, verdict, adj
+    };
+  });
+  rows.sort((x, y) => (x.isBase ? -1 : y.isBase ? 1 : (x.delta ?? 1e9) - (y.delta ?? 1e9)));
+  const matrix = drivers.map(d => ({ d, effect: a[d], cells: Object.fromEntries(cars.map(c => { const x = cell[d + '\u0001' + c]; return [c, x ? { m: median(x.t), n: x.t.length, ok: x.t.length >= minLaps } : null]; })) }));
+  // degradation curve: median driver-adjusted time per stint lap, relative to baseline median
+  const baseAdj = median(adjLaps(base)) || 0;
+  const curves = cars.map(c => { const by = {}; for (const s of S) if (s.car === c && cells.some(x => x.d === s.driver && x.c === c)) for (const l of s.laps) if (!l.pit && l.stintLap) (by[l.stintLap] = by[l.stintLap] || []).push(l.time - a[s.driver] - baseAdj); return { car: c, pts: Object.keys(by).map(Number).sort((x, y) => x - y).filter(k => by[k].length >= 1).map(k => [k, median(by[k]), by[k].length]) }; });
+  return { base, cars, drivers, rows, matrix, curves, baseAdj, thr };
+}
+
+
+</script>
+<script>
+{
+const SAMPLE = [{"id":"sample-s0.ibt","fileName":"esimerkki-1.ibt","date":1797876000000,"driver":"Ilari Lamminsivu","team":"HAVU","car":"Aston Martin Vantage GT3 EVO","track":"Nürburgring Combined – Gesamtstrecke 24h","tankL":117.6,"bop":{"power":100,"weight":10,"fuel":98},"timeOfDay":"1:00 pm","simDate":"2027-06-20","weather":"Forecasted","skies":"Partly Cloudy","laps":[{"n":1,"time":496.647,"fuel":15.5,"pit":false,"inc":0,"temp":25.1,"stint":1,"stintLap":1,"official":true},{"n":2,"time":496.734,"fuel":15.5,"pit":false,"inc":0,"temp":25.2,"stint":1,"stintLap":2,"official":true},{"n":3,"time":497.43,"fuel":15.5,"pit":false,"inc":2,"temp":25.3,"stint":1,"stintLap":3,"official":true},{"n":4,"time":498.479,"fuel":15.5,"pit":false,"inc":0,"temp":25.4,"stint":1,"stintLap":4,"official":true},{"n":5,"time":498.224,"fuel":15.5,"pit":false,"inc":0,"temp":25.5,"stint":1,"stintLap":5,"official":true},{"n":6,"time":499.272,"fuel":15.5,"pit":false,"inc":0,"temp":25.6,"stint":1,"stintLap":6,"official":true},{"n":7,"time":497.741,"fuel":15.5,"pit":false,"inc":0,"temp":25.7,"stint":1,"stintLap":7,"official":true},{"n":8,"time":500.307,"fuel":null,"pit":true,"inc":0,"temp":25.8,"stint":1,"stintLap":null,"official":true}],"broken":0,"sample":true},{"id":"sample-s1.ibt","fileName":"esimerkki-2.ibt","date":1797879600000,"driver":"Ilari Lamminsivu","team":"HAVU","car":"Porsche 911 GT3 R (992)","track":"Nürburgring Combined – Gesamtstrecke 24h","tankL":117.6,"bop":{"power":100.5,"weight":-15,"fuel":98},"timeOfDay":"1:00 pm","simDate":"2027-06-20","weather":"Forecasted","skies":"Partly Cloudy","laps":[{"n":1,"time":495.944,"fuel":15.5,"pit":false,"inc":0,"temp":25.1,"stint":1,"stintLap":1,"official":true},{"n":2,"time":496.954,"fuel":15.5,"pit":false,"inc":0,"temp":25.2,"stint":1,"stintLap":2,"official":true},{"n":3,"time":497.409,"fuel":15.5,"pit":false,"inc":2,"temp":25.3,"stint":1,"stintLap":3,"official":true},{"n":4,"time":498.23,"fuel":15.5,"pit":false,"inc":0,"temp":25.4,"stint":1,"stintLap":4,"official":true},{"n":5,"time":495.692,"fuel":15.5,"pit":false,"inc":0,"temp":25.5,"stint":1,"stintLap":5,"official":true},{"n":6,"time":496.201,"fuel":15.5,"pit":false,"inc":0,"temp":25.6,"stint":1,"stintLap":6,"official":true},{"n":7,"time":496.623,"fuel":15.5,"pit":false,"inc":0,"temp":25.7,"stint":1,"stintLap":7,"official":true},{"n":8,"time":497.341,"fuel":null,"pit":true,"inc":0,"temp":25.8,"stint":1,"stintLap":null,"official":true}],"broken":0,"sample":true},{"id":"sample-s2.ibt","fileName":"esimerkki-3.ibt","date":1797883200000,"driver":"Dani Korpi","team":"HAVU","car":"Aston Martin Vantage GT3 EVO","track":"Nürburgring Combined – Gesamtstrecke 24h","tankL":117.6,"bop":{"power":100,"weight":10,"fuel":98},"timeOfDay":"1:00 pm","simDate":"2027-06-20","weather":"Forecasted","skies":"Partly Cloudy","laps":[{"n":1,"time":499.948,"fuel":15.5,"pit":false,"inc":0,"temp":25.1,"stint":1,"stintLap":1,"official":true},{"n":2,"time":501.209,"fuel":15.5,"pit":false,"inc":0,"temp":25.2,"stint":1,"stintLap":2,"official":true},{"n":3,"time":501.879,"fuel":15.5,"pit":false,"inc":2,"temp":25.3,"stint":1,"stintLap":3,"official":true},{"n":4,"time":499.878,"fuel":15.5,"pit":false,"inc":0,"temp":25.4,"stint":1,"stintLap":4,"official":true},{"n":5,"time":500.921,"fuel":15.5,"pit":false,"inc":0,"temp":25.5,"stint":1,"stintLap":5,"official":true},{"n":6,"time":499.502,"fuel":15.5,"pit":false,"inc":0,"temp":25.6,"stint":1,"stintLap":6,"official":true},{"n":7,"time":502.455,"fuel":15.5,"pit":false,"inc":0,"temp":25.7,"stint":1,"stintLap":7,"official":true},{"n":8,"time":500.668,"fuel":null,"pit":true,"inc":0,"temp":25.8,"stint":1,"stintLap":null,"official":true}],"broken":0,"sample":true},{"id":"sample-s3.ibt","fileName":"esimerkki-4.ibt","date":1797886800000,"driver":"Dani Korpi","team":"HAVU","car":"Porsche 911 GT3 R (992)","track":"Nürburgring Combined – Gesamtstrecke 24h","tankL":117.6,"bop":{"power":100.5,"weight":-15,"fuel":98},"timeOfDay":"1:00 pm","simDate":"2027-06-20","weather":"Forecasted","skies":"Partly Cloudy","laps":[{"n":1,"time":501.671,"fuel":15.5,"pit":false,"inc":0,"temp":25.1,"stint":1,"stintLap":1,"official":true},{"n":2,"time":498.585,"fuel":15.5,"pit":false,"inc":0,"temp":25.2,"stint":1,"stintLap":2,"official":true},{"n":3,"time":499.618,"fuel":15.5,"pit":false,"inc":2,"temp":25.3,"stint":1,"stintLap":3,"official":true},{"n":4,"time":500.609,"fuel":15.5,"pit":false,"inc":0,"temp":25.4,"stint":1,"stintLap":4,"official":true},{"n":5,"time":499.915,"fuel":15.5,"pit":false,"inc":0,"temp":25.5,"stint":1,"stintLap":5,"official":true},{"n":6,"time":500.106,"fuel":15.5,"pit":false,"inc":0,"temp":25.6,"stint":1,"stintLap":6,"official":true},{"n":7,"time":499.344,"fuel":15.5,"pit":false,"inc":0,"temp":25.7,"stint":1,"stintLap":7,"official":true},{"n":8,"time":500.914,"fuel":null,"pit":true,"inc":0,"temp":25.8,"stint":1,"stintLap":null,"official":true}],"broken":0,"sample":true},{"id":"sample-s4.ibt","fileName":"esimerkki-5.ibt","date":1797890400000,"driver":"Dani Korpi","team":"HAVU","car":"Ford Mustang GT3","track":"Nürburgring Combined – Gesamtstrecke 24h","tankL":117.6,"bop":{"power":99.5,"weight":20,"fuel":98},"timeOfDay":"1:00 pm","simDate":"2027-06-20","weather":"Forecasted","skies":"Partly Cloudy","laps":[{"n":1,"time":500.01,"fuel":15.5,"pit":false,"inc":0,"temp":25.1,"stint":1,"stintLap":1,"official":true},{"n":2,"time":502.564,"fuel":15.5,"pit":false,"inc":0,"temp":25.2,"stint":1,"stintLap":2,"official":true},{"n":3,"time":501.758,"fuel":15.5,"pit":false,"inc":2,"temp":25.3,"stint":1,"stintLap":3,"official":true},{"n":4,"time":500.017,"fuel":15.5,"pit":false,"inc":0,"temp":25.4,"stint":1,"stintLap":4,"official":true},{"n":5,"time":502.373,"fuel":15.5,"pit":false,"inc":0,"temp":25.5,"stint":1,"stintLap":5,"official":true},{"n":6,"time":502.239,"fuel":15.5,"pit":false,"inc":0,"temp":25.6,"stint":1,"stintLap":6,"official":true},{"n":7,"time":503.283,"fuel":15.5,"pit":false,"inc":0,"temp":25.7,"stint":1,"stintLap":7,"official":true},{"n":8,"time":500.814,"fuel":null,"pit":true,"inc":0,"temp":25.8,"stint":1,"stintLap":null,"official":true}],"broken":0,"sample":true},{"id":"sample-s5.ibt","fileName":"esimerkki-6.ibt","date":1797894000000,"driver":"Ville Pennanen","team":"HAVU","car":"Aston Martin Vantage GT3 EVO","track":"Nürburgring Combined – Gesamtstrecke 24h","tankL":117.6,"bop":{"power":100,"weight":10,"fuel":98},"timeOfDay":"1:00 pm","simDate":"2027-06-20","weather":"Forecasted","skies":"Partly Cloudy","laps":[{"n":1,"time":498.765,"fuel":15.5,"pit":false,"inc":0,"temp":25.1,"stint":1,"stintLap":1,"official":true},{"n":2,"time":496.856,"fuel":15.5,"pit":false,"inc":0,"temp":25.2,"stint":1,"stintLap":2,"official":true},{"n":3,"time":498.541,"fuel":15.5,"pit":false,"inc":2,"temp":25.3,"stint":1,"stintLap":3,"official":true},{"n":4,"time":500.561,"fuel":15.5,"pit":false,"inc":0,"temp":25.4,"stint":1,"stintLap":4,"official":true},{"n":5,"time":498.814,"fuel":15.5,"pit":false,"inc":0,"temp":25.5,"stint":1,"stintLap":5,"official":true},{"n":6,"time":499.491,"fuel":15.5,"pit":false,"inc":0,"temp":25.6,"stint":1,"stintLap":6,"official":true},{"n":7,"time":498.391,"fuel":15.5,"pit":false,"inc":0,"temp":25.7,"stint":1,"stintLap":7,"official":true},{"n":8,"time":497.731,"fuel":null,"pit":true,"inc":0,"temp":25.8,"stint":1,"stintLap":null,"official":true}],"broken":0,"sample":true},{"id":"sample-s6.ibt","fileName":"esimerkki-7.ibt","date":1797897600000,"driver":"Ville Pennanen","team":"HAVU","car":"Ford Mustang GT3","track":"Nürburgring Combined – Gesamtstrecke 24h","tankL":117.6,"bop":{"power":99.5,"weight":20,"fuel":98},"timeOfDay":"1:00 pm","simDate":"2027-06-20","weather":"Forecasted","skies":"Partly Cloudy","laps":[{"n":1,"time":498.969,"fuel":15.5,"pit":false,"inc":0,"temp":25.1,"stint":1,"stintLap":1,"official":true},{"n":2,"time":499.292,"fuel":15.5,"pit":false,"inc":0,"temp":25.2,"stint":1,"stintLap":2,"official":true},{"n":3,"time":500.208,"fuel":15.5,"pit":false,"inc":2,"temp":25.3,"stint":1,"stintLap":3,"official":true},{"n":4,"time":499.172,"fuel":15.5,"pit":false,"inc":0,"temp":25.4,"stint":1,"stintLap":4,"official":true},{"n":5,"time":500.415,"fuel":15.5,"pit":false,"inc":0,"temp":25.5,"stint":1,"stintLap":5,"official":true},{"n":6,"time":499.132,"fuel":15.5,"pit":false,"inc":0,"temp":25.6,"stint":1,"stintLap":6,"official":true},{"n":7,"time":501.581,"fuel":15.5,"pit":false,"inc":0,"temp":25.7,"stint":1,"stintLap":7,"official":true},{"n":8,"time":499.024,"fuel":null,"pit":true,"inc":0,"temp":25.8,"stint":1,"stintLap":null,"official":true}],"broken":0,"sample":true}];
+const BOP = [
+  ['Acura NSX GT3 EVO 22', /acura/i, 99.5, 0, 99],
+  ['Aston Martin Vantage GT3 EVO', /aston/i, 100, 10, 98],
+  ['Audi R8 LMS EVO II GT3', /audi/i, 100.25, -10, 98],
+  ['BMW M4 GT3 EVO', /bmw/i, 99.5, 20, 100],
+  ['Chevrolet Corvette Z06 GT3.R', /corvette/i, 100, -5, 100],
+  ['Ferrari 296 GT3', /ferrari/i, 100, 5, 99],
+  ['Ford Mustang GT3', /mustang/i, 99.5, 20, 98],
+  ['Lamborghini Huracán GT3 EVO', /hurac/i, 100.25, -10, 98],
+  ['Lamborghini Temerario GT3', /temerario/i, 100, -5, 98],
+  ['McLaren 720S GT3 EVO', /mclaren/i, 99, 5, 99],
+  ['Mercedes-AMG GT3 2020', /mercedes/i, 100, 5, 97],
+  ['Porsche 911 GT3 R (992)', /porsche/i, 100.5, -15, 98]
+];
+const KEY = 'rt24h-autovertailu-v1';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = (v, d = 1) => v == null || !isFinite(v) ? '–' : v.toLocaleString('fi-FI', { minimumFractionDigits: d, maximumFractionDigits: d });
+const sg = (v, d = 2) => v == null || !isFinite(v) ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '±') + nf(Math.abs(v), d);
+const lt = v => { if (v == null) return '–'; const m = Math.floor(v / 60), s = v - m * 60; return m + ':' + s.toFixed(3).padStart(6, '0'); };
+const bopOf = car => BOP.find(b => b[1].test(car || ''));
+const SHORT = ['Acura','Aston','Audi','BMW','Corvette','Ferrari','Mustang','Huracán','Temerario','McLaren','Mercedes','Porsche'];
+const short = car => { const i = BOP.findIndex(b => b[1].test(car || '')); return i >= 0 ? SHORT[i] : String(car).split(' ')[0]; };
+
+let state = { sessions: [], opt: { baseline: '', threshold: 1.5, minLaps: 3 } };
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.sessions)) state = { ...state, ...s, opt: { ...state.opt, ...(s.opt || {}) } }; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+const own = () => state.sessions.filter(s => !s.sample);
+const data = () => own().length ? own() : SAMPLE;
+
+$('boptab').innerHTML = '<thead><tr><th>Auto</th><th class="n">Teho %</th><th class="n">Lisäpaino kg</th><th class="n">Tankki %</th></tr></thead><tbody>' +
+  BOP.map(b => `<tr><td>${esc(b[0])}</td><td class="n">${nf(b[2], b[2] % 1 ? 2 : 0)}</td><td class="n">${b[3] > 0 ? '+' : b[3] < 0 ? '−' : '±'}${Math.abs(b[3])}</td><td class="n">${b[4]}</td></tr>`).join('') + '</tbody>';
+
+function bopCheck(s) {
+  const b = bopOf(s.car); const out = [];
+  if (!/gesamtstrecke 24h/i.test(s.track || '')) out.push('Rata: ' + (s.track || 'tuntematon'));
+  if (!b) out.push('Auto ei ole BoP-listalla');
+  else if (s.bop) {
+    if (s.bop.power != null && Math.abs(s.bop.power - b[2]) > 0.06) out.push(`teho ${nf(s.bop.power, 2)} %, pitäisi ${nf(b[2], 2)} %`);
+    if (s.bop.weight != null && Math.abs(s.bop.weight - b[3]) > 0.6) out.push(`lisäpaino ${nf(s.bop.weight, 0)} kg, pitäisi ${b[3]} kg`);
+    if (s.bop.fuel != null && Math.abs(s.bop.fuel - b[4]) > 0.6) out.push(`tankki ${nf(s.bop.fuel, 0)} %, pitäisi ${b[4]} %`);
+  }
+  return out;
+}
+
+const COLORS = ['var(--blue)', 'var(--orange)', 'var(--gray)', 'var(--ink)', 'var(--brown)', 'var(--acc)'];
+const DASH = ['', '6 4', '2 3', '10 3 2 3', '1 5', '8 8'];
+let A = null;
+
+function render() {
+  const S = data();
+  $('sampleNote').style.display = own().length ? 'none' : 'block';
+  if (!S.length) { $('cards').innerHTML = ''; return; }
+  A = analyse(S, state.opt);
+  if (state.opt.baseline !== A.base) state.opt.baseline = A.base;
+  $('baseline').innerHTML = A.cars.map(c => `<option${c === A.base ? ' selected' : ''}>${esc(c)}</option>`).join('');
+  $('thr').value = state.opt.threshold; $('minl').value = state.opt.minLaps;
+  const nLaps = S.reduce((n, s) => n + s.laps.filter(l => !l.pit).length, 0);
+  $('sub').textContent = `${S.length} stinttiä · ${A.drivers.length} kuljettajaa · ${A.cars.length} autoa · ${nLaps} laskettua kierrosta`;
+  const others = A.rows.filter(r => !r.isBase && r.delta != null);
+  const best = others.slice().sort((a, b) => a.delta - b.delta)[0];
+  $('headline').textContent = !best ? `Vertailuauto: ${short(A.base)}` :
+    best.verdict === 'Selvästi nopeampi' ? `${short(best.car)} on ${nf(-best.delta, 1)} s/kierros nopeampi kuin ${short(A.base)}` :
+    best.delta < 0 ? `${short(best.car)} on nopein, mutta ero vertailuautoon (${short(A.base)}) ei vielä riitä vaihtoon` : `Vertailuauto ${short(A.base)} on vertailun nopein`;
+
+  $('cards').innerHTML = A.rows.map(r => r.isBase ?
+    `<div class="card base"><div class="small mut">Vertailuauto</div><h3>${esc(r.car)}</h3><div class="big">${lt(r.rawMedian)}</div><div class="small">mediaanikierros · ${r.laps} kierrosta · ${r.drivers.length} kuskia</div></div>` :
+    `<div class="card"><div class="small mut">${esc(r.car)}</div><div class="big">${r.delta == null ? '–' : sg(r.delta, 2) + ' s'}</div><div class="small mut">kuljettajatasoitettu ero / kierros</div><div class="v" style="margin-top:8px">${esc(r.verdict)}</div><div class="small mut">${r.pairs.length} yhteistä kuskia vertailuauton kanssa${r.pairs.length ? ': ' + r.pairs.map(p => esc(p.d.split(' ')[0]) + ' ' + sg(p.delta, 1)).join(', ') : ''}</div></div>`).join('');
+
+  $('sum').innerHTML = '<thead><tr><th>Auto</th><th class="n">Ero s/kier.</th><th class="n">Mediaani</th><th class="n">Paras</th><th class="n">Hajonta s</th><th class="n">Kulutus l/kier.</th><th class="n">Kierrosta/tankki</th><th class="n">Kuluminen s/kier.</th><th class="n">Kierroksia</th><th>Kuskit</th></tr></thead><tbody>' +
+    A.rows.map(r => `<tr><td><b>${esc(short(r.car))}</b></td><td class="n">${r.isBase ? 'vertailu' : sg(r.delta, 2)}</td><td class="n">${lt(r.rawMedian)}</td><td class="n">${lt(r.best)}</td><td class="n">${nf(r.sd, 2)}</td><td class="n">${nf(r.fuel, 2)}</td><td class="n">${nf(r.tankLaps, 1)}</td><td class="n">${sg(r.deg, 2)}</td><td class="n">${r.laps}</td><td class="small">${r.drivers.map(d => esc(d)).join(', ')}</td></tr>`).join('') + '</tbody>';
+
+  $('mx').innerHTML = '<thead><tr><th>Kuljettaja</th>' + A.rows.map(r => `<th class="n">${esc(short(r.car))}</th>`).join('') + '</tr></thead><tbody>' +
+    A.matrix.map(m => { const bc = m.cells[A.base]; return `<tr><td>${esc(m.d)}</td>` + A.rows.map(r => { const c = m.cells[r.car]; if (!c) return '<td class="n mut">–</td>'; const dd = bc && bc.ok && c.ok && r.car !== A.base ? ` (${sg(c.m - bc.m, 1)})` : ''; return `<td class="n${c.ok ? '' : ' mut'}">${lt(c.m)}${dd}<div class="small mut">${c.n} kier.${c.ok ? '' : ', liian vähän'}</div></td>`; }).join('') + '</tr>'; }).join('') + '</tbody>';
+
+  files(); draw();
+}
+
+function files() {
+  const S = own().length ? own() : SAMPLE;
+  $('files').innerHTML = '<thead><tr><th>Mukana</th><th>Kuljettaja</th><th>Auto</th><th class="n">Kierrokset</th><th class="n">Rata °C</th><th>Aika</th><th>Tarkistus</th><th></th></tr></thead><tbody>' +
+    S.map(s => { const cl = s.laps.filter(l => !l.pit).length, pl = s.laps.length - cl, ck = bopCheck(s); const tt = s.laps.map(l => l.temp).filter(v => v != null);
+      return `<tr><td><input type="checkbox" data-on="${esc(s.id)}"${s.on === false ? '' : ' checked'} aria-label="Mukana vertailussa" style="min-height:24px;width:24px"></td><td>${esc(s.driver)}<div class="small mut">${esc(s.fileName)}</div></td><td>${esc(s.car)}</td><td class="n">${cl} + ${pl} varikko${s.broken ? `<div class="small mut">${s.broken} katkennut</div>` : ''}</td><td class="n">${tt.length ? nf(tt.reduce((a, b) => a + b, 0) / tt.length, 1) : '–'}</td><td class="small">${esc(s.timeOfDay || '–')}${s.weather ? '<br>' + esc(s.weather) : ''}</td><td class="small">${ck.length ? '<span class="warn">' + ck.map(esc).join('<br>') + '</span>' : '<span class="ok">Rata ja BoP OK</span>'}</td><td>${s.sample ? '' : `<button data-del="${esc(s.id)}">Poista</button>`}</td></tr>`; }).join('') + '</tbody>';
+}
+
+function svgEl(svg) { const W = svg.clientWidth || 600, H = +svg.getAttribute('height'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); return [W, H]; }
+function yAxis(lo, hi, top, h, W, L) {
+  const y = v => top + (hi - v) / (hi - lo) * h; let g = '';
+  const st = hi - lo > 12 ? 5 : hi - lo > 6 ? 2 : 1;
+  for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) g += `<line x1="${L}" x2="${W - 8}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" ${v === 0 ? 'stroke-width="2" stroke="var(--brown)"' : ''}/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${sg(v, 0)}</text>`;
+  return [y, g];
+}
+function draw() {
+  if (!A) return;
+  const base = A.rows.find(r => r.isBase); const ref = A.baseAdj;
+  { const svg = $('strip'), [W, H] = svgEl(svg), top = 18, bot = 46, L = 44, h = H - top - bot;
+    const rows = A.rows.filter(r => r.adj.length); const all = rows.flatMap(r => r.adj.map(v => v - ref));
+    if (!all.length) { svg.innerHTML = ''; return; }
+    let lo = Math.min(...all), hi = Math.max(...all); const pad = Math.max(0.5, (hi - lo) * 0.08); lo -= pad; hi += pad;
+    const [y, g] = yAxis(lo, hi, top, h, W, L); const cw = (W - L - 8) / rows.length; let s = g;
+    rows.forEach((r, i) => { const cx = L + cw * (i + .5); let k = 0;
+      for (const v of r.adj) { const jx = ((k++ * 37) % 100 / 100 - .5) * cw * .5; s += `<circle cx="${cx + jx}" cy="${y(v - ref)}" r="3.5" fill="var(--blue)" fill-opacity=".55"><title>${esc(short(r.car))}: ${sg(v - ref, 2)} s</title></circle>`; }
+      const m = r.isBase ? 0 : r.delta; if (m != null) s += `<line x1="${cx - cw * .32}" x2="${cx + cw * .32}" y1="${y(m)}" y2="${y(m)}" stroke="var(--orange)" stroke-width="4"/><text x="${cx + cw * .34}" y="${y(m) + 4}" font-weight="700">${r.isBase ? '0' : sg(m, 1)}</text>`;
+      s += `<text x="${cx}" y="${H - 22}" text-anchor="middle" font-weight="700">${esc(short(r.car))}</text>`; });
+    s += `<text x="${L}" y="${H - 4}" class="small">s/kierros vertailuauton mediaaniin</text>`; svg.innerHTML = s; }
+  { const svg = $('deg'), [W, H] = svgEl(svg), top = 18, bot = 34, L = 44, R = 92, h = H - top - bot;
+    const C = A.curves.filter(c => c.pts.length > 1); const all = C.flatMap(c => c.pts.map(p => p[1]));
+    if (!all.length) { svg.innerHTML = '<text x="10" y="30">Ei tarpeeksi stinttikierroksia</text>'; return; }
+    let lo = Math.min(...all), hi = Math.max(...all); const pad = Math.max(0.4, (hi - lo) * .1); lo -= pad; hi += pad;
+    const mx = Math.max(...C.flatMap(c => c.pts.map(p => p[0])));
+    const x = k => L + (k - 1) / Math.max(1, mx - 1) * (W - L - R);
+    const [y, g] = yAxis(lo, hi, top, h, W - R + 8, L); let s = g;
+    for (let k = 1; k <= mx; k++) s += `<text x="${x(k)}" y="${H - 14}" text-anchor="middle">${k}</text>`;
+    s += `<text x="${L}" y="${H}" >stintin kierros</text>`;
+    const order = A.rows.map(r => r.car);
+    C.sort((a, b) => order.indexOf(a.car) - order.indexOf(b.car)).forEach((c, i) => { const col = COLORS[i % 6], d = DASH[i % 6];
+      s += `<polyline fill="none" stroke="${col}" stroke-width="3" stroke-dasharray="${d}" points="${c.pts.map(p => x(p[0]) + ',' + y(p[1])).join(' ')}"/>`;
+      c.pts.forEach(p => s += `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="3.5" fill="${col}"><title>${esc(short(c.car))} kierros ${p[0]}: ${sg(p[1], 2)} s (${p[2]} kier.)</title></circle>`);
+      const lp = c.pts[c.pts.length - 1]; s += `<text x="${x(lp[0]) + 8}" y="${y(lp[1]) + 4 + (i - 1) * 3}" fill="${col}" font-weight="700">${esc(short(c.car))}</text>`; });
+    svg.innerHTML = s; }
+}
+const ro = new ResizeObserver(() => draw()); ro.observe($('strip'));
+
+async function addFiles(list) {
+  const fs = [...list].filter(f => /\.ibt$/i.test(f.name)); if (!fs.length) { $('prog').innerHTML = '<div class="warn">Valitse .ibt-tiedostoja</div>'; return; }
+  $('prog').innerHTML = fs.map((f, i) => `<div><span style="flex:1;overflow-wrap:anywhere">${esc(f.name)}</span><span style="width:90px;background:var(--line);border-radius:3px"><i id="pb${i}" style="width:0"></i></span><span id="pt${i}" class="small" style="width:120px">odottaa</span></div>`).join('');
+  for (let i = 0; i < fs.length; i++) {
+    const f = fs[i];
+    try {
+      const r = await parseIbt((s, l) => f.slice(s, s + l).arrayBuffer(), f.size, f.name, p => { $('pb' + i).style.width = (p * 100).toFixed(0) + '%'; });
+      r.on = true; state.sessions = state.sessions.filter(s => s.id !== r.id && !s.sample); state.sessions.push(r);
+      $('pt' + i).textContent = `${r.laps.filter(l => !l.pit).length} kierrosta`;
+    } catch (e) { $('pt' + i).innerHTML = '<span class="warn">' + esc(e.message || 'virhe') + '</span>'; }
+  }
+  save(); render(); location.hash = 'tulokset';
+}
+$('file').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+const dz = $('drop');
+['dragenter', 'dragover'].forEach(t => dz.addEventListener(t, e => { e.preventDefault(); dz.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => dz.addEventListener(t, e => { e.preventDefault(); dz.classList.remove('over'); }));
+dz.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+$('baseline').addEventListener('change', e => { state.opt.baseline = e.target.value; save(); render(); });
+$('thr').addEventListener('change', e => { state.opt.threshold = Math.max(0, +e.target.value || 0); save(); render(); });
+$('minl').addEventListener('change', e => { state.opt.minLaps = Math.max(1, Math.round(+e.target.value || 1)); save(); render(); });
+$('files').addEventListener('click', e => {
+  const d = e.target.closest('[data-del]'); if (d) { state.sessions = state.sessions.filter(s => s.id !== d.dataset.del); save(); render(); return; }
+  const c = e.target.closest('[data-on]'); if (c) { const s = data().find(s => s.id === c.dataset.on); if (s) { s.on = c.checked; if (!s.sample) save(); render(); } }
+});
+$('copy').addEventListener('click', async () => { const t = JSON.stringify(own()); $('io').value = t; try { await navigator.clipboard.writeText(t); $('iomsg').textContent = `Kopioitu ${own().length} stinttiä leikepöydälle.`; } catch (e) { $('io').select(); $('iomsg').textContent = 'Kopioi teksti kentästä.'; } });
+$('imp').addEventListener('click', () => { try { const arr = JSON.parse($('io').value); if (!Array.isArray(arr)) throw 0; let n = 0; for (const s of arr) if (s && s.id && Array.isArray(s.laps) && s.car && s.driver) { state.sessions = state.sessions.filter(x => x.id !== s.id && !x.sample); state.sessions.push({ ...s, sample: false }); n++; } save(); render(); $('iomsg').textContent = `Tuotu ${n} stinttiä.`; } catch (e) { $('iomsg').textContent = 'Tekstiä ei voitu lukea. Liitä Kopioi tulokset -napilla saatu teksti.'; } });
+let clr = 0; $('clear').addEventListener('click', () => { if (!clr) { clr = 1; $('clear').textContent = 'Vahvista tyhjennys'; setTimeout(() => { clr = 0; $('clear').textContent = 'Tyhjennä kaikki'; }, 4000); return; } state.sessions = []; save(); clr = 0; $('clear').textContent = 'Tyhjennä kaikki'; render(); });
+render();
+}
+</script>
+</body>
+</html>
