@@ -1,5 +1,5 @@
 import struct, sys, math, random
-def make(path, driver, car, base, laps=9, tick=60, pw=0.0, wt=0.0, fp=0.98, tod='2:00 pm', noise=1.2, fuel0=110.0, burn=15.5, event='Test'):
+def make(path, driver, car, base, laps=9, tick=60, pw=0.0, wt=0.0, fp=0.98, tod='3:00 pm', noise=1.2, fuel0=110.0, burn=15.5, event='Test'):
     vars_=[('SessionTime',5),('LapDistPct',4),('FuelLevel',4),('OnPitRoad',1),('IsOnTrack',1),('LapLastLapTime',4),('PlayerCarMyIncidentCount',2),('TrackTempCrew',4)]
     sizes={1:1,2:4,4:4,5:8}; off=0; vh=b''
     for nm,tp in vars_:
@@ -9,11 +9,23 @@ def make(path, driver, car, base, laps=9, tick=60, pw=0.0, wt=0.0, fp=0.98, tod=
  EventType: {event}
  TrackDisplayName: Nürburgring Combined
  TrackConfigName: Gesamtstrecke 24h
- TrackWeatherType: Forecasted
- TrackSkies: Partly Cloudy
+ TrackWeatherType: Static
+ TrackSkies: Mostly Cloudy
+ TrackCleanup: 1
  WeekendOptions:
-  Date: 2027-06-20
+  WeatherType: Static
+  Skies: Mostly Cloudy
+  WindDirection: SE
+  WindSpeed: 4.83 km/h
+  WeatherTemp: 21.11 C
+  RelativeHumidity: 50 %
   TimeOfDay: {tod}
+  Date: 2026-06-21
+SessionInfo:
+ Sessions:
+ - SessionNum: 0
+   SessionType: Offline Testing
+   SessionTrackRubberState: maximum usage
 DriverInfo:
  DriverCarIdx: 3
  DriverCarFuelMaxLtr: 120.000

@@ -89,7 +89,7 @@ async function parseIbt(readRange, fileSize, fileName, onProgress) {
     fuelStart: fStart != null ? +fStart.toFixed(1) : null,
     id: fileName + '|' + fileSize + '|' + (startDate || ''), fileName, size: fileSize, date: startDate,
     driver: meta.driver, team: meta.team, car: meta.car, track: meta.track, tankL: meta.tankL, maxL: meta.maxL, eventType: meta.eventType, bop: meta.bop,
-    timeOfDay: meta.timeOfDay, simDate: meta.simDate, weather: meta.weather, skies: meta.skies,
+    wx: meta.wx, timeOfDay: meta.timeOfDay, simDate: meta.simDate, weather: meta.weather, skies: meta.skies,
     laps, broken
   };
 }
@@ -118,6 +118,12 @@ function parseSessionInfo(si) {
     tankL: isFinite(max) ? +(max * (isFinite(pct) ? pct : 1)).toFixed(1) : null, maxL: isFinite(max) ? max : null,
     eventType: g(/EventType:[ \t]*(.*)/),
     bop: { power: isFinite(pw) ? 100 + pw : null, weight: isFinite(wt) ? wt : null, fuel: isFinite(pct) ? +(pct * 100).toFixed(1) : (isFinite(cf) ? +(cf * 100).toFixed(1) : null) },
+    wx: {
+      type: g(/\n[ \t]+WeatherType:[ \t]*(.*)/), skies: g(/\n[ \t]+Skies:[ \t]*(.*)/),
+      temp: parseFloat(g(/WeatherTemp:[ \t]*([-\d.]+)/)), hum: parseFloat(g(/\n[ \t]+RelativeHumidity:[ \t]*([\d.]+)/)),
+      wind: parseFloat(g(/\n[ \t]+WindSpeed:[ \t]*([\d.]+)/)), windDir: g(/\n[ \t]+WindDirection:[ \t]*(.*)/),
+      rubber: g(/SessionTrackRubberState:[ \t]*(.*)/), cleanup: g(/TrackCleanup:[ \t]*(\d)/)
+    },
     timeOfDay: g(/TimeOfDay:[ \t]*(.*)/), simDate: g(/\n[ \t]*Date:[ \t]*(.*)/), weather: g(/TrackWeatherType:[ \t]*(.*)/), skies: g(/TrackSkies:[ \t]*(.*)/)
   };
 }

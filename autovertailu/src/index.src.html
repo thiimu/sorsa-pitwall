@@ -85,7 +85,7 @@ nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}nav a{color:var(--i
 <style>#files td button{min-height:36px;padding:0 10px;font-size:14px}.warn{color:var(--acc);font-weight:600}.ok{color:var(--mut)}</style>
 <section id="tiedostot" style="background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line)"><div class="w">
   <h2>Tiedostot</h2>
-  <p class="mut small">Ajo tunnistetaan hotlapiksi, jos tankissa on lähtiessä alle puolet BoP-tankista; muuten se on stintti. Tyypin voi vaihtaa. Jokaisesta tiedostosta tarkistetaan rata, teho ja lisäpaino sekä se, ettei tankissa ole lähtiessä enempää kuin BoP sallii. Poista ruksi, jos haluat jättää ajon pois vertailusta.</p>
+  <p class="mut small">Ajo tunnistetaan hotlapiksi, jos tankissa on lähtiessä alle puolet BoP-tankista; muuten se on stintti. Tyypin voi vaihtaa. Jokaisesta tiedostosta tarkistetaan rata, keli, teho ja lisäpaino sekä se, ettei tankissa ole lähtiessä enempää kuin BoP sallii. Poista ruksi, jos haluat jättää ajon pois vertailusta.</p>
   <div class="scroll"><table id="files" class="stack"></table></div>
   <details style="margin-top:20px"><summary style="cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center">Jaa tulokset tiimille (vienti ja tuonti)</summary>
     <p class="small mut">Data on vain tässä selaimessa. Kopioi tulokset ja liitä ne tiimikaverin sivulle, niin vertailu kattaa kaikkien stintit. Mukana ovat vain lasketut kierrokset, ei raakatelemetriaa.</p>
@@ -127,14 +127,18 @@ nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}nav a{color:var(--i
 
 <section id="keli" style="background:var(--sea)"><div class="w">
   <h2>Referenssikeli</h2>
-  <p>Kisan asetukset RacePalmin säännöistä (päivitetty 10.12.2026). Aseta test driveen samat olosuhteet.</p>
+  <p>Test driven vakio-olosuhteet, jotta jokainen ajo alkaa samasta tilanteesta. Aloita jokainen ajo uudesta test drive -sessiosta. Työkalu varoittaa Tiedostot-osiossa, jos tiedoston keli poikkeaa. Kisassa käytetään Forecasted weather -asetusta, joka muuttuu kisan aikana.</p>
   <div class="kv" style="background:var(--panel);border-radius:12px;padding:6px 8px">
     <div>Rata</div><div>Nürburgring Combined – Gesamtstrecke 24h</div>
-    <div>Sää</div><div><b>Forecasted weather</b>, muuten automaattiset asetukset. Sateen mahdollisuus poistettu, tuuli enintään <b>Light</b>. Sää muuttuu session aikana.</div>
-    <div>Virtuaalinen päivämäärä</div><div>20.6.2027</div>
-    <div>Vuorokaudenaika</div><div>Kisan lähtö 14:00 (palvelimen virtuaalinen alkuaika 13:00). Testit aloitusajalla 14:00.</div>
-    <div>Rata-olosuhteet</div><div>Dynaaminen rata, kumimäärä automaattisesti generoitu. Radan kunto siirtyy aika-ajosta kisaan.</div>
-    <div>Säädöt</div><div>Pro ja Pro-Am: vapaat.</div>
+    <div>Weather</div><div><b>Static</b></div>
+    <div>Ilman lämpötila</div><div>21 °C (70 °F)</div>
+    <div>Kosteus</div><div>50 %</div>
+    <div>Skies</div><div><b>Mostly Cloudy</b></div>
+    <div>Tuuli</div><div>SE, 4,8 km/h (3 mph)</div>
+    <div>Fog</div><div>0 %</div>
+    <div>Päivämäärä</div><div>21.6.2026</div>
+    <div>Kellonaika</div><div>15:00</div>
+    <div>Track state</div><div><b>Maximum usage</b>, marbles-siivous päällä, dynaaminen rata</div>
   </div>
 </div></section>
 
@@ -195,6 +199,20 @@ const data = () => (own().length ? own() : SAMPLE).map(prep);
 $('boptab').innerHTML = '<thead><tr><th>Auto</th><th class="n">Teho %</th><th class="n">Lisäpaino kg</th><th class="n">Tankki %</th></tr></thead><tbody>' +
   BOP.map(b => `<tr><td>${esc(b[0])}</td><td class="n">${nf(b[2], b[2] % 1 ? 2 : 0)}</td><td class="n">${b[3] > 0 ? '+' : b[3] < 0 ? '−' : '±'}${Math.abs(b[3])}</td><td class="n">${b[4]}</td></tr>`).join('') + '</tbody>';
 
+const REF = { type: 'Static', skies: 'Mostly Cloudy', temp: 21.1, hum: 50, wind: 4.8, windDir: 'SE', rubber: 'maximum usage', time: '3:00 pm', date: '2026-06-21' };
+function wxCheck(s) {
+  const w = s.wx, out = []; if (!w) return out;
+  if (w.type && w.type.toLowerCase() !== REF.type.toLowerCase()) out.push(`Weather ${w.type}`);
+  if (w.skies && w.skies.toLowerCase() !== REF.skies.toLowerCase()) out.push(`Skies ${w.skies}`);
+  if (isFinite(w.temp) && Math.abs(w.temp - REF.temp) > 0.7) out.push(`ilma ${nf(w.temp, 0)} °C`);
+  if (isFinite(w.hum) && Math.abs(w.hum - REF.hum) > 2) out.push(`kosteus ${nf(w.hum, 0)} %`);
+  if (isFinite(w.wind) && Math.abs(w.wind - REF.wind) > 0.8) out.push(`tuuli ${nf(w.wind, 1)} km/h`);
+  else if (w.windDir && w.windDir !== REF.windDir) out.push(`tuuli ${w.windDir}`);
+  if (w.rubber && w.rubber.toLowerCase() !== REF.rubber) out.push(`kumitus ${w.rubber}`);
+  if (s.timeOfDay && s.timeOfDay.toLowerCase() !== REF.time) out.push(`kello ${s.timeOfDay}`);
+  if (s.simDate && s.simDate !== REF.date) out.push(`päivä ${s.simDate}`);
+  return out.length ? ['Keli poikkeaa: ' + out.join(', ')] : [];
+}
 function bopCheck(s) {
   const b = bopOf(s.car); const out = [];
   if (!/gesamtstrecke 24h/i.test(s.track || '')) out.push('Rata: ' + (s.track || 'tuntematon'));
@@ -248,8 +266,8 @@ function render() {
 function files() {
   const S = own().length ? own() : SAMPLE;
   $('files').innerHTML = '<thead><tr><th>Mukana</th><th>Kuljettaja</th><th>Auto</th><th>Tyyppi</th><th class="n">Kierrokset</th><th class="n">Rata °C</th><th>Aika</th><th>Tarkistus</th><th></th></tr></thead><tbody>' +
-    S.map(s => { const cl = s.laps.filter(l => !l.pit).length, pl = s.laps.length - cl, ck = bopCheck(s); const tt = s.laps.map(l => l.temp).filter(v => v != null);
-      return `<tr><td><input type="checkbox" data-on="${esc(s.id)}"${s.on === false ? '' : ' checked'} aria-label="Mukana vertailussa" style="min-height:24px;width:24px"></td><td>${esc(s.driver)}<div class="small mut">${esc(s.fileName)}</div></td><td>${esc(s.car)}</td><td><select data-kind="${esc(s.id)}" aria-label="Ajon tyyppi" style="min-height:36px"><option value="stint"${s.kind !== 'hot' ? ' selected' : ''}>Stintti</option><option value="hot"${s.kind === 'hot' ? ' selected' : ''}>Hotlap</option></select></td><td class="n">${cl} + ${pl} varikko${s.broken ? `<div class="small mut">${s.broken} katkennut</div>` : ''}</td><td class="n">${tt.length ? nf(tt.reduce((a, b) => a + b, 0) / tt.length, 1) : '–'}</td><td class="small">${esc(s.timeOfDay || '–')}${s.weather ? '<br>' + esc(s.weather) : ''}</td><td class="small">${ck.length ? '<span class="warn">' + ck.map(esc).join('<br>') + '</span>' : (/test/i.test(s.eventType || '') ? '<span class="ok">Rata ja BoP OK · test drive</span>' : '<span class="ok">Rata ja BoP OK</span>')}</td><td>${s.sample ? '' : `<button data-del="${esc(s.id)}">Poista</button>`}</td></tr>`; }).join('') + '</tbody>';
+    S.map(s => { const cl = s.laps.filter(l => !l.pit).length, pl = s.laps.length - cl, ck = [...bopCheck(s), ...wxCheck(s)]; const tt = s.laps.map(l => l.temp).filter(v => v != null);
+      return `<tr><td><input type="checkbox" data-on="${esc(s.id)}"${s.on === false ? '' : ' checked'} aria-label="Mukana vertailussa" style="min-height:24px;width:24px"></td><td>${esc(s.driver)}<div class="small mut">${esc(s.fileName)}</div></td><td>${esc(s.car)}</td><td><select data-kind="${esc(s.id)}" aria-label="Ajon tyyppi" style="min-height:36px"><option value="stint"${s.kind !== 'hot' ? ' selected' : ''}>Stintti</option><option value="hot"${s.kind === 'hot' ? ' selected' : ''}>Hotlap</option></select></td><td class="n">${cl} + ${pl} varikko${s.broken ? `<div class="small mut">${s.broken} katkennut</div>` : ''}</td><td class="n">${tt.length ? nf(tt.reduce((a, b) => a + b, 0) / tt.length, 1) : '–'}</td><td class="small">${esc(s.timeOfDay || '–')}${s.weather ? '<br>' + esc(s.weather) : ''}</td><td class="small">${ck.length ? '<span class="warn">' + ck.map(esc).join('<br>') + '</span>' : (/test/i.test(s.eventType || '') ? '<span class="ok">Rata, BoP' + (s.wx ? ' ja keli' : '') + ' OK · test drive</span>' : '<span class="ok">Rata ja BoP OK</span>')}</td><td>${s.sample ? '' : `<button data-del="${esc(s.id)}">Poista</button>`}</td></tr>`; }).join('') + '</tbody>';
 }
 
 function svgEl(svg) { const W = svg.clientWidth || 600, H = +svg.getAttribute('height'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); return [W, H]; }
