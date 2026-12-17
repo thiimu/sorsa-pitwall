@@ -74,11 +74,11 @@ async function parseIbt(readRange, fileSize, fileName, onProgress) {
     pit = pit || refuel;
     if (pit) { if (stintLap > 0) newStint = true; }
     else { if (newStint) { stint++; stintLap = 0; newStint = false; } stintLap++; }
-    laps.push({ n: laps.length + 1, time: +time.toFixed(3), fuel: pit ? null : +(a.f - b.f).toFixed(3), pit, inc: V.inc ? A.inc[b.i - 1] - A.inc[a.i] : null, temp: tn ? +(ts / tn).toFixed(1) : null, stint, stintLap: pit ? null : stintLap, official });
+    laps.push({ n: laps.length + 1, time: +time.toFixed(3), fuel: pit ? null : +(a.f - b.f).toFixed(3), f0: +a.f.toFixed(2), pit, inc: V.inc ? A.inc[b.i - 1] - A.inc[a.i] : null, temp: tn ? +(ts / tn).toFixed(1) : null, stint, stintLap: pit ? null : stintLap, official });
   }
   return {
     id: fileName + '|' + fileSize + '|' + (startDate || ''), fileName, size: fileSize, date: startDate,
-    driver: meta.driver, team: meta.team, car: meta.car, track: meta.track, tankL: meta.tankL, bop: meta.bop,
+    driver: meta.driver, team: meta.team, car: meta.car, track: meta.track, tankL: meta.tankL, maxL: meta.maxL, eventType: meta.eventType, bop: meta.bop,
     timeOfDay: meta.timeOfDay, simDate: meta.simDate, weather: meta.weather, skies: meta.skies,
     laps, broken
   };
@@ -103,7 +103,8 @@ function parseSessionInfo(si) {
   return {
     driver: driver || 'Tuntematon', team, car: car || 'Tuntematon auto',
     track: [tr, cfg].filter(Boolean).join(' – ') || null,
-    tankL: isFinite(max) ? +(max * (isFinite(pct) ? pct : 1)).toFixed(1) : null,
+    tankL: isFinite(max) ? +(max * (isFinite(pct) ? pct : 1)).toFixed(1) : null, maxL: isFinite(max) ? max : null,
+    eventType: g(/EventType:\s*(.*)/),
     bop: { power: isFinite(pw) ? 100 + pw : null, weight: isFinite(wt) ? wt : null, fuel: isFinite(pct) ? +(pct * 100).toFixed(1) : (isFinite(cf) ? +(cf * 100).toFixed(1) : null) },
     timeOfDay: g(/TimeOfDay:\s*(.*)/), simDate: g(/\n\s*Date:\s*(.*)/), weather: g(/TrackWeatherType:\s*(.*)/), skies: g(/TrackSkies:\s*(.*)/)
   };
