@@ -5,7 +5,7 @@ Sorsa Pitwallin erillinen työkalu, selaimessa Rengas Turku 24h 2027 -kisan auto
 - Kisavauhti stinteistä ja hotlap-ajat erikseen; ajon tyyppi tunnistetaan lähtötankista
 - Kierrosajat, kulutus, kierroksia per tankki ja renkaiden kuluminen stintin aikana
 - Kuljettajatasoitettu vertailu: jokaisen kuljettajan oma taso vähennetään, joten nopea kuski ei nosta autoa
-- Tarkistaa jokaisesta tiedostosta radan ja tankin; hostatuista sessioista myös teho ja lisäpaino
+- Tarkistaa jokaisesta tiedostosta radan, tehon ja lisäpainon (telemetriasta) sekä lähtötankin BoP-taulukkoa vasten
 - Kaikki kierrokset mukana, myös offit; vain varikon sisään- ja ulostulokierrokset sekä resetit jätetään pois
 - Testiohjeet, referenssikeli ja BoP 2027 samalla sivulla
 - Telemetria luetaan selaimessa eikä sitä lähetetä minnekään

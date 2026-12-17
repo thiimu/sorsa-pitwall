@@ -31,7 +31,8 @@ async function parseIbt(readRange, fileSize, fileName, onProgress) {
   const ch = {
     t: ['SessionTime', Float64Array], p: ['LapDistPct', Float32Array], f: ['FuelLevel', Float32Array],
     pit: ['OnPitRoad', Uint8Array], on: ['IsOnTrack', Uint8Array], llt: ['LapLastLapTime', Float32Array],
-    inc: ['PlayerCarMyIncidentCount', Int32Array], tt: [vars.TrackTempCrew ? 'TrackTempCrew' : 'TrackTemp', Float32Array]
+    inc: ['PlayerCarMyIncidentCount', Int32Array], tt: [vars.TrackTempCrew ? 'TrackTempCrew' : 'TrackTemp', Float32Array],
+    pa: ['PlayerCarPowerAdjust', Float32Array], wp: ['PlayerCarWeightPenalty', Float32Array]
   };
   const A = {}, V = {};
   for (const k in ch) { A[k] = new ch[k][1](n); V[k] = vars[ch[k][0]] || null; }
@@ -76,7 +77,16 @@ async function parseIbt(readRange, fileSize, fileName, onProgress) {
     else { if (newStint) { stint++; stintLap = 0; newStint = false; } stintLap++; }
     laps.push({ n: laps.length + 1, time: +time.toFixed(3), fuel: pit ? null : +(a.f - b.f).toFixed(3), f0: +a.f.toFixed(2), pit, inc: V.inc ? A.inc[b.i - 1] - A.inc[a.i] : null, temp: tn ? +(ts / tn).toFixed(1) : null, stint, stintLap: pit ? null : stintLap, official });
   }
+  // BoP from telemetry (garage BoP also in test drive); YAML values as fallback
+  if (V.pa || V.wp) {
+    let pa = V.pa ? A.pa[n - 1] : null; if (pa != null && pa !== 0 && Math.abs(pa) < 0.2) pa *= 100;
+    if (pa != null) meta.bop.power = +(100 + pa).toFixed(2);
+    if (V.wp) meta.bop.weight = +A.wp[n - 1].toFixed(1);
+    meta.bop.fromTelemetry = true;
+  }
+  let fStart = null; for (let i = 0; i < n; i++) if (A.on[i]) { fStart = A.f[i]; break; }
   return {
+    fuelStart: fStart != null ? +fStart.toFixed(1) : null,
     id: fileName + '|' + fileSize + '|' + (startDate || ''), fileName, size: fileSize, date: startDate,
     driver: meta.driver, team: meta.team, car: meta.car, track: meta.track, tankL: meta.tankL, maxL: meta.maxL, eventType: meta.eventType, bop: meta.bop,
     timeOfDay: meta.timeOfDay, simDate: meta.simDate, weather: meta.weather, skies: meta.skies,
@@ -86,27 +96,29 @@ async function parseIbt(readRange, fileSize, fileName, onProgress) {
 
 function parseSessionInfo(si) {
   const g = (re, s = si) => { const m = s.match(re); return m ? m[1].trim() : null; };
-  const idx = g(/DriverCarIdx:\s*(\d+)/);
+  const di = si.search(/\n Drivers:/);
+  const dsec = di >= 0 ? si.slice(di) : si;
+  const idx = g(/DriverCarIdx:[ \t]*(\d+)/);
   let driver = null, car = null, team = null, pw = NaN, wt = NaN, cf = NaN;
-  const parts = si.split(/\n\s*-\s*CarIdx:\s*/);
+  const parts = dsec.split(/\n[ \t]*-[ \t]*CarIdx:[ \t]*/);
   for (let i = 1; i < parts.length; i++) {
     const ci = parseInt(parts[i], 10);
     if (String(ci) === idx) {
       const e = parts[i].split(/\n(?=\S)/)[0];
-      driver = g(/\n\s*UserName:\s*(.*)/, e); car = g(/\n\s*CarScreenName:\s*(.*)/, e); team = g(/\n\s*TeamName:\s*(.*)/, e);
-      pw = parseFloat(g(/CarClassPowerAdjust:\s*([-\d.]+)/, e)); wt = parseFloat(g(/CarClassWeightPenalty:\s*([-\d.]+)/, e)); cf = parseFloat(g(/CarClassMaxFuelPct:\s*([-\d.]+)/, e));
+      driver = g(/\n[ \t]*UserName:[ \t]*(.*)/, e); car = g(/\n[ \t]*CarScreenName:[ \t]*(.*)/, e); team = g(/\n[ \t]*TeamName:[ \t]*(.*)/, e);
+      pw = parseFloat(g(/CarClassPowerAdjust:[ \t]*([-\d.]+)/, e)); wt = parseFloat(g(/CarClassWeightPenalty:[ \t]*([-\d.]+)/, e)); cf = parseFloat(g(/CarClassMaxFuelPct:[ \t]*([-\d.]+)/, e));
       break;
     }
   }
-  const tr = g(/TrackDisplayName:\s*(.*)/), cfg = g(/TrackConfigName:\s*(.*)/);
-  const max = parseFloat(g(/DriverCarFuelMaxLtr:\s*([\d.]+)/)), pct = parseFloat(g(/DriverCarMaxFuelPct:\s*([\d.]+)/));
+  const tr = g(/TrackDisplayName:[ \t]*(.*)/), cfg = g(/TrackConfigName:[ \t]*(.*)/);
+  const max = parseFloat(g(/DriverCarFuelMaxLtr:[ \t]*([\d.]+)/)), pct = parseFloat(g(/DriverCarMaxFuelPct:[ \t]*([\d.]+)/));
   return {
     driver: driver || 'Tuntematon', team, car: car || 'Tuntematon auto',
     track: [tr, cfg].filter(Boolean).join(' – ') || null,
     tankL: isFinite(max) ? +(max * (isFinite(pct) ? pct : 1)).toFixed(1) : null, maxL: isFinite(max) ? max : null,
-    eventType: g(/EventType:\s*(.*)/),
+    eventType: g(/EventType:[ \t]*(.*)/),
     bop: { power: isFinite(pw) ? 100 + pw : null, weight: isFinite(wt) ? wt : null, fuel: isFinite(pct) ? +(pct * 100).toFixed(1) : (isFinite(cf) ? +(cf * 100).toFixed(1) : null) },
-    timeOfDay: g(/TimeOfDay:\s*(.*)/), simDate: g(/\n\s*Date:\s*(.*)/), weather: g(/TrackWeatherType:\s*(.*)/), skies: g(/TrackSkies:\s*(.*)/)
+    timeOfDay: g(/TimeOfDay:[ \t]*(.*)/), simDate: g(/\n[ \t]*Date:[ \t]*(.*)/), weather: g(/TrackWeatherType:[ \t]*(.*)/), skies: g(/TrackSkies:[ \t]*(.*)/)
   };
 }
 if (typeof module !== 'undefined') module.exports = { parseIbt, parseSessionInfo };

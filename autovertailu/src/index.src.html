@@ -85,7 +85,7 @@ nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}nav a{color:var(--i
 <style>#files td button{min-height:36px;padding:0 10px;font-size:14px}.warn{color:var(--acc);font-weight:600}.ok{color:var(--mut)}</style>
 <section id="tiedostot" style="background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line)"><div class="w">
   <h2>Tiedostot</h2>
-  <p class="mut small">Ajo tunnistetaan hotlapiksi, jos tankissa on lähtiessä alle puolet BoP-tankista; muuten se on stintti. Tyypin voi vaihtaa. Jokaisesta tiedostosta tarkistetaan rata ja se, ettei tankissa ole enempää kuin BoP sallii. Poista ruksi, jos haluat jättää ajon pois vertailusta.</p>
+  <p class="mut small">Ajo tunnistetaan hotlapiksi, jos tankissa on lähtiessä alle puolet BoP-tankista; muuten se on stintti. Tyypin voi vaihtaa. Jokaisesta tiedostosta tarkistetaan rata, teho ja lisäpaino sekä se, ettei tankissa ole lähtiessä enempää kuin BoP sallii. Poista ruksi, jos haluat jättää ajon pois vertailusta.</p>
   <div class="scroll"><table id="files" class="stack"></table></div>
   <details style="margin-top:20px"><summary style="cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center">Jaa tulokset tiimille (vienti ja tuonti)</summary>
     <p class="small mut">Data on vain tässä selaimessa. Kopioi tulokset ja liitä ne tiimikaverin sivulle, niin vertailu kattaa kaikkien stintit. Mukana ovat vain lasketut kierrokset, ei raakatelemetriaa.</p>
@@ -104,7 +104,7 @@ nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}nav a{color:var(--i
     <div>
       <h3>Stintti: kisavauhti</h3>
       <ol class="steps">
-        <li><b>Test drive kisan olosuhteilla.</b> Aseta rata, päivämäärä, kellonaika ja keli referenssikelin mukaan.</li>
+        <li><b>Test drive kisan olosuhteilla ja BoP:lla.</b> Aseta rata, päivämäärä, kellonaika ja keli referenssikelin mukaan, ja garagessa järjestäjän teho ja lisäpaino BoP-taulukon mukaan.</li>
         <li><b>Tankkaa BoP:n tankki %:n verran</b> (taulukko alla) ja lähde varikolta. Tankki riittää noin 7 kierrokseen. Aja tankki loppuun ja tule varikolle. Ei renkaanvaihtoa kesken stintin.</li>
         <li><b>Aja normaalia kisavauhtia.</b> Kaikki kierrokset lasketaan, myös offit. Ulos- ja sisäänkierros jäävät automaattisesti pois.</li>
         <li><b>Sama kuski ajaa stintin jokaisella vertailtavalla autolla.</b> Vähintään kaksi kuskia jokaisella autolla, mieluiten samat kuskit kaikilla autoilla. Yhden kuskin tulos ei vielä riitä vaihtopäätökseen.</li>
@@ -118,7 +118,7 @@ nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}nav a{color:var(--i
     </div>
     <div>
       <h3>Test drive ja BoP</h3>
-      <p>Test drivessa järjestäjän teho- ja painotasoitus ei ole käytössä, joten vertailu näyttää autojen eron iRacingin omalla BoP:lla. Tankin voi asettaa itse, joten tankkaa BoP-taulukon mukaan. Työkalu varoittaa, jos tankissa on enemmän kuin BoP sallii. Lopulliseen päätökseen kannattaa huomioida BoP-taulukon teho- ja painoerot.</p>
+      <p>Aseta järjestäjän teho ja lisäpaino test driven garagessa ja tankkaa BoP-taulukon tankki %:n mukaan. Työkalu lukee tehon ja lisäpainon telemetriasta sekä lähtötankin ja varoittaa Tiedostot-osiossa, jos jokin poikkeaa taulukosta.</p>
       <h3 style="margin-top:22px">Päätössääntö</h3>
       <p>Vaihda vertailuautosta vain, jos toinen auto on kuljettajatasoitettuna vähintään vaihtokynnyksen verran nopeampi kisavauhdissa, ainakin kaksi kuskia on ajanut kummallakin autolla eikä kierrosaikojen hajonta kasva. Hotlap-ero kertoo aika-ajovauhdista, mutta 24 tunnin kisan ratkaisee kisavauhti. Pienempi ero ei korvaa valmiita settejä ja kokemusta.</p>
     </div>
@@ -199,13 +199,15 @@ function bopCheck(s) {
   const b = bopOf(s.car); const out = [];
   if (!/gesamtstrecke 24h/i.test(s.track || '')) out.push('Rata: ' + (s.track || 'tuntematon'));
   const test = /test/i.test(s.eventType || '');
-  const f0 = Math.max(0, ...s.laps.map(l => l.f0 ?? 0));
+  const fs0 = s.fuelStart ?? Math.max(0, ...s.laps.map(l => l.f0 ?? 0));
   if (!b) out.push('Auto ei ole BoP-listalla');
-  else if (test) { if (s.tankEff && f0 > s.tankEff + 1) out.push(`tankissa ${nf(f0, 1)} l, BoP sallii ${nf(s.tankEff, 1)} l`); }
-  else if (s.bop) {
-    if (s.bop.power != null && Math.abs(s.bop.power - b[2]) > 0.06) out.push(`teho ${nf(s.bop.power, 2)} %, pitäisi ${nf(b[2], 2)} %`);
-    if (s.bop.weight != null && Math.abs(s.bop.weight - b[3]) > 0.6) out.push(`lisäpaino ${nf(s.bop.weight, 0)} kg, pitäisi ${b[3]} kg`);
-    if (s.bop.fuel != null && Math.abs(s.bop.fuel - b[4]) > 0.6) out.push(`tankki ${nf(s.bop.fuel, 0)} %, pitäisi ${b[4]} %`);
+  else {
+    if (s.bop && (!test || s.bop.fromTelemetry)) {
+      if (s.bop.power != null && Math.abs(s.bop.power - b[2]) > 0.06) out.push(`teho ${nf(s.bop.power, 2)} %, pitäisi ${nf(b[2], 2)} %`);
+      if (s.bop.weight != null && Math.abs(s.bop.weight - b[3]) > 0.6) out.push(`lisäpaino ${nf(s.bop.weight, 0)} kg, pitäisi ${b[3]} kg`);
+    }
+    if (test) { if (s.tankEff && fs0 > s.tankEff + 1) out.push(`tankissa ${nf(fs0, 1)} l, BoP sallii ${nf(s.tankEff, 1)} l`); }
+    else if (s.bop && s.bop.fuel != null && Math.abs(s.bop.fuel - b[4]) > 0.6) out.push(`tankki ${nf(s.bop.fuel, 0)} %, pitäisi ${b[4]} %`);
   }
   return out;
 }
@@ -247,7 +249,7 @@ function files() {
   const S = own().length ? own() : SAMPLE;
   $('files').innerHTML = '<thead><tr><th>Mukana</th><th>Kuljettaja</th><th>Auto</th><th>Tyyppi</th><th class="n">Kierrokset</th><th class="n">Rata °C</th><th>Aika</th><th>Tarkistus</th><th></th></tr></thead><tbody>' +
     S.map(s => { const cl = s.laps.filter(l => !l.pit).length, pl = s.laps.length - cl, ck = bopCheck(s); const tt = s.laps.map(l => l.temp).filter(v => v != null);
-      return `<tr><td><input type="checkbox" data-on="${esc(s.id)}"${s.on === false ? '' : ' checked'} aria-label="Mukana vertailussa" style="min-height:24px;width:24px"></td><td>${esc(s.driver)}<div class="small mut">${esc(s.fileName)}</div></td><td>${esc(s.car)}</td><td><select data-kind="${esc(s.id)}" aria-label="Ajon tyyppi" style="min-height:36px"><option value="stint"${s.kind !== 'hot' ? ' selected' : ''}>Stintti</option><option value="hot"${s.kind === 'hot' ? ' selected' : ''}>Hotlap</option></select></td><td class="n">${cl} + ${pl} varikko${s.broken ? `<div class="small mut">${s.broken} katkennut</div>` : ''}</td><td class="n">${tt.length ? nf(tt.reduce((a, b) => a + b, 0) / tt.length, 1) : '–'}</td><td class="small">${esc(s.timeOfDay || '–')}${s.weather ? '<br>' + esc(s.weather) : ''}</td><td class="small">${ck.length ? '<span class="warn">' + ck.map(esc).join('<br>') + '</span>' : (/test/i.test(s.eventType || '') ? '<span class="ok">Rata ja tankki OK · test drive</span>' : '<span class="ok">Rata ja BoP OK</span>')}</td><td>${s.sample ? '' : `<button data-del="${esc(s.id)}">Poista</button>`}</td></tr>`; }).join('') + '</tbody>';
+      return `<tr><td><input type="checkbox" data-on="${esc(s.id)}"${s.on === false ? '' : ' checked'} aria-label="Mukana vertailussa" style="min-height:24px;width:24px"></td><td>${esc(s.driver)}<div class="small mut">${esc(s.fileName)}</div></td><td>${esc(s.car)}</td><td><select data-kind="${esc(s.id)}" aria-label="Ajon tyyppi" style="min-height:36px"><option value="stint"${s.kind !== 'hot' ? ' selected' : ''}>Stintti</option><option value="hot"${s.kind === 'hot' ? ' selected' : ''}>Hotlap</option></select></td><td class="n">${cl} + ${pl} varikko${s.broken ? `<div class="small mut">${s.broken} katkennut</div>` : ''}</td><td class="n">${tt.length ? nf(tt.reduce((a, b) => a + b, 0) / tt.length, 1) : '–'}</td><td class="small">${esc(s.timeOfDay || '–')}${s.weather ? '<br>' + esc(s.weather) : ''}</td><td class="small">${ck.length ? '<span class="warn">' + ck.map(esc).join('<br>') + '</span>' : (/test/i.test(s.eventType || '') ? '<span class="ok">Rata ja BoP OK · test drive</span>' : '<span class="ok">Rata ja BoP OK</span>')}</td><td>${s.sample ? '' : `<button data-del="${esc(s.id)}">Poista</button>`}</td></tr>`; }).join('') + '</tbody>';
 }
 
 function svgEl(svg) { const W = svg.clientWidth || 600, H = +svg.getAttribute('height'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); return [W, H]; }
