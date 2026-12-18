@@ -196,6 +196,16 @@
   const classInfo = (rules, name) => ((rules.classes && rules.classes.list) || []).find(x => x.name === name) || {};
   const classNames = rules => ((rules.classes && rules.classes.list) || []).map(x => x.name);
   /* Pakollinen tankkaus ja renkaat joka pitissä (luokan asetus). */
+  /* Luokan väri: Asetusten väri ensin, muuten iRacingin tyyli (Hypercar keltainen, LMP2 sininen, GT3 punainen),
+     muut luokat järjestyksessä vapaista väreistä. Väri ei ole koskaan ainoa tunniste (luokan nimi näkyy aina). */
+  const CLS_STD = [[/hyper|gtp|lmh|lmdh|^hy$/i, '#ffd60a'], [/lmp2|^p2$/i, '#2f80ff'], [/gt3/i, '#ff3b30']];
+  const CLS_FREE = ['#c58bff', '#9aa5ad', '#ff9f40', '#3ddc84', '#7fdbff', '#ff7aa8'];
+  function classColor(rules, name, rows) {
+    const c = classInfo(rules || {}, name).color; if (c) return c;
+    const std = CLS_STD.find(([re]) => re.test(name || '')); if (std) return std[1];
+    const all = [...new Set((rows || []).map(r => r.cls))].filter(n => !CLS_STD.some(([re]) => re.test(n || '')));
+    return CLS_FREE[Math.max(0, all.indexOf(name)) % CLS_FREE.length];
+  }
   const mandatoryStop = (rules, cls) => !!classInfo(rules, cls).fullStop;
   /* Kuskien ajorajat: rivi kuskimäärän mukaan, muuten oletusrivi (drivers: 0). Palauttaa kierroksina. */
   function driverLimits(rules, nDrivers, lapTime, raceS, lapsTotal) {
@@ -374,5 +384,5 @@
     if (dot) { dot.classList.toggle('on', s.k === 'on'); dot.classList.toggle('warn', s.k === 'warn' || s.k === 'wait'); dot.classList.toggle('off', s.k === 'off') }
     if (el) { el.textContent = short ? s.short || s.txt : s.txt; el.title = s.tip || '' }
   }
-  window.Sorsa = { now, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
+  window.Sorsa = { now, classColor, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
 })();

@@ -485,7 +485,7 @@ const fmtGap=g=>g==null?'':(typeof g==='string'?g:(g>=0?'+':'')+g.toFixed(1));
 const R=()=>Sorsa.rulesOf(S.config);
 const effCls=num=>S.config?.cars?.[num]?.cls||(S.field?.rows||[]).find(r=>String(r.num)===String(num))?.cls||'';
 const PALC=['#4da3ff','#ffc53d','#c58bff','#9aa5ad','#3ddc84','#ff7a59'];
-const clsColor=name=>{const i=Sorsa.classInfo(R(),name);if(i.color)return i.color;const all=[...new Set((S.field?.rows||[]).map(r=>r.cls))];return PALC[Math.max(0,all.indexOf(name))%PALC.length]};
+const clsColor=name=>Sorsa.classColor(R(),name,S.field?.rows);
 const save=(path,data)=>KEY?Sorsa.put(path,data).catch(e=>console.warn(e)):Promise.resolve();
 let AUTOMSG=true;try{AUTOMSG=localStorage.getItem('pw-automsg')!=='0'}catch(e){}
 const AUTOSENT={};

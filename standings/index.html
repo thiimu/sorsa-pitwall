@@ -99,7 +99,7 @@ let S={}, cls=P.get('luokka')||null, locked=!!P.get('luokka')||CYCLE===0, cycAt=
 document.body.classList.toggle('free',SCR==='vapaa');
 const R=()=>Sorsa.rulesOf(S.config);
 const PALC=['#4da3ff','#ffc53d','#c58bff','#9aa5ad','#3ddc84','#ff7a59'];
-function clsColor(name){const c=Sorsa.classInfo(R(),name).color;if(c)return c;const all=[...new Set((S.field?.rows||[]).map(r=>r.cls))];return PALC[Math.max(0,all.indexOf(name))%PALC.length]}
+function clsColor(name){return Sorsa.classColor(R(),name,S.field?.rows)}
 const own=()=>new Set();
 const isRace=()=>!S.session?.type||/race/i.test(S.session.type);
 function classes(){const rows=S.field?.rows||[],o=own(),seen=[...new Set(rows.map(r=>r.cls).filter(Boolean))];
