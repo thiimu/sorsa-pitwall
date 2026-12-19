@@ -41,7 +41,8 @@ main{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-temp
 .gap .v{font:700 3.6em/1 "Barlow Condensed",sans-serif;text-align:right}
 .gap .tr{font:600 1.3em "Barlow Condensed",sans-serif;text-align:right;min-width:5.5em}
 .pit{background:var(--warn);color:#111;border-radius:4px;padding:0 .3em;font-weight:700}
-.laps{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:1vw}
+.laps{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:1vw}
+.fuelt{grid-column:span 2}.ftpair{display:grid;grid-template-columns:1fr 1fr;gap:1vw}.ftpair .big{font-size:clamp(40px,6.2vw,120px)}.fuelt .nr{font-size:.45em}
 .laps .t{align-items:flex-start}
 .laps .big{font-size:3em}
 .fbbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px max(1.2vw,14px) 12px;font-size:.85em;color:var(--mute)}
@@ -61,7 +62,7 @@ header.top.alert{flex-wrap:nowrap}header.top.alert .sp{display:none}
 header.top.alert{background:var(--warn);color:#111;border-color:var(--warn)}
 header.top.alert .hmsg{display:inline-block}
 header.top.alert .brand,header.top.alert .brand b,header.top.alert .rname,header.top.alert .drv,header.top.alert .stat span,header.top.alert .clock,header.top.alert .live{color:#111}
-header.top.alert select,header.top.alert #modeBtn{background:rgba(0,0,0,.08);color:#111;border-color:rgba(0,0,0,.25)}
+header.top.alert select,header.top.alert #modeBtn,header.top.alert #clsBtn,header.top.alert #wheelBtn{background:rgba(0,0,0,.08);color:#111;border-color:rgba(0,0,0,.25)}
 header.top.flash{animation:fl 1s ease-in-out 5}
 body.field .msg{font-size:2.2em;top:12vh}
 /* 8 s jälkeen viesti pienenee alareunan palkiksi, joka ei peitä tietoja */
@@ -82,7 +83,7 @@ body.field .msg{font-size:2.2em;top:12vh}
 .ft svg{width:4.6em;height:1.1em;vertical-align:middle}
 .ft tr.gap td{text-align:center;color:var(--mute);font-size:.7em;padding:0}
 .empty{grid-column:1/-1;text-align:center;color:var(--mute);padding:4em 1em;font-size:1.3em}
-@media (max-width:800px){body{overflow:auto}main{grid-template-columns:1fr;grid-template-rows:none;flex:none}html,body{height:auto}.gaps,.laps{grid-column:span 1;grid-template-columns:1fr}.empty{grid-column:span 1}}
+@media (max-width:800px){body{overflow:auto}main{grid-template-columns:1fr;grid-template-rows:none;flex:none}html,body{height:auto}.gaps,.laps{grid-column:span 1;grid-template-columns:1fr}.empty{grid-column:span 1}.fuelt{grid-column:span 1}.ftpair .big{font-size:3.4em}}
 #ltxt{display:inline-block;width:11.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}   /* kiinteä leveys: kello ei hypi tilatekstin vaihtuessa */
 .fcw{margin:.3em 0;padding:.35em .7em;border:2px solid var(--warn);border-radius:8px;color:var(--warn);font-weight:700;font-size:1.05em}
 .scinfo{font-weight:800;padding:.2em .6em;border:2px solid var(--warn);border-radius:8px;color:var(--warn);letter-spacing:.03em}.scinfo.closed{background:var(--warn);color:#111}
@@ -177,18 +178,21 @@ function render(){
   <div class="t"><h2>Bensa</h2><div class="big ${fl!=null&&fl<=2?'bad':fl!=null&&fl<=5?'warn':''}">${fl??'–'}<small>krs</small></div>
     <div class="sub"><b>${c.fuel!=null?Sorsa.dec(c.fuel,1)+' l':'–'}</b> · ${fpl?Sorsa.dec(fpl,2)+' l/krs':'kulutus ei vielä tiedossa'}${pitLap?` · pitti viimeistään kierroksella <b>${pitLap}</b>`:''}</div>
     ${tank&&c.fuel!=null?`<div class="bar"><div style="width:${Math.min(100,c.fuel/tank*100)}%;background:${fl<=2?'var(--bad)':fl<=5?'var(--warn)':'var(--ok)'}"></div></div>`:''}</div>
-  ${(ft=>ft?`<div class="t ft"><h2>Fuel target</h2><div class="big ${ft.ok0?ft.cur>ft.t0?'warn':'ok':'bad'}">${Sorsa.dec(ft.t0,2)}<small>l/krs</small></div>
-    <div class="sub">${ft.last?'Maaliin':'Pittiin krs <b>'+ft.lap+'</b>'} · nyt ${Sorsa.dec(ft.cur,2)} ${ft.save0>0.005?`<span class="warn">säästä ${Sorsa.dec(ft.save0,2)}</span>`:`<span class="ok">varaa ${Sorsa.dec(-ft.save0,2)}</span>`}<br><b>${ft.last?'Maali +1':'+1 krs'}: ${ft.ok1?Sorsa.dec(ft.t1,2)+' l/krs':'ei realistinen'}</b>${ft.ok1&&ft.save1>0.005?` (säästä ${Sorsa.dec(ft.save1,2)})`:''} · vara ${Sorsa.dec(ft.res,1)} l</div></div>`:`<div class="t ft"><h2>Fuel target</h2><div class="big">–</div><div class="sub">Tarvitsee bensan ja stint planin</div></div>`)(DPL.fuelTarget(car))}
+  ${(ft=>ft?`<div class="t fuelt"><h2>Fuel target ${ft.last?'· maaliin':'· pitti krs '+ft.lap}</h2>
+    ${ft.plenty?`<div class="ftpair"><div><div class="big ok">Riittää</div><div class="sub">ylimääräistä <b>${Sorsa.dec(ft.surplus,1)} l</b></div></div></div>`:
+    `<div class="ftpair"><div><div class="sub">${ft.last?'Maaliin':'Pittiin krs <b>'+ft.lap+'</b>'}</div><div class="big ${ft.ok0?ft.cur>ft.t0?'warn':'ok':'bad'}">${Sorsa.dec(ft.t0,2)}<small>l/krs</small></div></div>
+     <div><div class="sub">${ft.last?'Maali +1 krs':'+1 krs (krs <b>'+(ft.lap+1)+'</b>)'}</div><div class="big ${ft.ok1?'':'bad'}">${ft.ok1?Sorsa.dec(ft.t1,2)+'<small>l/krs</small>':'<span class="nr">ei realistinen</span>'}</div></div></div>`}
+    <div class="sub">nyt <b>${Sorsa.dec(ft.cur,2)}</b> l/krs${ft.plenty?'':ft.save0>0.005?` · <span class="warn">säästä ${Sorsa.dec(ft.save0,2)}</span>`:` · <span class="ok">varaa ${Sorsa.dec(-ft.save0,2)}</span>`}${ft.beyond&&!ft.last&&!ft.plenty?` · <b class="warn">ilman säästöä pitti krs ${ft.noSaveLap}</b>`:''} · vara ${Sorsa.dec(ft.res,1)} l</div></div>`:`<div class="t fuelt"><h2>Fuel target</h2><div class="big">–</div><div class="sub">Tarvitsee bensan ja stint planin</div></div>`)(DPL.fuelTarget(car))}
   <div class="t"><h2>Stintti</h2><div class="big">${me?.stint??c.stint??'–'}<small>krs</small></div>
     <div class="sub">${isFinite(stintEnd)?`Stintti päättyy ~<b>${Math.max(0,stintEnd)}</b> krs päästä (${why})`:'Ei rajaa'}${pwTxt}${next?` · seuraavaksi <b>${esc(next)}</b>${nx.tod!=null?` ${DPL.klo(nx.tod)}${DPL.irl(nx.tod)?` (irl ${DPL.irl(nx.tod)})`:''}`:''}`:''}</div></div>
-  <div class="t"><h2>Kuskin ajot</h2><div class="big ${consLeft!=null&&consLeft<=3?'warn':''}">${cons}<small>${consLeft!=null?'/ '+lim.lc:'krs'}</small></div>
-    <div class="sub">${consLeft!=null?`Peräkkäin jäljellä <b>${consLeft}</b> krs`:'Ei peräkkäisrajaa'}${totLeft!=null?` · yhteensä jäljellä <b>${totLeft}</b> krs`:''}</div></div>
   <div class="gaps">${gapBox('Edellä',a,ga,'a',-1)}${gapBox('Takana',b,gb,'b',1)}</div>
   <div class="laps">
     <div class="t"><h2>Viimeisin</h2><div class="big">${Sorsa.lap(last)}</div><div class="sub">${dl!=null?`<span class="${dl<0.3?'ok':dl>1?'bad':'mute'}">${Sorsa.sgn?Sorsa.sgn(dl):(dl>=0?'+':'')+dl.toFixed(3)} parhaaseen</span>`:''}</div></div>
     <div class="t"><h2>Ka 3 krs</h2><div class="big">${Sorsa.lap(avg)}</div></div>
     <div class="t"><h2>Paras</h2><div class="big">${Sorsa.lap(best)}</div></div>
-    <div class="t"><h2>Sijoitus</h2><div class="big">${k>=0?'P'+(k+1):'–'}<small>${esc(me?.cls||'')}</small></div><div class="sub">${c.inc!=null?`Incidentit <b>${c.inc}</b>`:''}</div></div>
+  <div class="t"><h2>Kuskin ajot</h2><div class="big ${consLeft!=null&&consLeft<=3?'warn':''}">${cons}<small>${consLeft!=null?'/ '+lim.lc:'krs'}</small></div>
+    <div class="sub">${consLeft!=null?`Peräkkäin jäljellä <b>${consLeft}</b> krs`:'Ei peräkkäisrajaa'}${totLeft!=null?` · yhteensä jäljellä <b>${totLeft}</b> krs`:''}</div></div>
+    <div class="t"><h2>Sijoitus luokassa</h2><div class="big">${k>=0?'P'+(k+1):'–'}</div><div class="sub">${esc(me?.cls||'')}${me?.pos?` · yht. P${me.pos}`:''}${c.inc!=null?` · incidentit <b>${c.inc}</b>`:''}</div></div>
   </div>`;
   renderMsg();
 }
@@ -212,7 +216,7 @@ function renderField(x){
     ${cell('Kierroksia jäljellä',D(lapsLeft))}${cell('Bensaa maaliin',need!=null?D(need,0)+' l':'–')}
     ${cell('Pitti-ikkuna',!pw?'–':pw.finish?'maaliin':`${pw.earliest}–${pw.latest}`,pw&&!pw.finish&&laps>=pw.earliest?'auki':'')}
     ${cell('Stintti',(me?.stint??c.stint??'–')+' krs',isFinite(stintEnd)?`loppuu ~${Math.max(0,stintEnd)} krs (${why})`:'')}
-    ${cell('Sijoitus',k>=0?'P'+(k+1):'–',esc(me?.cls||''))}${cell('SOF',sofs.length?sofs.map(([n,v])=>v).join(' / '):'–',sofs.map(([n])=>esc(n)).join(' / '))}</div>`;
+    ${cell('Sijoitus luokassa',k>=0?'P'+(k+1):'–',esc(me?.cls||'')+(me?.pos?' · yht. P'+me.pos:''))}${(o=>cell('SOF'+(o?' '+esc(o[0]):''),o?o[1]:'–',sofs.filter(x=>x!==o).map(([n,v])=>esc(n)+' '+v).join(' · ')))(sofs.find(([n])=>n===me?.cls)||sofs[0])}</div>`;
   // ero omaan autoon ja sen historia
   const rel=r=>{if(!me||r===me)return null;const ahead=(r.prog||0)>(me.prog||0),g=ahead?Sorsa.gap(r,me):Sorsa.gap(me,r);return g&&g.t!=null?(ahead?1:-1)*g.t:null};
   if(me&&me.laps!=null)all.forEach(r=>{const v=rel(r);if(v==null||Math.abs(v)>600)return;const h=HIST[r.num]=HIST[r.num]||[];if(!h.length||h[h.length-1].l!==me.laps)h.push({l:me.laps,v});else h[h.length-1].v=v;if(h.length>25)h.shift()});
@@ -225,15 +229,15 @@ function renderField(x){
   const fs=parseFloat(getComputedStyle(document.body).fontSize)||20,nFit=FITN||Math.max(6,Math.floor((($('main').clientHeight||800)-fs*5.2)/(fs*2.05)));
   let show=all.map((r,i)=>i);if(all.length>nFit&&me){const i0=all.indexOf(me),keep=new Set([0,1,2]);let lo=i0,hi=i0;while(keep.size+(hi-lo+1)<nFit&&(lo>0||hi<all.length-1)){if(lo>0)lo--;if(keep.size+(hi-lo+1)<nFit&&hi<all.length-1)hi++}for(let i=lo;i<=hi;i++)keep.add(i);show=[...keep].sort((a,b)=>a-b)}
   let prev=-1;const cpos={};const body=show.map(i=>{const r=all[i],v=rel(r),st=lastStop(r.num),mine=r===me,inc=r.inc;
-    const sep=prev>=0&&i-prev>1?'<tr class="gap"><td colspan="18">⋯</td></tr>':'';prev=i;
+    const sep=prev>=0&&i-prev>1?'<tr class="gap"><td colspan="19">⋯</td></tr>':'';prev=i;
     const cp=all.filter(x=>x.cls===r.cls).indexOf(r)+1,g=i&&race?Sorsa.gap(lead,r):null,lic=String(r.lic||'');
     const relTxt=v==null?'':(v>0?'+':'−')+(Math.abs(v)>=60?Sorsa.hms(Math.abs(v)).replace(/^0:/,''):D(Math.abs(v)));
     return sep+`<tr class="${mine?'me':''}${r.onPit?' inpit':''}"><td>${r.pos||i+1}</td><td>${cp}</td><td><span class="no" style="background:${clsColor(r.cls)}">${esc(r.num)}</span></td>
       <td class="l nm"><b>${esc(r.team||'')}</b><span>${r.away?'ei kuskia autossa':esc(r.driver||'')}${r.car?' · '+esc(r.car):''}</span></td><td>${r.ir??''}</td><td>${lic?`<span class="lic" style="background:${LICC[lic[0]]||'#555'}">${esc(lic)}</span>`:''}</td>
-      <td>${relTxt}</td><td>${mine?'':spark(r.num)}</td><td>${i?(g?Sorsa.gapTxt(g):''):''}</td>
+      <td>${relTxt}</td><td>${mine?'':spark(r.num)}</td><td>${i?(g?Sorsa.gapTxt(g):''):''}</td><td>${i&&race?Sorsa.gapTxt(Sorsa.gap(all[i-1],r)):''}</td>
       <td>${Sorsa.lap(r.last)}</td><td>${Sorsa.lap(r.avg3)}</td><td class="${r.best&&r.best<=best?'pb':''}">${Sorsa.lap(r.best)}</td><td>${r.laps??''}</td><td>${r.stint??''}</td><td>${r.pits!=null?(r.pitsMin?'≥':'')+r.pits:''}</td>
       <td class="pt">${r.onPit?`PIT ${r.pitT!=null?Math.round(r.pitT)+' s':''}`:st?.pitroad!=null?D(st.pitroad):''}</td><td>${!r.onPit&&st?.stall!=null?D(st.stall):''}</td><td>${inc??''}</td></tr>`}).join('');
-  $('main').innerHTML=hud+fcw+`<div class="ft"><table><thead><tr><th>Pos</th><th title="Sija luokassa">Cl</th><th>#</th><th class="l">Team / Driver</th><th>iR</th><th>Lic</th><th title="Ero omaan autoon">Rel</th><th title="Eron kehitys">Trend</th><th title="Ero kärkeen">Gap</th><th>Last</th><th title="Kolmen viimeisen kierroksen keskiarvo">Avg 3</th><th>Best</th><th>Laps</th><th>Stint</th><th>Pits</th><th title="Viimeisimmän pitin aika pit lanella">Pit lane</th><th title="Viimeisimmän pitin seisonta-aika">Stop</th><th>Inc</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  $('main').innerHTML=hud+fcw+`<div class="ft"><table><thead><tr><th>Pos</th><th title="Sija luokassa">Cl</th><th>#</th><th class="l">Team / Driver</th><th>iR</th><th>Lic</th><th title="Ero omaan autoon">Rel</th><th title="Eron kehitys">Trend</th><th title="Ero kärkeen">Gap</th><th title="Väli edellä olevaan">Int</th><th>Last</th><th title="Kolmen viimeisen kierroksen keskiarvo">Avg 3</th><th>Best</th><th>Laps</th><th>Stint</th><th>Pits</th><th title="Viimeisimmän pitin aika pit lanella">Pit lane</th><th title="Viimeisimmän pitin seisonta-aika">Stop</th><th>Inc</th></tr></thead><tbody>${body}</tbody></table></div>`;
   // mitataan, montako riviä oikeasti mahtuu (viestibanneri vie tilaa), ja käytetään seuraavalla piirrolla
   const ft=$('main').querySelector('.ft'),tr=ft&&ft.querySelector('tbody tr:not(.gap)');if(tr){const n=Math.max(6,Math.floor((ft.clientHeight-ft.querySelector('thead').offsetHeight)/tr.offsetHeight-0.6));/* varaa tilaa ⋯-riville */if(n!==FITN){FITN=n;if(show.length>n)setTimeout(render,0)}}
 }

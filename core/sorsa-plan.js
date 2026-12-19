@@ -172,11 +172,21 @@
       return null }
     /* Fuel target: kulutus, jolla bensa (miinus varabensa) riittää suunniteltuun pittiin, ja kierrosta pidempään (+1).
        Matka lasketaan kierroksen osina (sijainti kierroksella), joten tavoite päivittyy tasaisesti kierroksen aikana. */
+    /* Fuel target: kulutus, jolla bensa (miinus varabensa) riittää suunniteltuun pittiin / kierroksen pidempään.
+       Sijainti ja bensa samasta Bridgen lukemasta (ei ennustusta päivitysten välissä: aiheutti sahausta). Suunniteltu pittikierros
+       ei heilu: ±1 kierroksen muutos otetaan käyttöön vasta, kun se on pysynyt 45 s. */
+    const FTL = {};
     function fuelTarget(num) { const S = St(), c = S.cars?.[num]; if (!c || c.fuel == null || c.field) return null;
       const cp = carP(num), cur = (buildPlan(num).rows || []).find(x => x.cur); if (!cur || !(cur.laps > 0)) return null;
-      const lt = cp.lt || 120, pct = c.pct != null ? Math.min(0.99, c.pct + Math.max(0, Sorsa.now() - (c.ts || Sorsa.now())) / lt) : 0;
-      const dist = Math.max(0.05, cur.laps - pct), use = Math.max(0, c.fuel - cp.res), fpl = cp.fpl, t0 = use / dist, t1 = use / (dist + 1);
-      return { lap: (c.laps || 0) + cur.laps, last: !!cur.isLast, res: cp.res, fuel: c.fuel, cur: fpl, t0, t1, ok0: t0 >= fpl * 0.85, ok1: t1 >= fpl * 0.85, save0: fpl - t0, save1: fpl - t1 } }
+      let lap = (c.laps || 0) + cur.laps; const now = Sorsa.now(), L = FTL[num];
+      if (L && Math.abs(L.lap - lap) === 1 && (L.cand !== lap || now - L.t < 45)) { if (L.cand !== lap) { L.cand = lap; L.t = now } lap = L.lap }
+      else FTL[num] = { lap, cand: lap, t: now };
+      const pct = c.pct != null ? Math.min(0.999, Math.max(0, c.pct)) : 0;
+      const dist = Math.max(0.05, lap - (c.laps || 0) - pct), use = Math.max(0, c.fuel - cp.res), fpl = cp.fpl, t0 = use / dist, t1 = use / (dist + 1);
+      const fuelLaps = fpl > 0 ? use / fpl : null, noSaveLap = fuelLaps != null ? Math.floor((c.laps || 0) + pct + fuelLaps) : null;
+      return { lap, last: !!cur.isLast, res: cp.res, fuel: c.fuel, cur: fpl, t0, t1, ok0: t0 >= fpl * 0.85, ok1: t1 >= fpl * 0.85, save0: fpl - t0, save1: fpl - t1,
+        dist, surplus: fpl > 0 ? use - fpl * dist : null, plenty: fpl > 0 && dist < 1.5 && use - fpl * dist > fpl * 0.25,   // viimeisellä kierroksella ylimääräistä
+        beyond: noSaveLap != null && noSaveLap < lap, noSaveLap } }
     function pastStints(num) {
       if (preRace()) return [];
       const S = St(), T = timing(num), ov = S.config?.plan?.cars?.[num]?.over || {}, pick = anchorer(ov);
