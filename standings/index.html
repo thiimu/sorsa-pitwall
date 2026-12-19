@@ -6,8 +6,8 @@
 <title>Sorsa Standings</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.15">
-<script src="../core/sorsa-core.js?v=3.15"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.15.6">
+<script src="../core/sorsa-core.js?v=3.15.6"></script>
 <style>
 /* TV-näkymä: luettava 3 metristä, ei hiirtä tarvita */
 html,body{height:100%}
@@ -203,7 +203,7 @@ function status(ok,txt){live=ok;CONN.ok=ok;CONN.txt=txt;if(ok)CONN.seen=true;liv
 function liveUpd(){Sorsa.liveUI($('ldot'),$('ltxt'),CONN.fixed||Sorsa.liveState(S,CONN))}
 setInterval(liveUpd,2000);
 
-if(Sorsa.KEY){let t=0,rem=0;Sorsa.stream('',st=>{S=Sorsa.mergeStops(Sorsa.keepField(st||{}));if(!rem&&S.config?.name){Sorsa.remember(S.config.name);rem=1}clearTimeout(t);t=setTimeout(render,150)},(ok,txt)=>status(ok,txt))}
+if(Sorsa.KEY){let t=0,rem=0;Sorsa.stream('',st=>{S=st||{};if(Sorsa.keepField)Sorsa.keepField(S);if(Sorsa.mergeStops)Sorsa.mergeStops(S);if(!rem&&S.config?.name){Sorsa.remember(S.config.name);rem=1}clearTimeout(t);t=setTimeout(render,150)},(ok,txt)=>status(ok,txt))}
 else{
   $('demoBar').hidden=false;CONN.fixed={k:'on',txt:'Demo',tip:'Demodata, ei oikea kisa'};liveUpd();
   Sorsa.demoState().then(st=>{S=st;render()}).catch(()=>{CONN.fixed={k:'off',txt:'Demon lataus epäonnistui'};liveUpd()});
