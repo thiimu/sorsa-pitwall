@@ -358,6 +358,26 @@
   function forget(key) { try { localStorage.setItem('sorsa-recent', JSON.stringify(recent().filter(x => x.key !== key))) } catch (e) {} }
   const linkFor = (path, key) => PUBLIC + path + '#k=' + key;
 
+  /* Kentän autot, joissa ei ole kuskia (kuskin vaihto, yhteyskatko): iRacing antaa niille -1-arvot, ja Bridge (3.15 ja
+     vanhemmat) pudottaa ne listalta. Pidetään viimeisin tunnettu rivi listalla merkinnällä away, kunnes auto palaa.
+     Muistetaan sivun uudelleenlatauksen yli (sama kisa ja sessio). */
+  const KEEPF = {};
+  function keepField(st) {
+    const f = st && st.field; if (!f || !Array.isArray(f.rows)) return st;
+    const sn = (st.session && st.session.sn) != null ? st.session.sn : '', key = 'sorsa-field-' + KEY + '-' + sn;
+    let k = KEEPF[key];
+    if (!k) { try { k = JSON.parse(localStorage.getItem(key) || '{}') } catch (e) { k = {} } KEEPF[key] = k }
+    const seen = new Set();
+    for (const r of f.rows) if (r && r.num != null) { seen.add(String(r.num)); k[r.num] = r }
+    const now = Date.now();
+    if (!k._s || now - k._s > 30000) { k._s = now; try { localStorage.setItem(key, JSON.stringify(k)) } catch (e) {} }
+    const away = Object.entries(k).filter(([n, r]) => n !== '_s' && r && !seen.has(n))
+      .map(([, r]) => ({ ...r, away: true, onPit: false, pitT: null, f2: null }));
+    if (!away.length) return st;
+    const rows = f.rows.concat(away).sort((a, b) => (b.prog || 0) - (a.prog || 0)).map((r, i) => ({ ...r, pos: i + 1 }));
+    st.field = { ...f, rows };
+    return st;
+  }
   /* Yhteyden ja datan tila yhdellä tekstillä (yläpalkit). conn = striimin tila {ok, txt, seen}.
      "Yhteys päällä" yksin ei kerro, tuleeko dataa: Bridgen elonmerkki (10 s välein) ja session aika (10 s välein) kertovat. */
   function liveState(st, conn) {
@@ -384,5 +404,5 @@
     if (dot) { dot.classList.toggle('on', s.k === 'on'); dot.classList.toggle('warn', s.k === 'warn' || s.k === 'wait'); dot.classList.toggle('off', s.k === 'off') }
     if (el) { el.textContent = short ? s.short || s.txt : s.txt; el.title = s.tip || '' }
   }
-  window.Sorsa = { now, classColor, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
+  window.Sorsa = { now, keepField, classColor, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
 })();

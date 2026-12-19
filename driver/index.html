@@ -212,7 +212,7 @@ function renderField(x){
     const cp=all.filter(x=>x.cls===r.cls).indexOf(r)+1,g=i&&race?Sorsa.gap(lead,r):null,lic=String(r.lic||'');
     const relTxt=v==null?'':(v>0?'+':'−')+(Math.abs(v)>=60?Sorsa.hms(Math.abs(v)).replace(/^0:/,''):D(Math.abs(v)));
     return sep+`<tr class="${mine?'me':''}${r.onPit?' inpit':''}"><td>${r.pos||i+1}</td><td>${cp}</td><td><span class="no" style="background:${clsColor(r.cls)}">${esc(r.num)}</span></td>
-      <td class="l nm"><b>${esc(r.team||'')}</b><span>${esc(r.driver||'')}${r.car?' · '+esc(r.car):''}</span></td><td>${r.ir??''}</td><td>${lic?`<span class="lic" style="background:${LICC[lic[0]]||'#555'}">${esc(lic)}</span>`:''}</td>
+      <td class="l nm"><b>${esc(r.team||'')}</b><span>${r.away?'ei kuskia autossa':esc(r.driver||'')}${r.car?' · '+esc(r.car):''}</span></td><td>${r.ir??''}</td><td>${lic?`<span class="lic" style="background:${LICC[lic[0]]||'#555'}">${esc(lic)}</span>`:''}</td>
       <td>${relTxt}</td><td>${mine?'':spark(r.num)}</td><td>${i?(g?Sorsa.gapTxt(g):''):''}</td>
       <td>${Sorsa.lap(r.last)}</td><td>${Sorsa.lap(r.avg3)}</td><td class="${r.best&&r.best<=best?'pb':''}">${Sorsa.lap(r.best)}</td><td>${r.laps??''}</td><td>${r.stint??''}</td><td>${r.pits??''}</td>
       <td class="pt">${r.onPit?`PIT ${r.pitT!=null?Math.round(r.pitT)+' s':''}`:st?.pitroad!=null?D(st.pitroad):''}</td><td>${!r.onPit&&st?.stall!=null?D(st.stall):''}</td><td>${inc??''}</td></tr>`}).join('');
@@ -255,7 +255,7 @@ function liveUpd(){let s=CONN.fixed||Sorsa.liveState(S,CONN);const ts=S.cars?.[c
   Sorsa.liveUI($('ldot'),$('ltxt'),s,true)}
 setInterval(liveUpd,2000);
 setInterval(()=>{const ss=S.session||{};if(ss.remain!=null)$('remain').textContent=Sorsa.hms(ss.remain-(live&&ss.ts?Sorsa.now()-ss.ts:0));renderMsg()},1000);
-if(Sorsa.KEY){let t=0,rem=0;Sorsa.stream('',st=>{S=st||{};if(!rem&&S.config?.name){Sorsa.remember(S.config.name);rem=1}clearTimeout(t);t=setTimeout(render,150)},status)}
+if(Sorsa.KEY){let t=0,rem=0;Sorsa.stream('',st=>{S=Sorsa.keepField(st||{});if(!rem&&S.config?.name){Sorsa.remember(S.config.name);rem=1}clearTimeout(t);t=setTimeout(render,150)},status)}
 else{$('demoBar').hidden=false;CONN.fixed={k:'on',txt:'Demo',tip:'Demodata, ei oikea kisa'};liveUpd();car=car||'54';
   Sorsa.demoState().then(st=>{S=st;S.msg={'54':{t:'BOX NEXT LAP',ts:Sorsa.now()}};render()}).catch(()=>{CONN.fixed={k:'off',txt:'Demon lataus epäonnistui'};liveUpd()})}
 </script>

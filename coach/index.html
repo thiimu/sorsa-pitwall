@@ -153,7 +153,7 @@ const status=(on,txt)=>{CONN.ok=on;CONN.txt=txt;if(on)CONN.seen=true;liveUpd()};
 function liveUpd(){if(KEY)Sorsa.liveUI($('liveDot'),$('liveTxt'),Sorsa.liveState({bridges:S.bridges,session:S.session},CONN))}
 setInterval(liveUpd,2000);
 /* kaksi striimiä: Pitwallin data (d) ja osuusajat (s) */
-function streams(){Sorsa.stream('',st=>{st=st||{};S.session=st.session;S.bridges=st.bridges;S.field=st.field;S.cfg=st.config;if(S.cfg?.name&&!S._rem){Sorsa.remember(S.cfg.name);S._rem=1}S.drivers=st.drivers||{};S.drivershist=st.drivershist||{};S.laps=st.laps||{};S.pits=st.pits||{};S.stops=st.stops||{};S.cars=st.cars||{};S.trackmap=st.trackmap||{};rebuild()},status);Sorsa.stream('s:',st=>{st=st||{};S.track=st.track||{};S.sec=st.sec||{};S.secu=st.secu||{};S.secsess=st.secsess||{};rebuild()},status)}
+function streams(){Sorsa.stream('',st=>{st=Sorsa.keepField(st||{});S.session=st.session;S.bridges=st.bridges;S.field=st.field;S.cfg=st.config;if(S.cfg?.name&&!S._rem){Sorsa.remember(S.cfg.name);S._rem=1}S.drivers=st.drivers||{};S.drivershist=st.drivershist||{};S.laps=st.laps||{};S.pits=st.pits||{};S.stops=st.stops||{};S.cars=st.cars||{};S.trackmap=st.trackmap||{};rebuild()},status);Sorsa.stream('s:',st=>{st=st||{};S.track=st.track||{};S.sec=st.sec||{};S.secu=st.secu||{};S.secsess=st.secsess||{};rebuild()},status)}
 function driverAt(num,n,d,src){const sw=(src||S.drivers)?.[num]?.swaps;return sw?Sorsa.driverAt(sw,n,d):d}
 let rbT=0;function rebuild(){clearTimeout(rbT);rbT=setTimeout(()=>{
  const rows=S.field?.rows||[],team=Object.keys(S.cfg?.cars||{});D={team:team.length?team:[],tend:0,cars:{},extra:{}};

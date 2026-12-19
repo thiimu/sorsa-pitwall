@@ -387,6 +387,21 @@ async def main():
         check(l3[0] == 'Ei dataa Bridgeltä' and 'Viimeksi #98 Testi Kuski' in l3[1] and 'warn' in l3[2], 'P tila Ei dataa Bridgeltä (yhteys palvelimeen päällä)', str(l3))
         req('PATCH', f'/e/{K2}/d/session', {'ts': time.time()})
         req('DELETE', BR)
+        # Standings: auto, jossa ei ole kuskia (iRacing -1, Bridge pudottaa rivin), pysyy listalla merkinnällä
+        stp = await b.new_page(viewport={'width': 1440, 'height': 900}); e7 = []
+        stp.on('pageerror', lambda e: e7.append(str(e)[:200]))
+        await stp.goto(SITE + '/standings/#k=' + K2); await stp.wait_for_timeout(2000)
+        fr = (req('GET', f'/e/{K2}/d/field') or {}).get('rows') or []
+        me54 = next((r for r in fr if str(r.get('num')) == '54'), {})
+        near = sorted((r for r in fr if str(r.get('num')) not in ('54', '44') and r.get('cls') == me54.get('cls')), key=lambda r: abs((r.get('pos') or 99) - (me54.get('pos') or 0)))
+        gone = near[0] if near else None
+        before = 'ei kuskia autossa' in await stp.inner_text('body')
+        req('PATCH', f'/e/{K2}/d/field', {'ts': time.time(), 'rows': [r for r in fr if r is not gone]}); await stp.wait_for_timeout(1200)
+        txt = await stp.inner_text('body')
+        check(gone and not before and 'ei kuskia autossa' in txt and ' '.join((gone.get('team') or '').split()) in ' '.join(txt.split()) and not e7, 'Q Standings: auto ilman kuskia pysyy listalla', f"{gone and gone.get('num')} {e7[:1]}")
+        req('PATCH', f'/e/{K2}/d/field', {'ts': time.time(), 'rows': fr}); await stp.wait_for_timeout(1000)
+        check('ei kuskia autossa' not in await stp.inner_text('body'), 'Q Standings: merkintä poistuu, kun kuski palaa')
+        await stp.close()
         check(not e3, 'E Pitwall: ei JS-virheitä', '; '.join(e3[:2]))
         await b.close()
     print(f'\n{len(FAILS)} virhettä' if FAILS else '\nKaikki e2e-testit OK')
