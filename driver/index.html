@@ -267,7 +267,7 @@ function liveUpd(){let s=CONN.fixed||Sorsa.liveState(S,CONN);const ts=S.cars?.[c
   Sorsa.liveUI($('ldot'),$('ltxt'),s,true)}
 setInterval(liveUpd,2000);
 setInterval(()=>{const ss=S.session||{};if(ss.remain!=null)$('remain').textContent=Sorsa.hms(ss.remain-(live&&ss.ts?Sorsa.now()-ss.ts:0));renderMsg()},1000);
-if(Sorsa.KEY){let t=0,rem=0;Sorsa.stream('',st=>{S=Sorsa.keepField(st||{});if(!rem&&S.config?.name){Sorsa.remember(S.config.name);rem=1}clearTimeout(t);t=setTimeout(render,150)},status)}
+if(Sorsa.KEY){let t=0,rem=0;Sorsa.stream('',st=>{S=Sorsa.mergeStops(Sorsa.keepField(st||{}));if(!rem&&S.config?.name){Sorsa.remember(S.config.name);rem=1}clearTimeout(t);t=setTimeout(render,150)},status)}
 else{$('demoBar').hidden=false;CONN.fixed={k:'on',txt:'Demo',tip:'Demodata, ei oikea kisa'};liveUpd();car=car||'54';
   Sorsa.demoState().then(st=>{S=st;S.msg={'54':{t:'BOX NEXT LAP',ts:Sorsa.now()}};render()}).catch(()=>{CONN.fixed={k:'off',txt:'Demon lataus epäonnistui'};liveUpd()})}
 </script>

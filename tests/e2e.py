@@ -402,6 +402,11 @@ async def main():
         req('PATCH', f'/e/{K2}/d/field', {'ts': time.time(), 'rows': fr}); await stp.wait_for_timeout(1000)
         check('ei kuskia autossa' not in await stp.inner_text('body'), 'Q Standings: merkintä poistuu, kun kuski palaa')
         await stp.close()
+        # pittilista täydennetään pysähdyksistä (kuskinvaihdon pitti puuttui 3.15:n pittilistasta, IEC 19.12.)
+        ms = await pw.evaluate("""()=>{const st={stops:{'125':{a:{lap:26},b:{lap:31},c:{lap:59}}},pits:{'125':{l26:{lap:26,stintLaps:26},l31:{lap:31,stintLaps:5}}},
+          cars:{'125':{pits:1,prevStint:58,stint:11}},field:{rows:[{num:'125',pits:1,prevStint:58,stint:11},{num:'7',pits:2}]}};Sorsa.mergeStops(st);
+          return [Object.keys(st.pits['125']).length,st.pits['125'].l59&&st.pits['125'].l59.stintLaps,st.cars['125'].pits,st.cars['125'].prevStint,st.field.rows[0].pits,st.field.rows[0].prevStint,st.field.rows[1].pits]}""")
+        check(ms == [3, 28, 3, 28, 3, 28, 2], 'S pittilista täydennetään pysähdyksistä (pittimäärä ja edellinen stintti)', str(ms))
         # Driver Kenttä: oletuksena vain oma luokka, kaikki valittavissa; nopeamman luokan auto takana varoituksena
         dv = await b.new_page(viewport={'width': 1600, 'height': 900}); e8 = []
         dv.on('pageerror', lambda e: e8.append(str(e)[:200]))

@@ -361,6 +361,30 @@
   function forget(key) { try { localStorage.setItem('sorsa-recent', JSON.stringify(recent().filter(x => x.key !== key))) } catch (e) {} }
   const linkFor = (path, key) => PUBLIC + path + '#k=' + key;
 
+  /* Tiimin auton pittilista täydennetään pysähdyksistä (stops). Bridge 3.15 ei kirjaa pittiä kuskinvaihdossa (lähtevän kuskin
+     Bridge lakkaa ajamasta, tulevan aloittaa vasta pitin jälkeen) eikä Bridgen uudelleenkäynnistystä edeltäviä pittejä
+     kentän riville. Pysähdyksissä ne näkyvät, joten puuttuva pitti lisätään ja pittimäärä ja edellinen stintti korjataan. */
+  function mergeStops(st) {
+    if (!st || !st.stops || typeof st.stops !== 'object') return st;
+    let pitsAll = st.pits, cars = st.cars, field = st.field, rows = field && Array.isArray(field.rows) ? field.rows : null, touched = false;
+    for (const [num, so] of Object.entries(st.stops)) {
+      const stops = Object.values(so || {}).filter(s => s && s.lap > 1).sort((a, b) => a.lap - b.lap);
+      if (!stops.length) continue;
+      const P = { ...((pitsAll && pitsAll[num]) || {}) }, have = Object.values(P).filter(p => p && p.lap != null);
+      let add = 0;
+      for (const s of stops) if (!have.some(p => Math.abs(p.lap - s.lap) <= 1)) { P['l' + s.lap] = { lap: s.lap, synth: true, ts: s.ts }; have.push(P['l' + s.lap]); add++ }
+      const list = have.slice().sort((a, b) => a.lap - b.lap);
+      list.forEach((p, i) => { if (p.synth) p.stintLaps = p.lap - (i ? list[i - 1].lap : 0) });
+      const n = list.filter(p => p.stintLaps > 0 || p.synth).length, last = list[list.length - 1], prev = last && last.stintLaps;
+      if (add) { pitsAll = { ...(pitsAll || {}), [num]: P }; touched = true }
+      const c = cars && cars[num];
+      if (c && (add || (c.pits != null && c.pits < n))) { cars = { ...cars, [num]: { ...c, pits: n, prevStint: prev != null ? prev : c.prevStint } }; touched = true }
+      if (rows) { const k = rows.findIndex(r => r && String(r.num) === String(num)), r = rows[k];
+        if (r && (add || (r.pits != null && r.pits < n))) { rows = rows.slice(); rows[k] = { ...r, pits: Math.max(n, r.pits || 0), prevStint: prev != null ? prev : r.prevStint }; touched = true } }
+    }
+    if (touched) { st.pits = pitsAll; st.cars = cars; if (rows) st.field = { ...field, rows } }
+    return st;
+  }
   /* Kentän autot, joissa ei ole kuskia (kuskin vaihto, yhteyskatko): iRacing antaa niille -1-arvot, ja Bridge (3.15 ja
      vanhemmat) pudottaa ne listalta. Pidetään viimeisin tunnettu rivi listalla merkinnällä away, kunnes auto palaa.
      Muistetaan sivun uudelleenlatauksen yli (sama kisa ja sessio). */
@@ -407,5 +431,5 @@
     if (dot) { dot.classList.toggle('on', s.k === 'on'); dot.classList.toggle('warn', s.k === 'warn' || s.k === 'wait'); dot.classList.toggle('off', s.k === 'off') }
     if (el) { el.textContent = short ? s.short || s.txt : s.txt; el.title = s.tip || '' }
   }
-  window.Sorsa = { now, keepField, classColor, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
+  window.Sorsa = { now, mergeStops, keepField, classColor, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
 })();
