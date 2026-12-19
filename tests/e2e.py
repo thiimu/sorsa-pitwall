@@ -406,6 +406,9 @@ async def main():
         ms = await pw.evaluate("""()=>{const st={stops:{'125':{a:{lap:26},b:{lap:31},c:{lap:59}}},pits:{'125':{l26:{lap:26,stintLaps:26},l31:{lap:31,stintLaps:5}}},
           cars:{'125':{pits:1,prevStint:58,stint:11}},field:{rows:[{num:'125',pits:1,prevStint:58,stint:11},{num:'7',pits:2}]}};Sorsa.mergeStops(st);
           return [Object.keys(st.pits['125']).length,st.pits['125'].l59&&st.pits['125'].l59.stintLaps,st.cars['125'].pits,st.cars['125'].prevStint,st.field.rows[0].pits,st.field.rows[0].prevStint,st.field.rows[1].pits]}""")
+        fx = await pw.evaluate("""()=>{const now=Sorsa.now(),st={session:{tod:50000,ts:now},laps:{'125':{}},drivers:{'125':{swaps:[{lap:0,name:'Henry',ts:(now-9000)*1000,auto:true},{lap:59,name:'Ville',auto:true,ts:(now-3000)*1000},{lap:0,name:'Henry',auto:true,ts:(now-500)*1000}]}}};
+          for(let n=1;n<=126;n++)st.laps['125']['l'+n]={tod:50000-9000+n*70};Sorsa.fixSwaps(st);const sw=st.drivers['125'].swaps;return [sw.map(s=>s.lap+s.name).join(','),Sorsa.driverAt(sw,126,'?'),Sorsa.driverAt(sw,60,'?')]}""")
+        check(fx == ['0Henry,59Ville,121Henry', 'Henry', 'Ville'], 'S kuskinvaihdon kierros 0 korjataan kirjausajasta', str(fx))
         check(ms == [3, 28, 3, 28, 3, 28, 2], 'S pittilista täydennetään pysähdyksistä (pittimäärä ja edellinen stintti)', str(ms))
         # Driver Kenttä: oletuksena vain oma luokka, kaikki valittavissa; nopeamman luokan auto takana varoituksena
         dv = await b.new_page(viewport={'width': 1600, 'height': 900}); e8 = []

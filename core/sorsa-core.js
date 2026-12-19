@@ -361,6 +361,28 @@
   function forget(key) { try { localStorage.setItem('sorsa-recent', JSON.stringify(recent().filter(x => x.key !== key))) } catch (e) {} }
   const linkFor = (path, key) => PUBLIC + path + '#k=' + key;
 
+  /* Kuskinvaihdon kierros: Bridge 3.15 kirjaa vaihdon kierrokselle 0, koska iRacing antaa vaihdon hetkellä autolle tyhjän
+     kierrosmäärän. Automaattisesti kirjatulle vaihdolle, jonka kierros on 0, lasketaan kierros kirjausajasta: radan kellonaika
+     sillä hetkellä (session tod ja ts) verrataan kierrosten valmistumisen kellonaikoihin (laps/{auto}/l{n}.tod). */
+  function fixSwaps(st) {
+    const D = st && st.drivers, ss = (st && st.session) || {};
+    if (!D || typeof D !== 'object' || ss.tod == null || !ss.ts) return st;
+    for (const [num, d] of Object.entries(D)) {
+      const raw = d && d.swaps; if (!raw) continue;
+      const list = (Array.isArray(raw) ? raw : Object.values(raw)).filter(Boolean);
+      if (!list.some(s => s.auto && !s.lap && s.ts)) continue;
+      const L = Object.entries((st.laps && st.laps[num]) || {}).map(([k, v]) => [parseInt(k.slice(1)), v && v.tod]).filter(([n, t]) => n > 0 && typeof t === 'number').sort((a, b) => a[0] - b[0]);
+      if (L.length < 2) continue;
+      const out = list.map(s => {
+        if (!(s.auto && !s.lap && s.ts)) return s;
+        const tod = ss.tod - (ss.ts - s.ts / 1000);            // radan kellonaika kirjaushetkellä (kello kulkee 1:1)
+        let n = 0; for (const [k, t] of L) if (t <= tod) n = k;
+        return n > 1 ? { ...s, lap: n, lapFix: true } : s;
+      }).sort((a, b) => (a.lap || 0) - (b.lap || 0) || (a.ts || 0) - (b.ts || 0));
+      D[num] = { ...d, swaps: out };
+    }
+    return st;
+  }
   /* Tiimin auton pittilista täydennetään pysähdyksistä (stops). Bridge 3.15 ei kirjaa pittiä kuskinvaihdossa (lähtevän kuskin
      Bridge lakkaa ajamasta, tulevan aloittaa vasta pitin jälkeen) eikä Bridgen uudelleenkäynnistystä edeltäviä pittejä
      kentän riville. Pysähdyksissä ne näkyvät, joten puuttuva pitti lisätään ja pittimäärä ja edellinen stintti korjataan. */
@@ -431,5 +453,5 @@
     if (dot) { dot.classList.toggle('on', s.k === 'on'); dot.classList.toggle('warn', s.k === 'warn' || s.k === 'wait'); dot.classList.toggle('off', s.k === 'off') }
     if (el) { el.textContent = short ? s.short || s.txt : s.txt; el.title = s.tip || '' }
   }
-  window.Sorsa = { now, mergeStops, keepField, classColor, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
+  window.Sorsa = { now, fixSwaps, mergeStops, keepField, classColor, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
 })();

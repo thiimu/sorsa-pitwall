@@ -6,10 +6,10 @@
 <title>Sorsa Pitwall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="core/sorsa.css?v=3.15.6">
-<script src="core/sorsa-core.js?v=3.15.6"></script>
-<script src="core/sorsa-models.js?v=3.15.6"></script>
-<script src="core/sorsa-plan.js?v=3.15.6"></script>
+<link rel="stylesheet" href="core/sorsa.css?v=3.15.7">
+<script src="core/sorsa-core.js?v=3.15.7"></script>
+<script src="core/sorsa-models.js?v=3.15.7"></script>
+<script src="core/sorsa-plan.js?v=3.15.7"></script>
 </head>
 <body>
 
@@ -1168,7 +1168,7 @@ function setLive(on,txt){CONN.ok=on;CONN.txt=txt;if(on)CONN.seen=true;CONN.fixed
 function liveUpd(){const s=CONN.fixed||(demoOn?{k:'on',txt:'Demo',tip:'Demodata, ei oikea kisa'}:Sorsa.liveState(S,CONN));Sorsa.liveUI($('liveDot'),$('liveTxt'),s)}
 setInterval(liveUpd,2000);
 function apply(path,data,patch){S=Sorsa.apply(S,patch?'patch':'put',path,data);norm()}
-function norm(){S=S&&typeof S==='object'?S:{};for(const k of ['cars','drivers','pits','laps','stops','temps','events','fb'])if(!S[k]||typeof S[k]!=='object')S[k]={};Sorsa.mergeStops&&Sorsa.mergeStops(S)}
+function norm(){S=S&&typeof S==='object'?S:{};for(const k of ['cars','drivers','pits','laps','stops','temps','events','fb'])if(!S[k]||typeof S[k]!=='object')S[k]={};Sorsa.mergeStops&&Sorsa.mergeStops(S);Sorsa.fixSwaps&&Sorsa.fixSwaps(S)}
 applyVis();
 if(KEY){
   $('shareBtn').hidden=false;
