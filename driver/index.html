@@ -84,6 +84,7 @@ body.field .msg{font-size:2.2em;top:12vh}
 .empty{grid-column:1/-1;text-align:center;color:var(--mute);padding:4em 1em;font-size:1.3em}
 @media (max-width:800px){body{overflow:auto}main{grid-template-columns:1fr;grid-template-rows:none;flex:none}html,body{height:auto}.gaps,.laps{grid-column:span 1;grid-template-columns:1fr}.empty{grid-column:span 1}}
 #ltxt{display:inline-block;width:11.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}   /* kiinteä leveys: kello ei hypi tilatekstin vaihtuessa */
+.fcw{margin:.3em 0;padding:.35em .7em;border:2px solid var(--warn);border-radius:8px;color:var(--warn);font-weight:700;font-size:1.05em}
 </style>
 </head>
 <body>
@@ -93,6 +94,7 @@ body.field .msg{font-size:2.2em;top:12vh}
   <span class="drv" id="drv"></span>
   <span class="hmsg" id="hmsg" role="alert" aria-live="assertive"></span>
   <button class="ghost" id="modeBtn" type="button" title="Vaihda näkymää (muistetaan tällä koneella)">Kenttä</button>
+  <button class="ghost" id="clsBtn" type="button" title="Kenttä: oma luokka tai kaikki luokat (muistetaan tällä koneella)">Kaikki luokat</button>
   <button class="ghost" id="wheelBtn" type="button" title="Opeta ratin nappi, joka vaihtaa sivua (Bridge lukee ohjaimen)">Ratin nappi</button>
   <span class="sp"></span>
   <div class="stat"><span>Aikaa jäljellä</span><strong class="clock" id="remain" style="font-size:1.8em">--:--:--</strong></div>
@@ -108,7 +110,10 @@ let S={}, live=false, car=null;
 const DPL=window.SorsaPlan?SorsaPlan.make(()=>S):null;   // stint plan (seuraava kuski)
 /* Näkymä: kojelauta (oma auto) tai kenttä (koko kenttä, erillinen 16:9-näyttö). ?nakyma=kentta tai nappi; muistetaan koneella. */
 let FIELD=false;try{const q=new URLSearchParams(location.search).get('nakyma');FIELD=q?q==='kentta':localStorage.getItem('sorsa-kuski-nakyma')==='kentta'}catch(e){}
-function modeUI(){document.body.classList.toggle('field',FIELD);$('modeBtn').textContent=FIELD?'Kojelauta':'Kenttä'}
+/* Kenttä: oletuksena vain oman auton luokka; kaikki luokat valittavissa. Nopeamman luokan auto takana näkyy silti varoituksena. */
+let ALLC=false;try{ALLC=localStorage.getItem('sorsa-kuski-luokat')==='kaikki'}catch(e){}
+const FCWARN=5;   // s: nopeamman luokan auto takana radalla
+function modeUI(){document.body.classList.toggle('field',FIELD);$('modeBtn').textContent=FIELD?'Kojelauta':'Kenttä';$('clsBtn').hidden=!FIELD;$('clsBtn').textContent=ALLC?'Oma luokka':'Kaikki luokat'}
 const HIST={};let FITN=0;   // ero omaan autoon kierroksittain (trendikäyrä)
 Sorsa.nav('driver/',$('snav'));if(new URLSearchParams(location.search).get('tv'))document.body.classList.add('tv');
 try{car=new URLSearchParams(location.search).get('auto')||localStorage.getItem('sorsa-kuski-auto')}catch(e){}
@@ -187,7 +192,13 @@ const LICC={R:'#c0392b',D:'#e67e22',C:'#c9a400',B:'#2e9e44',A:'#1f6fd1',P:'#222'
 function clsColor(n){return Sorsa.classColor(R(),n,S.field?.rows)}
 function renderField(x){
   const {rows,me,c,fpl,fl,laps,stintEnd,why,pw,lapsLeft,k,cl}=x,race=isRace(),D=(v,n=1)=>v==null||!isFinite(v)?'–':Sorsa.dec(v,n);
-  const all=rows.slice().sort((a,b)=>race?(a.pos||999)-(b.pos||999):(a.best||1e9)-(b.best||1e9)),lead=all[0];
+  const full=rows.slice().sort((a,b)=>race?(a.pos||999)-(b.pos||999):(a.best||1e9)-(b.best||1e9));
+  const own=!ALLC&&me&&me.cls,all=own?full.filter(r=>r.cls===me.cls):full,lead=all[0];
+  // nopeamman luokan autot, jotka ovat radalla alle FCWARN s oman auton takana (oma luokka -tilassa ne eivät näy listalla)
+  const med=n=>{const v=full.filter(r=>r.cls===n&&r.best).map(r=>r.best).sort((a,b)=>a-b);return v.length?v[v.length>>1]:null};
+  const fcs=!own||!race?[]:full.filter(r=>{if(r.cls===me.cls||r.away||r.onPit)return false;const mf=med(r.cls),mo=med(me.cls);if(!mf||!mo||mf>mo*0.99)return false;
+    const d=(((me.prog||0)-(r.prog||0))%1+1)%1,t=d*(r.last||r.avg3||r.best||mf);return t>0&&t<FCWARN}).map(r=>{const d=(((me.prog||0)-(r.prog||0))%1+1)%1;return{r,t:d*(r.last||r.avg3||r.best||med(r.cls))}}).sort((a,b)=>a.t-b.t);
+  const fcw=fcs.length?`<div class="fcw">${fcs.map(({r,t})=>`▲ ${esc(r.cls||'')} #${esc(r.num)} ${esc(r.team||'')} takana ${Sorsa.dec(t,1)} s`).join(' · ')}</div>`:'';
   const need=lapsLeft!=null&&fpl&&c.fuel!=null?Math.max(0,lapsLeft*fpl-c.fuel):null;
   const classes=[...new Set(all.map(r=>r.cls).filter(Boolean))],sofs=classes.map(n=>[n,sof(all.filter(r=>r.cls===n))]).filter(([,v])=>v);
   const cell=(t,v,i='')=>`<div class="c"><span>${t}</span><b>${v}</b>${i?`<i>${i}</i>`:''}</div>`;
@@ -216,7 +227,7 @@ function renderField(x){
       <td>${relTxt}</td><td>${mine?'':spark(r.num)}</td><td>${i?(g?Sorsa.gapTxt(g):''):''}</td>
       <td>${Sorsa.lap(r.last)}</td><td>${Sorsa.lap(r.avg3)}</td><td class="${r.best&&r.best<=best?'pb':''}">${Sorsa.lap(r.best)}</td><td>${r.laps??''}</td><td>${r.stint??''}</td><td>${r.pits??''}</td>
       <td class="pt">${r.onPit?`PIT ${r.pitT!=null?Math.round(r.pitT)+' s':''}`:st?.pitroad!=null?D(st.pitroad):''}</td><td>${!r.onPit&&st?.stall!=null?D(st.stall):''}</td><td>${inc??''}</td></tr>`}).join('');
-  $('main').innerHTML=hud+`<div class="ft"><table><thead><tr><th>Pos</th><th title="Sija luokassa">Cl</th><th>#</th><th class="l">Team / Driver</th><th>iR</th><th>Lic</th><th title="Ero omaan autoon">Rel</th><th title="Eron kehitys">Trend</th><th title="Ero kärkeen">Gap</th><th>Last</th><th title="Kolmen viimeisen kierroksen keskiarvo">Avg 3</th><th>Best</th><th>Laps</th><th>Stint</th><th>Pits</th><th title="Viimeisimmän pitin aika pit lanella">Pit lane</th><th title="Viimeisimmän pitin seisonta-aika">Stop</th><th>Inc</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  $('main').innerHTML=hud+fcw+`<div class="ft"><table><thead><tr><th>Pos</th><th title="Sija luokassa">Cl</th><th>#</th><th class="l">Team / Driver</th><th>iR</th><th>Lic</th><th title="Ero omaan autoon">Rel</th><th title="Eron kehitys">Trend</th><th title="Ero kärkeen">Gap</th><th>Last</th><th title="Kolmen viimeisen kierroksen keskiarvo">Avg 3</th><th>Best</th><th>Laps</th><th>Stint</th><th>Pits</th><th title="Viimeisimmän pitin aika pit lanella">Pit lane</th><th title="Viimeisimmän pitin seisonta-aika">Stop</th><th>Inc</th></tr></thead><tbody>${body}</tbody></table></div>`;
   // mitataan, montako riviä oikeasti mahtuu (viestibanneri vie tilaa), ja käytetään seuraavalla piirrolla
   const ft=$('main').querySelector('.ft'),tr=ft&&ft.querySelector('tbody tr:not(.gap)');if(tr){const n=Math.max(6,Math.floor((ft.clientHeight-ft.querySelector('thead').offsetHeight)/tr.offsetHeight-0.6));/* varaa tilaa ⋯-riville */if(n!==FITN){FITN=n;if(show.length>n)setTimeout(render,0)}}
 }
@@ -237,6 +248,7 @@ $('fbBar').onclick=async e=>{const b=e.target.closest('[data-fb]');if(!b||!car)r
 $('car').onchange=e=>{car=e.target.value;PGTS=null;try{localStorage.setItem('sorsa-kuski-auto',car)}catch(x){}render()};
 const toggleMode=()=>{FIELD=!FIELD;try{localStorage.setItem('sorsa-kuski-nakyma',FIELD?'kentta':'kojelauta')}catch(x){}modeUI();render()};
 modeUI();$('modeBtn').onclick=toggleMode;
+$('clsBtn').onclick=()=>{ALLC=!ALLC;try{localStorage.setItem('sorsa-kuski-luokat',ALLC?'kaikki':'oma')}catch(x){}modeUI();render()};
 /* ratin nappi: Bridge kirjoittaa painalluksen ui/{auto}/page; sivu vaihtuu vain uusista painalluksista */
 let PGTS=null,LEARN=0;
 function wheelUI(){const u=S.ui?.[car]||{},b=$('wheelBtn');if(!b)return;b.hidden=!Sorsa.KEY||!car;

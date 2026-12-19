@@ -402,6 +402,33 @@ async def main():
         req('PATCH', f'/e/{K2}/d/field', {'ts': time.time(), 'rows': fr}); await stp.wait_for_timeout(1000)
         check('ei kuskia autossa' not in await stp.inner_text('body'), 'Q Standings: merkintä poistuu, kun kuski palaa')
         await stp.close()
+        # Driver Kenttä: oletuksena vain oma luokka, kaikki valittavissa; nopeamman luokan auto takana varoituksena
+        dv = await b.new_page(viewport={'width': 1600, 'height': 900}); e8 = []
+        dv.on('pageerror', lambda e: e8.append(str(e)[:200]))
+        await dv.goto(SITE + '/driver/?nakyma=kentta#k=' + K2); await dv.wait_for_timeout(1500)
+        await dv.evaluate("()=>{const s=document.getElementById('car');s.value='54';s.dispatchEvent(new Event('change'))}"); await dv.wait_for_timeout(800)
+        fr = (req('GET', f'/e/{K2}/d/field') or {}).get('rows') or []
+        me = next(r for r in fr if str(r.get('num')) == '54'); oth = [r for r in fr if r.get('cls') != me.get('cls')]
+        nums = lambda: dv.evaluate("()=>[...document.querySelectorAll('.ft tbody tr:not(.gap) .no')].map(e=>e.textContent)")
+        n1 = await nums()
+        own_only = bool(n1) and all(str(r.get('num')) not in n1 for r in oth)
+        await dv.click('#clsBtn'); await dv.wait_for_timeout(600)
+        n2 = await nums()
+        check(own_only and oth and any(str(r.get('num')) in n2 for r in oth) and not e8, 'R Driver Kenttä: oletuksena oma luokka, Kaikki luokat näyttää muut', f'{len(n1)} -> {len(n2)} {e8[:1]}')
+        await dv.click('#clsBtn'); await dv.wait_for_timeout(400)
+        if oth:
+            fast = dict(oth[0]); fast['best'] = (me.get('best') or 100) * 0.9; fast['last'] = fast['best']; fast['onPit'] = False; fast['away'] = False
+            fast['prog'] = (me.get('prog') or 10) - 0.02
+            rows2 = [fast if r is oth[0] else r for r in fr]
+            for r in rows2:
+                if r.get('cls') == fast.get('cls'): r['best'] = fast['best']
+            req('PATCH', f'/e/{K2}/d/field', {'ts': time.time(), 'rows': rows2}); await dv.wait_for_timeout(1000)
+            w = await dv.evaluate("()=>document.querySelector('.fcw')?.textContent||''")
+            check(f"#{fast.get('num')}" in w and 'takana' in w, 'R Driver: nopeamman luokan auto takana näkyy varoituksena', w[:80])
+            req('PATCH', f'/e/{K2}/d/field', {'ts': time.time(), 'rows': fr})
+        await dv.reload(); await dv.wait_for_timeout(1200)
+        check(await dv.evaluate("()=>document.getElementById('clsBtn').textContent") == 'Kaikki luokat', 'R Driver: luokkavalinta muistetaan')
+        await dv.close()
         check(not e3, 'E Pitwall: ei JS-virheitä', '; '.join(e3[:2]))
         await b.close()
     print(f'\n{len(FAILS)} virhettä' if FAILS else '\nKaikki e2e-testit OK')
