@@ -614,7 +614,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.14"
+VERSION = "3.15"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -1813,10 +1813,48 @@ class Handler(BaseHTTPRequestHandler):
             log("Laskuri sulki yhteyden.")
 
 
+class SdlPads:
+    """Ohjaimet SDL:n kautta (pygame-ce): kaikki napit, myös yli 32 (Fanatec, Simucube, Moza, nappiboksit).
+    Windowsin vanha winmm-rajapinta näkee vain napit 1–32, joten sitä käytetään vain, jos SDL ei käynnisty."""
+
+    def __init__(self):
+        for k, v in (("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1"),   # iRacing on etualalla: luetaan silti
+                     ("SDL_JOYSTICK_HIDAPI", "0"),                    # ei SDL:n omia laiteajureita (ei lähetä mitään laitteille)
+                     ("PYGAME_HIDE_SUPPORT_PROMPT", "1")):
+            os.environ.setdefault(k, v)
+        import pygame
+        try:
+            pygame.display.init()                    # tapahtumajono vaatii videon; ikkunaa ei avata
+        except Exception:
+            os.environ["SDL_VIDEODRIVER"] = "dummy"
+            pygame.display.init()
+        pygame.joystick.init()
+        self.pg, self.js = pygame, {}
+        self.poll()                                  # avaa jo kytketyt ohjaimet
+
+    def names(self):
+        return [j.get_name() for j in self.js.values()]
+
+    def poll(self):
+        """Uudet painallukset: [(laitteen tunniste, nappi 0.., laitteen nimi)]."""
+        pg, out = self.pg, []
+        for e in pg.event.get((pg.JOYDEVICEADDED, pg.JOYDEVICEREMOVED, pg.JOYBUTTONDOWN)):
+            if e.type == pg.JOYDEVICEADDED:
+                j = pg.joystick.Joystick(e.device_index)
+                self.js[j.get_instance_id()] = j
+            elif e.type == pg.JOYDEVICEREMOVED:
+                self.js.pop(e.instance_id, None)
+            elif e.type == pg.JOYBUTTONDOWN and e.instance_id in self.js:
+                j = self.js[e.instance_id]
+                out.append((j.get_guid() + "|" + j.get_name(), e.button, j.get_name()))
+        pg.event.clear()                             # muut tapahtumat pois, ettei jono täyty
+        return out
+
+
 class WheelButton:
     """Ratin nappi vaihtaa Sorsa Driverin sivua. iRacing ei välitä vapaita nappeja telemetriassa, joten ohjain luetaan
-    Windowsin peliohjainrajapinnasta (winmm, ei lisäkirjastoja). Nappi opetetaan Driverista (Ratin nappi -> paina nappia);
-    valinta tallentuu asetustiedostoon ("ratin_nappi"). Painallus kirjoitetaan kisaan ui/{auto}/page, josta Driver vaihtaa sivua."""
+    itse: SDL (kaikki napit) tai varalla Windowsin winmm (napit 1–32). Nappi opetetaan Driverista (Ratin nappi -> paina
+    nappia); valinta tallentuu asetustiedostoon ("ratin_nappi"). Painallus kirjoitetaan kisaan ui/{auto}/page."""
 
     def __init__(self, pusher, cfg):
         self.p, self.cfg, self.btn = pusher, cfg, cfg.get("ratin_nappi")
@@ -1832,16 +1870,13 @@ class WheelButton:
                                                        "dwVpos", "dwButtons", "dwButtonNumber", "dwPOV", "dwReserved1", "dwReserved2")]
         return ctypes, JI, ctypes.windll.winmm.joyGetPosEx
 
-    def run(self):
-        try:
-            ctypes, JI, jg = self.joy()
-        except Exception:
-            return
-        prev, seen = {}, None
-        while True:
-            car = getattr(self.p, "mycar", None)
-            learn = self.p.fetch(f"ui/{car}/learn", 2) if car else None
-            learning = isinstance(learn, (int, float)) and wall() - learn < 60 and learn != seen
+    def winmm(self):
+        """Varalla: winmm, napit 1–32. Palauttaa poll-funktion, joka antaa [(laite, nappi, nimi)]."""
+        ctypes, JI, jg = self.joy()
+        prev = {}
+
+        def poll():
+            out = []
             for j in range(16):
                 info = JI()
                 info.dwSize, info.dwFlags = ctypes.sizeof(JI), 0x80       # JOY_RETURNBUTTONS
@@ -1850,19 +1885,59 @@ class WheelButton:
                 b = info.dwButtons
                 new = b & ~prev.get(j, b)
                 prev[j] = b
-                if not new or not car:
+                while new:
+                    k = (new & -new).bit_length() - 1
+                    out.append((f"mm{j}", k, f"ohjain {j}"))
+                    new &= new - 1
+            return out
+        return poll
+
+    def match(self, dev, k):
+        b = self.btn or {}
+        if "dev" in b:
+            return b["dev"] == dev and b.get("btn") == k
+        return dev == f"mm{b.get('joy')}" and b.get("btn") == k        # 3.13:n tallennus (winmm)
+
+    def run(self):
+        try:
+            sdl = SdlPads()
+            poll, api = sdl.poll, "sdl"
+            log(f"Ratin nappi: ohjaimet luetaan SDL:llä, kaikki napit ({', '.join(sdl.names()) or 'ei ohjaimia vielä'}).")
+            if self.btn and "dev" not in self.btn:
+                log("Ratin nappi: opeta nappi uudelleen Driverista (Ratin nappi), lukutapa vaihtui.")
+        except Exception as e:
+            try:
+                poll, api = self.winmm(), "mm"
+                log(f"Ratin nappi: SDL ei käynnistynyt ({e}); luetaan winmm:llä, vain napit 1–32.")
+            except Exception:
+                return
+        seen, waiting = None, False
+        while True:
+            car = getattr(self.p, "mycar", None)
+            learn = self.p.fetch(f"ui/{car}/learn", 2) if car else None
+            learning = isinstance(learn, (int, float)) and wall() - learn < 60 and learn != seen
+            if learning and not waiting:
+                log(f"Ratin nappi: odotetaan painallusta autolle #{car}" + (f" ({', '.join(sdl.names()) or 'ei ohjaimia!'})" if api == "sdl" else "") + ".")
+            waiting = learning
+            try:
+                presses = poll()
+            except Exception as e:
+                log(f"Ratin nappi: ohjaimen luku epäonnistui ({e}).")
+                time.sleep(5)
+                continue
+            for dev, k, name in presses:
+                if not car:
                     continue
-                k = (new & -new).bit_length() - 1
                 if learning:
-                    self.btn = {"joy": j, "btn": k}
+                    self.btn = {"dev": dev, "btn": k, "name": name}
                     self.cfg["ratin_nappi"] = self.btn
                     save_config(self.cfg)
-                    seen = learn
-                    self.p.put(f"ui/{car}/btn", {"joy": j, "btn": k + 1, "machine": self.p.machine, "ts": wall()})
-                    log(f"Ratin nappi {k + 1} (ohjain {j}) vaihtaa nyt Sorsa Driverin sivua.")
-                elif self.btn and j == self.btn.get("joy") and new >> self.btn.get("btn", 99) & 1:
+                    seen, learning, waiting = learn, False, False
+                    self.p.put(f"ui/{car}/btn", {"btn": k + 1, "name": name, "machine": self.p.machine, "ts": wall()})
+                    log(f"Ratin nappi {k + 1} ({name}) vaihtaa nyt Sorsa Driverin sivua.")
+                elif self.match(dev, k):
                     self.p.put(f"ui/{car}/page", {"ts": wall(), "m": self.p.machine})
-            time.sleep(0.05)
+            time.sleep(0.03)
 
 
 def start_overlay(cfg):
@@ -2002,6 +2077,16 @@ def selftest():
             raise AssertionError("Planner tai ydin puuttuu")
         return f"Planner {len(body)} t, ydin {len(core)} t"
 
+    def pads():
+        if os.name != "nt":
+            try:
+                import pygame  # noqa: F401
+            except ImportError:
+                return "ohitettu (ei Windows, ei pygame-ce)"
+        sdl = SdlPads()
+        sdl.poll()
+        return f"SDL {sdl.pg.get_sdl_version()}, ohjaimia {len(sdl.js)}"
+
     def wheel():
         if os.name != "nt":
             return "ohitettu (ei Windows)"
@@ -2012,7 +2097,7 @@ def selftest():
 
     print(f" Sorsa Bridge v{VERSION}: käynnistystesti", flush=True)
     for name, fn in (("tiedostot", files), ("iRacing-yhteys", iracing), ("kenttädata", payload), ("osuudet ja minisektorit", sectors),
-                     ("Pitwall-lähetys", pusher), ("paikallinen sivu", http), ("ratin nappi", wheel)):
+                     ("Pitwall-lähetys", pusher), ("paikallinen sivu", http), ("ohjaimet (SDL, kaikki napit)", pads), ("ratin nappi (winmm)", wheel)):
         chk(name, fn)
     print(" KÄYNNISTYSTESTI " + ("OK" if not fails else "EPÄONNISTUI: " + ", ".join(fails)), flush=True)
     sys.exit(1 if fails else 0)

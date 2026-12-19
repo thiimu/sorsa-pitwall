@@ -1,4 +1,4 @@
-SORSA BRIDGE v3.14 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
+SORSA BRIDGE v3.15 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
 ======================================================================
 
 HELPOIN TAPA: SorsaBridge.exe
@@ -18,7 +18,7 @@ Katsojana (spectator) ajettu Bridge lähettää vain kentän tilanteen.
 
 PYTHON-VERSIO (vaihtoehto exelle)
 1. Asenna Python 3 (python.org, ruksaa "Add python.exe to PATH").
-2. Kerran:   pip install pyirsdk
+2. Kerran:   pip install pyirsdk pygame-ce
 3. Käynnistä:  python sorsa_bridge.py   (Bridge löytää Plannerin repon planner-kansiosta)
 Testi ilman iRacingia:  python sorsa_bridge.py --replay tiedosto.ibt --speed 20
 
@@ -139,6 +139,9 @@ v3.9: Viestin kuittaus ratin napilla. Sido iRacingin ohjainasetuksissa "Mark Eve
 (oletuksena M-näppäin) ratin nappiin. Kun kuski painaa sitä, kuskinäkymän viesti poistuu ja
 Pitwall näyttää viestin kuitatuksi.
 
+v3.15: Ratin nappi toimii kaikilla napeilla, myös yli 32 (Fanatec, Simucube, Moza, nappiboksit):
+       ohjaimet luetaan SDL:llä. Opeta nappi uudelleen Driverista (Ratin nappi). Bridgen ikkuna kertoo,
+       mitkä ohjaimet löytyivät ja kun nappi on opittu.
 v3.14: Käynnistystesti: jokainen julkaistu exe on käynnistetty ja testattu ennen julkaisua, joten
        puuttuva moduuli ei enää kaada sitä rigillä. Toiminta kisassa sama kuin 3.13. Tällä versiolla
        ajetaan IEC (19.12.).

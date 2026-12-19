@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Asenna riippuvuudet
-        run: pip install pyirsdk pyyaml pyinstaller
+        run: pip install pyirsdk pyyaml pyinstaller pygame-ce
       - name: Rakenna exe
         run: pyinstaller --onefile --name SorsaBridge --add-data "planner/index.html;planner" --add-data "core;core" --hidden-import yaml bridge/sorsa_bridge.py
       - name: Käynnistystesti (exe ilman iRacingia; puuttuva moduuli tai tiedosto estää julkaisun)
