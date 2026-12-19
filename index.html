@@ -6,10 +6,10 @@
 <title>Sorsa Pitwall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="core/sorsa.css?v=3.15.7">
-<script src="core/sorsa-core.js?v=3.15.7"></script>
-<script src="core/sorsa-models.js?v=3.15.7"></script>
-<script src="core/sorsa-plan.js?v=3.15.7"></script>
+<link rel="stylesheet" href="core/sorsa.css?v=3.16">
+<script src="core/sorsa-core.js?v=3.16"></script>
+<script src="core/sorsa-models.js?v=3.16"></script>
+<script src="core/sorsa-plan.js?v=3.16"></script>
 </head>
 <body>
 
@@ -970,7 +970,7 @@ function renderField(){
   const g=d=>!d?'':d.b!=null?'+'+d.b.toFixed(3):d.l!=null?`+${d.l} krs`:'+'+d.t.toFixed(1);
   const bd=(a,b)=>a?.best&&b?.best?{b:b.best-a.best}:null;
   $('field').innerHTML=list.map((r,i)=>{const cl=byCls[r.cls],k=cl.indexOf(r),gap=k?(race?diff(cl[0],r):bd(cl[0],r)):null,int=k?(race?diff(cl[k-1],r):bd(cl[k-1],r)):null;
-    return`<tr class="${own.has(String(r.num))?'own':''}"><td class="n">${cls==='Kaikki'?r.pos:i+1}<span class="mute" style="font-size:11px"> ${cls==='Kaikki'?'P'+(k+1):''}</span></td><td><span class="chip">${esc(r.cls)}</span></td><td class="l n">${esc(r.num)}</td><td class="l">${esc(r.team)}${r.wet?' <span class="chip" title="Sadekumit" style="background:var(--d0,#6fb8ff);color:#111">SADE</span>':''}</td><td class="l">${esc(own.has(String(r.num))?rotation(String(r.num)).cur:(r.driver||''))}</td><td>${r.laps}</td><td>${g(gap)}</td><td>${g(int)}</td><td>${Sorsa.lap(r.last)}</td><td>${Sorsa.lap(r.avg3)}</td><td>${Sorsa.lap(r.best)}</td><td>${r.pits??''}</td><td>${r.prevStint??'–'}</td><td><b>${r.stint??''}</b></td><td>${pitIn(r)}</td></tr>`}).join('');
+    return`<tr class="${own.has(String(r.num))?'own':''}"><td class="n">${cls==='Kaikki'?r.pos:i+1}<span class="mute" style="font-size:11px"> ${cls==='Kaikki'?'P'+(k+1):''}</span></td><td><span class="chip">${esc(r.cls)}</span></td><td class="l n">${esc(r.num)}</td><td class="l">${esc(r.team)}${r.wet?' <span class="chip" title="Sadekumit" style="background:var(--d0,#6fb8ff);color:#111">SADE</span>':''}</td><td class="l">${esc(own.has(String(r.num))?rotation(String(r.num)).cur:(r.driver||''))}</td><td>${r.laps}</td><td>${g(gap)}</td><td>${g(int)}</td><td>${Sorsa.lap(r.last)}</td><td>${Sorsa.lap(r.avg3)}</td><td>${Sorsa.lap(r.best)}</td><td>${r.pits!=null?(r.pitsMin?'≥':'')+r.pits:''}</td><td>${r.prevStint??'–'}</td><td><b>${r.stint??''}</b></td><td>${pitIn(r)}</td></tr>`}).join('');
 }
 
 /* ---------- tapahtumat ---------- */
@@ -1146,8 +1146,8 @@ $('joinBtn').onclick=()=>{const k=Sorsa.keyFrom($('joinKey').value);if(!k){$('jo
 $('helpLink').onclick=e=>{e.preventDefault();$('startDlg').close();setView('help')};
 $('startDemo').onclick=()=>{location.hash='demo';location.reload()};
 const shareUrl=()=>location.origin+location.pathname+'#k='+KEY;
-function renderBridges(){const now=Sorsa.now(),B=Object.values(S.bridges||{}).filter(b=>b&&b.ts).sort((a,b)=>b.ts-a.ts);
-  $('brList').innerHTML=B.length?`<table class="t"><thead><tr><th class="l">Kuski</th><th class="l">Auto</th><th class="l">Tila</th><th>Versio</th><th>Viimeksi</th></tr></thead><tbody>${B.map(b=>{const age=now-b.ts,on=age<30;return`<tr><td class="l">${esc(b.user||'–')}</td><td class="l">${b.car?'#'+esc(b.car):'–'}</td><td class="l">${!on?'<span style="color:var(--bad)">ei yhteyttä</span>':b.driving?'ajaa':b.spectator?'katsoja':'iRacing auki'}${on&&b.lead?' · <b>lähettää kentän</b>':''}${on&&Math.abs(b.clk||0)>2?` · <span style="color:var(--warn)" title="Bridge korjaa ajan palvelimen kelloon, mutta Windowsin kello kannattaa synkronoida">koneen kello ${Math.round(Math.abs(b.clk))} s ${b.clk>0?'jäljessä':'edellä'}</span>`:''}${on&&b.queue>20?` · <span style="color:var(--warn)">jonossa ${b.queue}</span>`:''}</td><td>${esc(b.v)}</td><td>${age<90?Math.round(age)+' s':Math.round(age/60)+' min'}</td></tr>`}).join('')}</tbody></table>`:'Yhtään Bridgeä ei ole vielä yhdistetty tähän kisaan.'}
+function renderBridges(){const now=Sorsa.now(),B=Object.values(S.bridges||{}).filter(b=>b&&b.ts&&now-b.ts<12*3600).sort((a,b)=>b.ts-a.ts);   // yli 12 h vanhat (edelliset tapahtumat) pois
+  $('brList').innerHTML=B.length?`<table class="t"><thead><tr><th class="l">Kuski</th><th class="l">Auto</th><th class="l">Tila</th><th>Versio</th><th>Viimeksi</th></tr></thead><tbody>${B.map(b=>{const age=now-b.ts,on=age<30;return`<tr><td class="l">${esc(b.user||'–')}</td><td class="l">${b.car?'#'+esc(b.car):'–'}</td><td class="l">${!on?'<span style="color:var(--bad)">ei yhteyttä</span>':b.passive?`<span style="color:var(--warn)" title="${esc(b.passive)}">ei kisan sessiossa, ei lähetä</span>`:b.ir===false?'iRacing kiinni':b.replay?'toisto':b.driving?'ajaa':b.spectator?'katsoja':'iRacing auki'}${on&&b.lead?' · <b>lähettää kentän</b>':''}${on&&Math.abs(b.clk||0)>2?` · <span style="color:var(--warn)" title="Bridge korjaa ajan palvelimen kelloon, mutta Windowsin kello kannattaa synkronoida">koneen kello ${Math.round(Math.abs(b.clk))} s ${b.clk>0?'jäljessä':'edellä'}</span>`:''}${on&&b.queue>20?` · <span style="color:var(--warn)">jonossa ${b.queue}</span>`:''}</td><td>${esc(b.v)}</td><td>${age<90?Math.round(age)+' s':Math.round(age/60)+' min'}</td></tr>`}).join('')}</tbody></table>`:'Yhtään Bridgeä ei ole vielä yhdistetty tähän kisaan.'}
 /* QR-koodit: kirjasto ladataan vasta tarvittaessa (jsDelivr); ilman verkkoa näytetään pelkät linkit */
 function qrLoad(){return window.qrcode?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 function renderQR(){const L=[['Pitwall',Sorsa.link('')],['Standings tiimin TV:lle',Sorsa.link('standings/').replace('#','?tv=1#')],['Stint plan ja taktiikka',Sorsa.link('?view=plan')],['Coach',Sorsa.link('coach/')],

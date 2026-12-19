@@ -6,8 +6,8 @@
 <title>Sorsa Standings</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.15.7">
-<script src="../core/sorsa-core.js?v=3.15.7"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.16">
+<script src="../core/sorsa-core.js?v=3.16"></script>
 <style>
 /* TV-näkymä: luettava 3 metristä, ei hiirtä tarvita */
 html,body{height:100%}
@@ -133,7 +133,7 @@ function renderRows(){
     const pi=Sorsa.pitIn(S,r);
     const sep=prev>=0&&i-prev>1?`<tr><td colspan="13" class="mute" style="text-align:center;font-size:.7em;padding:.1em">⋯</td></tr>`:'';prev=i;
     const drv=r.away?'ei kuskia autossa':me?Sorsa.driverAt(S.drivers?.[r.num]?.swaps||[],r.laps,r.driver||''):(r.driver||'');
-    return sep+`<tr class="${me?'own':''}"><td class="pos">${i+1}</td><td class="num"><span style="background:${clsColor(r.cls)}">${esc(r.num)}</span></td><td class="l team">${esc(r.team||'')}</td><td class="l drv${r.away?' mute':''}">${esc(drv)}</td><td>${r.laps??''}</td><td>${Sorsa.gapTxt(gp)}</td><td>${Sorsa.gapTxt(iv)}</td><td>${Sorsa.lap(r.last)}</td><td>${Sorsa.lap(r.avg3)}</td><td class="${r.best&&r.best===best?'best':''}">${Sorsa.lap(r.best)}</td><td>${r.pits??''}</td><td>${r.stint??''}</td><td class="mute">${r.onPit?'<span class="pit">PIT</span>':(r.prevStint??'–')}</td></tr>`}).join('');
+    return sep+`<tr class="${me?'own':''}"><td class="pos">${i+1}</td><td class="num"><span style="background:${clsColor(r.cls)}">${esc(r.num)}</span></td><td class="l team">${esc(r.team||'')}</td><td class="l drv${r.away?' mute':''}">${esc(drv)}</td><td>${r.laps??''}</td><td>${Sorsa.gapTxt(gp)}</td><td>${Sorsa.gapTxt(iv)}</td><td>${Sorsa.lap(r.last)}</td><td>${Sorsa.lap(r.avg3)}</td><td class="${r.best&&r.best===best?'best':''}">${Sorsa.lap(r.best)}</td><td>${r.pits!=null?(r.pitsMin?'≥':'')+r.pits:''}</td><td>${r.stint??''}</td><td class="mute">${r.onPit?'<span class="pit">PIT</span>':(r.prevStint??'–')}</td></tr>`}).join('');
 }
 function renderLeaders(){const race=isRace();
   $('alerts').innerHTML=classes().map(c=>{const L=rowsOf(c),a=L[0],b=L[1];if(!a)return'';

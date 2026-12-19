@@ -1,4 +1,4 @@
-SORSA BRIDGE v3.15 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
+SORSA BRIDGE v3.16 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
 ======================================================================
 
 HELPOIN TAPA: SorsaBridge.exe
@@ -139,6 +139,15 @@ v3.9: Viestin kuittaus ratin napilla. Sido iRacingin ohjainasetuksissa "Mark Eve
 (oletuksena M-näppäin) ratin nappiin. Kun kuski painaa sitä, kuskinäkymän viesti poistuu ja
 Pitwall näyttää viestin kuitatuksi.
 
+v3.16: Luotettava kisahistoria (IEC Round1 -kisan opit):
+       - Kisaan kirjoittaa vain Bridge, joka on samassa iRacing-sessiossa. Offline Testing tai toinen palvelin
+         ei enää tyhjennä Coachin osuusaikoja eikä kirjaa vääriä kuskinvaihtoja. Bridgen ikkuna kertoo syyn.
+       - Kuskinvaihdot omina merkintöinään oikealle kierrokselle, aloittava kuski kisan alussa.
+       - Pitit kirjataan myös kuskinvaihdossa (tankkaus tulevan kuskin koneelta), stintit oikean mittaisina.
+       - Kentän pittimäärät säilyvät, kun kentän lähettäjä vaihtuu; lähtö varikolta ei ole pitti; kaikki
+         tiimin Bridget kirjaavat pysähdykset. Autot ilman kuskia pysyvät listalla.
+       - Pitwall näkee "iRacing kiinni" ja "Toisto". Ratin nappi toimii myös harjoitusautolla (Driver seuraa konetta).
+       - Lokin sessiotiedostoja ei enää kirjoiteta tuhansia (ennen ~1 Gt per kisa).
 v3.15: Ratin nappi toimii kaikilla napeilla, myös yli 32 (Fanatec, Simucube, Moza, nappiboksit):
        ohjaimet luetaan SDL:llä. Opeta nappi uudelleen Driverista (Ratin nappi). Bridgen ikkuna kertoo,
        mitkä ohjaimet löytyivät ja kun nappi on opittu.

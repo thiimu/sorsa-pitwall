@@ -1,0 +1,184 @@
+"""Regressiotesti IEC Round1 -kisan (19.12.2026) Bridge-lokeista: kaksi tiimin Bridgeä (Henry koko kisa, Ville kävi kesken
+kisan Offline Testingissä) ajetaan yhtä aikaa yhteistä valekantaa vasten, kuten kisassa. Tarkistaa 3.16:n korjaukset:
+osuusajat eivät tyhjene, kuskinvaihdot oikein (ei "kierros 0" -merkintöjä), oman auton pitit ja kentän pittimäärät.
+
+Lokit eivät ole repossa (koko ja yksityisyys). Ajo:  python3 tests/iec_replay.py HENRY_LOKI.jsonl VILLE_LOKI.jsonl
+Ilman lokeja testi ohitetaan."""
+import sys, os, json, glob, time as _time, statistics, re
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "bridge"))
+import sorsa_bridge as sb
+
+if len(sys.argv) < 3 or not all(os.path.exists(p) for p in sys.argv[1:3]):
+    print("IEC-lokit puuttuvat: ohitetaan.")
+    sys.exit(0)
+
+T = [0.0]
+
+
+class FakeTime:
+    def __getattr__(self, n):
+        return getattr(_time, n)
+
+    def time(self):
+        return T[0]
+
+
+sb.time = FakeTime()
+sb.DB_URL = "http://127.0.0.1:9"
+sb.log = lambda m: LOG.append((round(T[0]), m))
+LOG = []
+DB = {}
+
+
+def dget(path):
+    cur = DB
+    for k in [x for x in path.split("/") if x]:
+        if not isinstance(cur, dict) or k not in cur:
+            return None
+        cur = cur[k]
+    return cur
+
+
+def dput(path, data):
+    ks = [x for x in path.split("/") if x]
+    cur = DB
+    for k in ks[:-1]:
+        if not isinstance(cur.get(k), dict):
+            cur[k] = {}
+        cur = cur[k]
+    if data is None:
+        cur.pop(ks[-1], None)
+    else:
+        cur[ks[-1]] = json.loads(json.dumps(data, default=str))
+
+
+class P(sb.Pusher):
+    def put(self, path, data):
+        if not path.startswith("pub:") and not path.startswith("live/"):
+            dput(path, data)
+
+    def fetch(self, path, every):
+        v = dget(path)
+        self.cache[path] = v
+        return v
+
+    def get(self, path):
+        return dget(path)
+
+    def bg(self, fn):
+        fn()
+
+
+class Src:
+    name = "iec"
+
+    def __init__(self):
+        self.row, self.inf = {}, {}
+
+    def ok(self):
+        return True
+
+    def freeze(self):
+        pass
+
+    def get(self, k, d=None):
+        v = self.row.get(k)
+        return d if v is None else v
+
+    def info(self):
+        return self.inf
+
+
+def load(path):
+    rows = [json.loads(l) for l in open(path, encoding="utf-8")]
+    base = path[:-len(".jsonl")]
+    files = sorted(glob.glob(glob.escape(base) + "_session_*.json"), key=lambda f: int(re.findall(r"_session_(\d+)", f)[0]))
+    race = json.load(open(files[-1], encoding="utf-8"))
+    first = {d["CarIdx"]: d["UserName"] for d in json.load(open(files[0], encoding="utf-8"))["DriverInfo"]["Drivers"]}
+    sub = race["WeekendInfo"]["SubSessionID"]
+    other = None
+    lo, hi = 0, len(files) - 1                     # etsi muu sessio (Offline Testing) puolitushaulla viimeisistä tiedostoista
+    for f in files[::max(1, len(files) // 400)]:
+        w = json.load(open(f, encoding="utf-8"))
+        if w["WeekendInfo"].get("SubSessionID") != sub:
+            other = w
+            break
+    ev = [json.loads(l) for l in open(base + "_events.jsonl", encoding="utf-8")]
+    names = [(e["_t"], e["car"], e["driver"]) for e in ev if e.get("ev") == "driver"]
+    sess = [(e["_t"], e.get("type")) for e in ev if e.get("ev") == "session"]
+    off = statistics.median(r["_t"] - r["SessionTime"] for r in rows if r.get("SessionNum") == 3)
+    return dict(rows=rows, race=race, other=other, names=names, sess=sess, off=off, first=first)
+
+
+H, V = load(sys.argv[1]), load(sys.argv[2])
+shift = V["off"] - H["off"]                          # koneiden kellojen ero (DARKGLASS ~40 s jäljessä)
+print(f"kellojen ero {shift:.1f} s")
+H["shift"], V["shift"] = shift, 0.0
+for X, m in ((H, "DARKGLASS"), (V, "VILLE")):
+    X["p"] = P("iec-test", 10, 2)
+    X["p"].machine = m
+    X["src"], X["tr"], X["field"], X["k"], X["ni"], X["si"], X["cur_names"], X["stype"] = Src(), sb.Tracker(), sb.Field(), 0, 0, 0, dict(X["first"]), None
+
+dput("config/cars", {"125": {"crew": "HAVU"}})
+dput("config/type", "online")
+ev = sorted([(r["_t"] + X["shift"], i, X) for X in (H, V) for i, r in enumerate(X["rows"])], key=lambda e: e[0])
+t0 = _time.time()
+for k, (t, i, X) in enumerate(ev):
+    T[0] = t
+    r = X["rows"][i]
+    while X["si"] < len(X["sess"]) and X["sess"][X["si"]][0] + X["shift"] <= t:
+        X["stype"] = X["sess"][X["si"]][1]
+        X["si"] += 1
+    while X["ni"] < len(X["names"]) and X["names"][X["ni"]][0] + X["shift"] <= t:
+        _, car, nm = X["names"][X["ni"]]
+        X["cur_names"][car] = nm
+        X["ni"] += 1
+    base = X["other"] if (X["stype"] == "Offline Testing" and X["other"]) else X["race"]
+    inf = dict(base)
+    if base is X["race"]:
+        di = dict(inf["DriverInfo"])
+        di["Drivers"] = [dict(d, UserName=X["cur_names"].get(d["CarIdx"], d["UserName"])) for d in di["Drivers"]]
+        inf["DriverInfo"] = di
+    X["src"].row, X["src"].inf = r, inf
+    X["k"] += 1
+    try:
+        sb.build_payload(X["src"], X["tr"], X["k"], X["field"], None, X["p"])
+    except Exception as e:
+        print("virhe", round(t), e)
+        raise
+    if k % 10000 == 0:
+        print(f"  {k}/{len(ev)} {(_time.time() - t0):.0f} s")
+
+ok = True
+
+
+def check(c, name, info=""):
+    global ok
+    ok &= bool(c)
+    print(("OK   " if c else "FAIL ") + name + (f"  ({info})" if info else ""))
+
+
+sec = (dget("sec") or {}).get("3", {}).get("125", {})
+laps = sorted(int(k[1:]) for k in sec)
+check(laps and laps[0] <= 2 and len(laps) > 190, "osuusajat koko kisalta (ei tyhjennystä Offline Testingissä)", f"{laps[:1]}..{laps[-1:]} n={len(laps)}")
+sw = dget("drivers/125/swaps") or {}
+swl = sorted((v["lap"], v["name"]) for v in (sw.values() if isinstance(sw, dict) else sw) if isinstance(v, dict))
+check(not any(l == 0 and n.startswith("Ville") for l, n in swl), "ei väärää 'Ville kierros 0' -merkintää", str(swl))
+seq = [n.split()[0] for l, n in swl]
+check(seq[:1] == ["Henry"] and [n for i, n in enumerate(seq) if i == 0 or n != seq[i - 1]] == ["Henry", "Ville", "Henry", "Ville"], "kuskikierto Henry, Ville, Henry, Ville", str(swl))
+pits = dget("pits/125") or {}
+pl = sorted(v["lap"] for v in pits.values())
+check(len(pl) >= 8 and any(57 <= l <= 60 for l in pl) and any(111 <= l <= 114 for l in pl), "oman auton pitit myös kuskinvaihdoissa", str(pl))
+pf = dget("pitsfuel/125") or {}
+fuel = {v["lap"]: (v.get("fuelAdded") if v.get("fuelAdded") is not None else (pf.get("l%d" % v["lap"]) or {}).get("fuelAdded")) for v in pits.values()}
+print("  113/169:", {k: {kk: pits[k].get(kk) for kk in ("stintStart", "stintLaps", "by", "fuelAdded")} for k in ("l113", "l169", "l59") if k in pits})
+print("  pittiloki:", [(t, m) for t, m in LOG if "Pitti kirjattu" in m][:20])
+print("  pitit:", {k: (pits["l%d" % k].get("stintLaps"), fuel[k]) for k in sorted(fuel)})
+check(sum(1 for v in fuel.values() if v is not None) >= 7, "tankkaus tiedossa myös kuskinvaihdoissa", str(fuel))
+fst = (dget("fstate") or {}).get("125", {})
+check(fst.get("pits", 0) >= 8, "kentän pittimäärä #125", str(fst))
+pas = [m for t, m in LOG if "Ei lähetetä" in m and "odotetaan" not in m]
+check(pas, "Offline Testing: Bridge lakkasi lähettämästä", pas[:1])
+print("Kaikki IEC-testit OK" if ok else "IEC-testeissä virheitä")
+sys.exit(0 if ok else 1)

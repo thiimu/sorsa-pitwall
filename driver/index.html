@@ -7,10 +7,10 @@
 <title>Sorsa Driver</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.15.7">
-<script src="../core/sorsa-core.js?v=3.15.7"></script>
-<script src="../core/sorsa-models.js?v=3.15.7"></script>
-<script src="../core/sorsa-plan.js?v=3.15.7"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.16">
+<script src="../core/sorsa-core.js?v=3.16"></script>
+<script src="../core/sorsa-models.js?v=3.16"></script>
+<script src="../core/sorsa-plan.js?v=3.16"></script>
 <style>
 /* Kuskin näyttö rigin vieressä: iso, rauhallinen, vain olennainen. Värit vain kun jotain pitää tehdä. */
 html,body{height:100%}
@@ -96,6 +96,7 @@ body.field .msg{font-size:2.2em;top:12vh}
   <button class="ghost" id="modeBtn" type="button" title="Vaihda näkymää (muistetaan tällä koneella)">Kenttä</button>
   <button class="ghost" id="clsBtn" type="button" title="Kenttä: oma luokka tai kaikki luokat (muistetaan tällä koneella)">Kaikki luokat</button>
   <button class="ghost" id="wheelBtn" type="button" title="Opeta ratin nappi, joka vaihtaa sivua (Bridge lukee ohjaimen)">Ratin nappi</button>
+  <select id="wheelSrc" hidden title="Valitun auton Bridgeä ei löydy (esim. oma harjoitusauto): valitse kone, jonka ratin nappia seurataan"></select>
   <span class="sp"></span>
   <div class="stat"><span>Aikaa jäljellä</span><strong class="clock" id="remain" style="font-size:1.8em">--:--:--</strong></div>
   <span class="live"><span class="ldot" id="ldot"></span><span id="ltxt">Ei yhteyttä</span></span>
@@ -225,7 +226,7 @@ function renderField(x){
     return sep+`<tr class="${mine?'me':''}${r.onPit?' inpit':''}"><td>${r.pos||i+1}</td><td>${cp}</td><td><span class="no" style="background:${clsColor(r.cls)}">${esc(r.num)}</span></td>
       <td class="l nm"><b>${esc(r.team||'')}</b><span>${r.away?'ei kuskia autossa':esc(r.driver||'')}${r.car?' · '+esc(r.car):''}</span></td><td>${r.ir??''}</td><td>${lic?`<span class="lic" style="background:${LICC[lic[0]]||'#555'}">${esc(lic)}</span>`:''}</td>
       <td>${relTxt}</td><td>${mine?'':spark(r.num)}</td><td>${i?(g?Sorsa.gapTxt(g):''):''}</td>
-      <td>${Sorsa.lap(r.last)}</td><td>${Sorsa.lap(r.avg3)}</td><td class="${r.best&&r.best<=best?'pb':''}">${Sorsa.lap(r.best)}</td><td>${r.laps??''}</td><td>${r.stint??''}</td><td>${r.pits??''}</td>
+      <td>${Sorsa.lap(r.last)}</td><td>${Sorsa.lap(r.avg3)}</td><td class="${r.best&&r.best<=best?'pb':''}">${Sorsa.lap(r.best)}</td><td>${r.laps??''}</td><td>${r.stint??''}</td><td>${r.pits!=null?(r.pitsMin?'≥':'')+r.pits:''}</td>
       <td class="pt">${r.onPit?`PIT ${r.pitT!=null?Math.round(r.pitT)+' s':''}`:st?.pitroad!=null?D(st.pitroad):''}</td><td>${!r.onPit&&st?.stall!=null?D(st.stall):''}</td><td>${inc??''}</td></tr>`}).join('');
   $('main').innerHTML=hud+fcw+`<div class="ft"><table><thead><tr><th>Pos</th><th title="Sija luokassa">Cl</th><th>#</th><th class="l">Team / Driver</th><th>iR</th><th>Lic</th><th title="Ero omaan autoon">Rel</th><th title="Eron kehitys">Trend</th><th title="Ero kärkeen">Gap</th><th>Last</th><th title="Kolmen viimeisen kierroksen keskiarvo">Avg 3</th><th>Best</th><th>Laps</th><th>Stint</th><th>Pits</th><th title="Viimeisimmän pitin aika pit lanella">Pit lane</th><th title="Viimeisimmän pitin seisonta-aika">Stop</th><th>Inc</th></tr></thead><tbody>${body}</tbody></table></div>`;
   // mitataan, montako riviä oikeasti mahtuu (viestibanneri vie tilaa), ja käytetään seuraavalla piirrolla
@@ -249,12 +250,18 @@ $('car').onchange=e=>{car=e.target.value;PGTS=null;try{localStorage.setItem('sor
 const toggleMode=()=>{FIELD=!FIELD;try{localStorage.setItem('sorsa-kuski-nakyma',FIELD?'kentta':'kojelauta')}catch(x){}modeUI();render()};
 modeUI();$('modeBtn').onclick=toggleMode;
 $('clsBtn').onclick=()=>{ALLC=!ALLC;try{localStorage.setItem('sorsa-kuski-luokat',ALLC?'kaikki':'oma')}catch(x){}modeUI();render()};
-/* ratin nappi: Bridge kirjoittaa painalluksen ui/{auto}/page; sivu vaihtuu vain uusista painalluksista */
-let PGTS=null,LEARN=0;
-function wheelUI(){const u=S.ui?.[car]||{},b=$('wheelBtn');if(!b)return;b.hidden=!Sorsa.KEY||!car;
+/* ratin nappi: Bridge kirjoittaa painalluksen ui/{auto}/page ja ui/m-{kone}/page; sivu vaihtuu vain uusista painalluksista.
+   Jos valitulla autolla ei ole Bridgeä (oma harjoitusauto, jota ei ole Asetuksissa), seurataan valittua konetta. */
+let PGTS=null,LEARN=0,WMK=null;try{WMK=localStorage.getItem('sorsa-kuski-kone')}catch(e){}
+function freshBr(){const now=Sorsa.now();return Object.entries(S.bridges||{}).filter(([k,b])=>b&&now-(b.ts||0)<60)}
+function wchan(){const fb=freshBr(),mine=fb.some(([k,b])=>String(b.car)===String(car));const sel=$('wheelSrc');
+  if(sel){sel.hidden=!Sorsa.KEY||mine||!fb.length;if(!sel.hidden){const h='<option value="">Seuraa konetta…</option>'+fb.map(([k,b])=>`<option value="${esc(k)}"${k===WMK?' selected':''}>${esc(b.machine||k)}${b.car?' · #'+esc(b.car):''}${b.user?' · '+esc(b.user):''}</option>`).join('');if(sel.dataset.h!==h&&document.activeElement!==sel){sel.innerHTML=h;sel.dataset.h=h}}}
+  return !mine&&WMK?'m-'+WMK:car}
+function wheelUI(){const ch=wchan(),u=S.ui?.[ch]||{},b=$('wheelBtn');if(!b)return;b.hidden=!Sorsa.KEY||!ch;
   if(LEARN&&!(u.btn&&u.btn.ts>LEARN)&&Sorsa.now()-LEARN<60)b.textContent='Paina ratin nappia…';else{LEARN=0;b.textContent=u.btn?`Ratin nappi ${u.btn.btn}`:'Ratin nappi'}
   const pg=u.page;if(pg&&pg.ts){if(PGTS===null)PGTS=pg.ts;else if(pg.ts>PGTS){PGTS=pg.ts;toggleMode()}}else if(PGTS===null)PGTS=0}
-$('wheelBtn').onclick=async()=>{if(!car||!Sorsa.KEY)return;LEARN=Sorsa.now();wheelUI();try{await Sorsa.put(`ui/${car}/learn`,LEARN)}catch(x){LEARN=0;wheelUI()}};
+$('wheelBtn').onclick=async()=>{const ch=wchan();if(!ch||!Sorsa.KEY)return;LEARN=Sorsa.now();wheelUI();try{await Sorsa.put(`ui/${ch}/learn`,LEARN)}catch(x){LEARN=0;wheelUI()}};
+$('wheelSrc').onchange=e=>{WMK=e.target.value||null;PGTS=null;try{WMK?localStorage.setItem('sorsa-kuski-kone',WMK):localStorage.removeItem('sorsa-kuski-kone')}catch(x){}wheelUI()};
 setInterval(wheelUI,500);
 addEventListener('resize',()=>{if(FIELD)render()});
 /* tila: palvelinyhteys + Bridgen data (Sorsa.liveState); lyhyet tekstit, koska kenttä on kapea ja kiinteän levyinen */

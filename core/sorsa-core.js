@@ -182,7 +182,7 @@
     delete st._demo;
     return st;
   }
-  const BRIDGE_VERSION = '3.15';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
+  const BRIDGE_VERSION = '3.16';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
   const vnum = v => String(v || '0').split('.').map(Number).reduce((a, x, i) => a + (x || 0) / Math.pow(100, i), 0);
   const isOnline = cfg => !!(cfg && cfg.type === 'online');
 
@@ -366,11 +366,15 @@
      sillä hetkellä (session tod ja ts) verrataan kierrosten valmistumisen kellonaikoihin (laps/{auto}/l{n}.tod). */
   function fixSwaps(st) {
     const D = st && st.drivers, ss = (st && st.session) || {};
-    if (!D || typeof D !== 'object' || ss.tod == null || !ss.ts) return st;
+    if (!D || typeof D !== 'object') return st;
     for (const [num, d] of Object.entries(D)) {
       const raw = d && d.swaps; if (!raw) continue;
-      const list = (Array.isArray(raw) ? raw : Object.values(raw)).filter(Boolean);
-      if (!list.some(s => s.auto && !s.lap && s.ts)) continue;
+      const list = (Array.isArray(raw) ? raw : Object.values(raw)).filter(s => s && typeof s === 'object');
+      if (!list.some(s => s.auto && !s.lap && s.ts)) {        // 3.16 kirjaa vaihdot avaimilla (objekti): aina järjestetty taulukko
+        if (!Array.isArray(raw)) D[num] = { ...d, swaps: list.sort((a, b) => (a.lap || 0) - (b.lap || 0) || (a.ts || 0) - (b.ts || 0)) };
+        continue;
+      }
+      if (ss.tod == null || !ss.ts) { D[num] = { ...d, swaps: list.sort((a, b) => (a.lap || 0) - (b.lap || 0)) }; continue }
       const L = Object.entries((st.laps && st.laps[num]) || {}).map(([k, v]) => [parseInt(k.slice(1)), v && v.tod]).filter(([n, t]) => n > 0 && typeof t === 'number').sort((a, b) => a[0] - b[0]);
       if (L.length < 2) continue;
       const out = list.map(s => {
@@ -387,6 +391,18 @@
      Bridge lakkaa ajamasta, tulevan aloittaa vasta pitin jälkeen) eikä Bridgen uudelleenkäynnistystä edeltäviä pittejä
      kentän riville. Pysähdyksissä ne näkyvät, joten puuttuva pitti lisätään ja pittimäärä ja edellinen stintti korjataan. */
   function mergeStops(st) {
+    if (st && st.pitsfuel && typeof st.pitsfuel === 'object') {   // 3.16: tulevan kuskin Bridge kirjaa vaihdon tankkauksen erikseen
+      for (const [num, F] of Object.entries(st.pitsfuel)) for (const [k, f] of Object.entries(F || {})) {
+        const P = st.pits && st.pits[num], e = P && P[k];
+        if (e && e.fuelAdded == null && f && f.fuelAdded != null) { st.pits = { ...st.pits, [num]: { ...P, [k]: { ...e, fuelAdded: f.fuelAdded } } } }
+      }
+    }
+    if (st && st.pitsx && typeof st.pitsx === 'object') {       // 3.16: muun tiimin koneen kirjaama pitti, jos ajava kone ei kirjannut
+      for (const [num, X] of Object.entries(st.pitsx)) for (const [k, e] of Object.entries(X || {})) {
+        const P = (st.pits && st.pits[num]) || {};
+        if (e && !P[k]) { const f = st.pitsfuel && st.pitsfuel[num] && st.pitsfuel[num][k]; st.pits = { ...(st.pits || {}), [num]: { ...P, [k]: { ...e, fuelAdded: e.fuelAdded ?? (f ? f.fuelAdded : null) } } } }
+      }
+    }
     if (!st || !st.stops || typeof st.stops !== 'object') return st;
     let pitsAll = st.pits, cars = st.cars, field = st.field, rows = field && Array.isArray(field.rows) ? field.rows : null, touched = false;
     for (const [num, so] of Object.entries(st.stops)) {
@@ -430,8 +446,9 @@
   /* Yhteyden ja datan tila yhdellä tekstillä (yläpalkit). conn = striimin tila {ok, txt, seen}.
      "Yhteys päällä" yksin ei kerro, tuleeko dataa: Bridgen elonmerkki (10 s välein) ja session aika (10 s välein) kertovat. */
   function liveState(st, conn) {
-    const now = Sorsa_now(), br = Object.values((st && st.bridges) || {}).filter(b => b && b.ts);
+    const now = Sorsa_now(), all = Object.values((st && st.bridges) || {}).filter(b => b && b.ts), br = all.filter(b => !b.passive);
     const fresh = br.filter(b => now - b.ts < 35), last = br.reduce((a, b) => (!a || b.ts > a.ts ? b : a), null);
+    const pas = all.filter(b => b.passive && now - b.ts < 35);
     const who = b => [b.car ? '#' + b.car : '', b.user || ''].filter(Boolean).join(' ') || 'Bridge';   // koneen nimeä ei näytetä
     const ago = s => s < 120 ? Math.round(s) + ' s' : s < 7200 ? Math.round(s / 60) + ' min' : Math.round(s / 3600) + ' h';
     if (!conn || !conn.ok) return conn && conn.seen
@@ -439,7 +456,8 @@
       : { k: 'wait', txt: 'Yhdistetään…', short: 'Yhdistetään…', tip: 'Avataan yhteyttä palvelimeen.' };
     if (!fresh.length) return { k: 'warn', txt: 'Ei dataa Bridgeltä', short: 'Ei Bridgeä',
       tip: 'Yhteys palvelimeen on päällä, mutta yksikään Bridge ei ole lähettänyt 35 sekuntiin: Bridge tai iRacing on kiinni, tai rigillä ei ole nettiä.' +
-        (last ? ` Viimeksi ${who(last)} ${ago(now - last.ts)} sitten.` : ' Tähän kisaan ei ole vielä yhdistetty Bridgeä.') };
+        (last ? ` Viimeksi ${who(last)} ${ago(now - last.ts)} sitten.` : ' Tähän kisaan ei ole vielä yhdistetty Bridgeä.') +
+        (pas.length ? ` Ei kisan sessiossa: ${pas.map(b => who(b) + ' (' + b.passive + ')').join(', ')}.` : '') };
     const list = fresh.map(b => who(b) + (b.lead ? ' (lähettää kentän)' : '')).join(', ');
     if (fresh.every(b => b.ir === false)) return { k: 'warn', txt: 'iRacing kiinni', short: 'iRacing kiinni', tip: `Bridge on käynnissä (${list}), mutta iRacing ei ole auki.` };
     const ss = (st && st.session) || {}, age = ss.ts ? now - ss.ts : null;
