@@ -152,9 +152,12 @@
   /* Ero kahden kenttärivin välillä: {t: sekunnit} tai {l: kierrokset}. a edellä, b takana. */
   function gap(a, b) {
     if (!a || !b) return null;
-    if (a.f2 != null && b.f2 != null && Math.abs(a.prog - b.prog) < 1) return { t: Math.max(0, b.f2 - a.f2) };
-    const L = a.avg3 || a.last || 500;
-    return a.prog - b.prog >= 1 ? { l: Math.floor(a.prog - b.prog) } : { t: (a.prog - b.prog) * L };
+    if (a.prog - b.prog >= 1) return { l: Math.floor(a.prog - b.prog) };
+    /* iRacingin F2Time päivittyy vain ajanottopisteissä: pitin jälkeen se on vanha (ero näkyi 0,0:na tai pitin mittaisena).
+       Käytetään sitä vain, kun se täsmää radan sijainnista laskettuun eroon; muuten ero sijainnista ja kierrosajasta. */
+    const L = a.avg3 || a.last || b.avg3 || b.last || 500, est = Math.max(0, (a.prog - b.prog) * L);
+    if (a.f2 != null && b.f2 != null && !a.onPit && !b.onPit) { const d = b.f2 - a.f2; if (d >= 0 && Math.abs(d - est) < Math.max(2, est * 0.2)) return { t: d } }
+    return { t: est };
   }
   const gapTxt = d => !d ? '' : d.l != null ? `+${d.l} krs` : '+' + d.t.toFixed(1);
   /* Arvioitu kierrosmäärä seuraavaan pittiin: oma auto bensasta, muut edellisen stintin pituudesta. */
