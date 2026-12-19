@@ -166,15 +166,18 @@ let rbT=0;function rebuild(){clearTimeout(rbT);rbT=setTimeout(()=>{
   const laps=Object.values(L||{}).filter(Boolean).map(x=>conv(num,x,cur)).sort((a,b)=>a.n-b.n);
   const us=laps.filter(l=>clean(l)&&l.u).map(l=>l.u);const base=us.length>=5?med(us):null;
   if(base)laps.forEach(l=>{if(l.u)l.us=l.u/base});
-  D.cars[num]={team:r?.team||'#'+num,pos:r?.pos,laps};D.tend=Math.max(D.tend,...laps.map(l=>l.te))}
+  D.cars[num]={team:r?.team||'#'+num,pos:r?.pos,cls:r?.cls,laps};D.tend=Math.max(D.tend,...laps.map(l=>l.te))}
  if(!D.team.length)D.team=Object.keys(D.cars).slice(0,1);
  T=D.tend;if(!car||!D.cars[car])car=D.team.find(c=>D.cars[c])||null;
  if(!rival||!D.cars[rival]){const me=rows.find(x=>x.num==car),ahead=me&&rows.filter(x=>x.cls==me.cls&&x.pos<me.pos).sort((a,b)=>b.pos-a.pos)[0];rival=ahead?.num||Object.keys(D.cars).find(c=>c!=car)||null}
  $('rname').textContent=S.cfg?.name||'';init()},300)}
 function init(){DRV=[...new Set(D.team.flatMap(c=>[...(D.cars[c]?.laps||[]),...(D.extra?.[c]||[])].map(l=>l.d)))];
  $('carsel').innerHTML=D.team.filter(c=>D.cars[c]).map(c=>`<button data-c="${esc(c)}">#${esc(c)}</button>`).join('');
- const opts=Object.keys(D.cars).sort((a,b)=>(D.cars[a].pos||99)-(D.cars[b].pos||99));
- $('rival').innerHTML=opts.map(c=>`<option value="${esc(c)}">${D.cars[c].pos?'P'+D.cars[c].pos+' ':''}#${esc(c)} ${esc(D.cars[c].team)}</option>`).join('');
+ /* vertailuautolista: vakaa järjestys (luokka, numero) eikä sijoitusta tekstissä, ja rakennetaan uudelleen vain kun autot
+    muuttuvat eikä valinnan ollessa auki: muuten mobiilin valintaikkuna hyppii tai sulkeutuu jokaisella päivityksellä */
+ const opts=Object.keys(D.cars).sort((a,b)=>String(D.cars[a].cls||'').localeCompare(String(D.cars[b].cls||''))||(parseInt(a)||0)-(parseInt(b)||0)||a.localeCompare(b));
+ const html=opts.map(c=>`<option value="${esc(c)}">#${esc(c)} ${esc(D.cars[c].team)}${D.cars[c].cls?' · '+esc(D.cars[c].cls):''}</option>`).join(''),rs=$('rival');
+ if(rs.dataset.sig!==html&&document.activeElement!==rs){rs.innerHTML=html;rs.dataset.sig=html}
  $('tsl').max=Math.floor(D.tend);draw()}
 
 /* ---------- laskenta ---------- */
@@ -306,7 +309,7 @@ function draw(){
  $('play').innerHTML=playing?'<svg width="16" height="16" aria-hidden="true"><rect x="3" y="2" width="4" height="12" fill="currentColor"/><rect x="9" y="2" width="4" height="12" fill="currentColor"/></svg>':'<svg width="16" height="16" aria-hidden="true"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg>';
  for(const b of $('carsel').children)b.setAttribute('aria-pressed',b.dataset.c==car);
  for(const b of $('spd').children)b.setAttribute('aria-pressed',+b.dataset.v==speed);
- if(rival)$('rival').value=rival;
+ if(rival&&document.activeElement!==$('rival')&&$('rival').value!==rival)$('rival').value=rival;
  $('vlive').hidden=view!='live';$('vana').hidden=view=='live';$('tl').setAttribute('aria-pressed',view=='live');$('ta').setAttribute('aria-pressed',view!='live');
  if(!car)return;const hasEx=Object.values(D.extra||{}).some(a=>a.length);$('pracBox').hidden=!hasEx;
  if(view=='live')live(teamStats(false));else ana(teamStats(incPrac&&hasEx))}
@@ -314,7 +317,7 @@ function draw(){
 /* ---------- ohjaimet ---------- */
 $('spd').innerHTML=[30,60,240].map(v=>`<button data-v="${v}">${v}×</button>`).join('');
 $('carsel').onclick=e=>{const b=e.target.closest('button');if(b){car=b.dataset.c;dsel=null;draw()}};
-$('rival').onchange=e=>{rival=e.target.value;draw()};
+$('rival').onchange=e=>{rival=e.target.value;e.target.blur();draw()};
 $('spd').onclick=e=>{const b=e.target.closest('button');if(b){speed=+b.dataset.v;draw()}};
 $('play').onclick=()=>{playing=!playing;draw()};
 $('tsl').oninput=e=>{T=+e.target.value;draw()};
