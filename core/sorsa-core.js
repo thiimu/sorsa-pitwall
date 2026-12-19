@@ -361,6 +361,19 @@
   function forget(key) { try { localStorage.setItem('sorsa-recent', JSON.stringify(recent().filter(x => x.key !== key))) } catch (e) {} }
   const linkFor = (path, key) => PUBLIC + path + '#k=' + key;
 
+  /* Turva-auto ja varikon tila. iRacingin caution (SessionFlags) tai Pitwallista merkitty järjestäjän turva-auto (sc.on).
+     Turva-auton alkaessa varikko oletetaan suljetuksi (sarjajärjestäjä ilmoittaa avauksen chatissa, SDK ei näe sitä), kunnes
+     Pitwallissa painetaan "Varikko auki" (pitlane.open, ts uudempi kuin turva-auton alku). */
+  let SC_T0 = null;
+  function pitState(st) {
+    const fl = +((st && st.session && st.session.flags) || 0), scIR = !!(fl & 0xC000), man = !!(st && st.sc && st.sc.on);
+    const sc = scIR || man, pl = (st && st.pitlane) || {};
+    if (sc && SC_T0 == null) SC_T0 = man && !scIR ? (st.sc.ts || Sorsa_now()) : Sorsa_now();
+    if (!sc) SC_T0 = null;
+    const t0 = man && st.sc.ts ? Math.min(SC_T0 || st.sc.ts, st.sc.ts) : SC_T0;
+    const closed = sc ? !(pl.open && (pl.ts || 0) >= (t0 || 0) - 1) : pl.open === false;
+    return { sc, scIR, manual: man, closed, since: t0 };
+  }
   /* Kuskinvaihdon kierros: Bridge 3.15 kirjaa vaihdon kierrokselle 0, koska iRacing antaa vaihdon hetkellä autolle tyhjän
      kierrosmäärän. Automaattisesti kirjatulle vaihdolle, jonka kierros on 0, lasketaan kierros kirjausajasta: radan kellonaika
      sillä hetkellä (session tod ja ts) verrataan kierrosten valmistumisen kellonaikoihin (laps/{auto}/l{n}.tod). */
@@ -471,5 +484,5 @@
     if (dot) { dot.classList.toggle('on', s.k === 'on'); dot.classList.toggle('warn', s.k === 'warn' || s.k === 'wait'); dot.classList.toggle('off', s.k === 'off') }
     if (el) { el.textContent = short ? s.short || s.txt : s.txt; el.title = s.tip || '' }
   }
-  window.Sorsa = { now, fixSwaps, mergeStops, keepField, classColor, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
+  window.Sorsa = { now, pitState, fixSwaps, mergeStops, keepField, classColor, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
 })();

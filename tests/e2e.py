@@ -415,6 +415,20 @@ async def main():
         check(m3 == [74.5, True, 'HV', 'Ei dataa Bridgeltä', True], 'S 3.16-data: pitsx/pitsfuel, vaihdot avaimilla, passiivinen Bridge', str(m3))
         check(fx == ['0Henry,59Ville,121Henry', 'Henry', 'Ville'], 'S kuskinvaihdon kierros 0 korjataan kirjausajasta', str(fx))
         check(ms == [3, 28, 3, 28, 3, 28, 2], 'S pittilista täydennetään pysähdyksistä (pittimäärä ja edellinen stintti)', str(ms))
+        # pittihistoria: kortissa avattava taulukko, kenttälistan klikkaus avaa auton historian, turva-auto + varikko kiinni
+        await pw.evaluate("()=>{document.querySelector('[data-view=race]').click()}"); await pw.wait_for_timeout(500)
+        await pw.evaluate("()=>{const d=document.querySelector('details.phist');d.open=true}"); await pw.wait_for_timeout(500)
+        nph = await pw.evaluate("()=>document.querySelectorAll('details.phist table.ph tbody tr').length")
+        await pw.evaluate("()=>document.querySelector('#field tr[data-hist]').click()"); await pw.wait_for_timeout(400)
+        ch = await pw.evaluate("()=>[document.getElementById('carHist').open,document.getElementById('chBody').innerText.slice(0,200)]")
+        await pw.evaluate("()=>document.getElementById('carHist').close()")
+        check(nph > 0 and ch[0] and ('Pit lane' in ch[1] or 'Ei vielä pittejä' in ch[1]), 'T pittihistoria kortissa ja auton historia kenttälistasta', f'{nph} riviä, {ch[1][:60]!r}')
+        req('PATCH', f'/e/{K2}/d/session', {'flags': 0x4000, 'ts': time.time()}); await pw.wait_for_timeout(1200)
+        a1 = await pw.inner_text('#alerts'); b1 = await pw.inner_text('#plBtn')
+        await pw.click('#plBtn'); await pw.wait_for_timeout(1200)
+        a2 = await pw.inner_text('#alerts'); b2 = await pw.inner_text('#plBtn')
+        check('Varikko kiinni' in a1 and 'KIINNI' in b1 and 'Varikko kiinni' not in a2 and 'auki' in b2, 'T turva-auto: varikko oletetaan kiinni, Varikko auki -painike', f'{b1}/{b2}')
+        req('PATCH', f'/e/{K2}/d/session', {'flags': 0, 'ts': time.time()})
         # Driver Kenttä: oletuksena vain oma luokka, kaikki valittavissa; nopeamman luokan auto takana varoituksena
         dv = await b.new_page(viewport={'width': 1600, 'height': 900}); e8 = []
         dv.on('pageerror', lambda e: e8.append(str(e)[:200]))

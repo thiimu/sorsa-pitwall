@@ -57,6 +57,8 @@
 .vis label{display:flex;gap:10px;align-items:center;padding:6px 0;font-size:16px}.vis input{width:22px;height:22px;min-height:0}
 </style>
 <div class="alerts" id="alerts" hidden></div>
+<div class="scbar" id="scbar" hidden><button class="ghost" id="scBtn" type="button" title="Järjestäjän turva-auto ilman iRacingin cautionia">Turva-auto</button><button class="ghost" id="plBtn" type="button" title="Turva-auton aikana varikko oletetaan suljetuksi, kunnes järjestäjä ilmoittaa sen auki">Varikko</button><span id="scTxt" class="mute"></span></div>
+<style>.scbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 16px}.scbar button[aria-pressed="true"]{border-color:var(--warn);color:var(--warn);font-weight:700}</style>
 <div class="demo" id="demoBar" hidden>Demo: Clicra Endurance, Okayama 29.11.2026, tilanne 2 h 40 min kohdalla. Avaa oma kisa tiimin linkillä tai luo uusi kisa.</div>
 
 <style>
@@ -93,6 +95,7 @@ main[hidden]{display:none}
 .bar i{display:block;height:100%;background:var(--ok);border-radius:5px}
 .bar i.warn{background:var(--warn)}.bar i.bad{background:var(--bad)}
 .barl{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+details.phist{margin-top:8px}details.phist summary{cursor:pointer;font-size:14px;color:var(--mute)}table.ph td,table.ph th{font-size:13px;padding:4px 6px}table.ph input.pnote{width:9em;font-size:12px;padding:2px 4px;margin-left:4px;background:transparent;border:1px solid var(--line,#333);color:inherit;border-radius:4px}
 #evLog td.l,#brList td.l{white-space:normal;overflow-wrap:anywhere}   /* pitkät tapahtumarivit rivittyvät puhelimessa */
 .msg{font-size:14px;font-weight:600}
 .msg.warn{color:var(--warn)}.msg.bad{color:var(--bad)}
@@ -372,6 +375,7 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
     <div class="grid2"><label class="fld">Incident-raja<input id="incLim" inputmode="numeric" placeholder="ei rajaa"></label>
     <label class="fld">Fast repairit<input id="frLim" inputmode="numeric" placeholder="rajaton"></label>
     <label class="fld">Turva-auto<select id="scOn"><option value="false">ei käytössä</option><option value="true">käytössä</option></select></label>
+    <label class="fld" title="Bensan kulutus turva-auton aikana suhteessa normaaliin: bensavaroitus varikon ollessa kiinni">Kulutus turva-auton aikana (%)<input id="scFuel" inputmode="numeric" placeholder="60"></label>
     <label class="fld">Kuskinvaihtojen kirjaus<select id="swMode"><option value="">kisatyypin mukaan</option><option value="manual">käsin Pitwallista</option><option value="auto">automaattisesti iRacingista</option></select></label></div>
     <label class="fld" style="margin-top:8px">Muistutus kuskinvaihtoon<input id="swapNote" placeholder="esim. Muista ilmoittaa vaihto myös RacePalmiin."></label>
   </div>
@@ -415,12 +419,17 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
   <div class="dlgb"><button class="ghost" id="newCancel">Peruuta</button><button class="swap" id="newOk">Luo kisa</button></div>
 </dialog>
 
+<dialog id="carHist" class="start" style="max-width:min(1000px,96vw);width:96vw">
+  <h2 id="chTitle" style="margin-top:0"></h2>
+  <div id="chBody"></div>
+  <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="ghost" id="chClose" type="button">Sulje</button></div>
+</dialog>
 <dialog id="repDlg" class="start" style="max-width:min(1100px,96vw);width:96vw">
   <h2>Kisaraportti</h2>
   <p class="mute" style="margin:0 0 10px;font-size:14px">Tiimin autot. Keskiarvot ovat mediaaneja kaikista kierroksista paitsi pittien sisään- ja ulostulokierroksista.</p>
   <div id="repBody"></div>
   <div id="repSaved"></div>
-  <div class="dlgb"><button class="ghost" id="repCsvL">Lataa kierrokset (CSV)</button><button class="ghost" id="repCsvP">Lataa pitit (CSV)</button><button class="swap" id="repClose">Sulje</button></div>
+  <div class="dlgb"><button class="ghost" id="repCsvL">Lataa kierrokset (CSV)</button><button class="ghost" id="repCsvP">Lataa pitit (CSV)</button><button class="ghost" id="repCsvA">Kaikkien autojen pitit (CSV)</button><button class="swap" id="repClose">Sulje</button></div>
 </dialog>
 <style>#repBody table{width:100%;border-collapse:collapse;margin:6px 0 16px;font-size:14px}#repBody th,#repBody td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}#repBody th{color:var(--mute);font-weight:500}#repBody .l{text-align:left}#repBody h3{margin:14px 0 2px;font-size:20px}</style>
 <dialog id="shareDlg" class="start">
@@ -758,13 +767,19 @@ function renderAlerts(){
     const rows=S.field?.rows||[],me=rows.find(x=>String(x.num)===String(num));
     if(me){const cl=rows.filter(x=>x.cls===me.cls),k=cl.indexOf(me);[[cl[k-1],'edellä'],[cl[k+1],'takana']].forEach(([x,l])=>{if(x&&x.onPit)out.push([1,'info',`#${num}: ${l} oleva #${x.num} varikolla`])})}
   });
+  // turva-auto ja varikon tila (myös järjestäjän turva-auto ja suljettu varikko Pitwallista merkittynä)
+  const PS=Sorsa.pitState(S);scUI(PS);
+  if(PS.sc&&PS.closed)Object.keys(S.config?.cars||{}).forEach(num=>{const c=S.cars?.[num]||{},fpl=Sorsa.fuelPerLap(S,num,S.config.cars[num].fpl),f=R().scFuel||0.6;
+    if(c.fuel==null||!fpl)return;const n=c.fuel/(fpl*f);
+    if(n<1.5){out.push([3,'bad',`Varikko kiinni: #${num} bensa riittää vain ${Sorsa.dec(n,1)} krs turva-auton vauhdilla, emergency pit?`]);autoSend(num,'emg','EMERGENCY PIT?')}
+    else out.push([2,'warn',`Varikko kiinni: #${num} bensa riittää ${Sorsa.dec(n,1)} krs turva-auton vauhdilla`])});
   // turva-auto: pitti kannattaa, jos pitti-ikkuna on auki (pit lane loss pienenee)
-  const fl=+(S.session?.flags||0);if(R().safetyCar&&(fl&0xC000))Object.keys(S.config?.cars||{}).forEach(num=>{const r=rotation(num),T=timing(num),cp=carP(num),w=Sorsa.pitWindow(S,num,{fpl:cp.fpl,lt:cp.lt,remain:T.remain,tank:cp.tank,consLeft:r.lc-r.cons,totLeft:r.lt-(r.tot[r.cur]||0)}),lap=S.cars[num]?.laps||0;
+  if(R().safetyCar&&PS.sc&&!PS.closed)Object.keys(S.config?.cars||{}).forEach(num=>{const r=rotation(num),T=timing(num),cp=carP(num),w=Sorsa.pitWindow(S,num,{fpl:cp.fpl,lt:cp.lt,remain:T.remain,tank:cp.tank,consLeft:r.lc-r.cons,totLeft:r.lt-(r.tot[r.cur]||0)}),lap=S.cars[num]?.laps||0;
     if(w&&!w.finish){if(lap<w.earliest){out.push([2,'warn',`Turva-auto: #${num} pitti-ikkuna aukeaa vasta ${w.earliest-lap} krs päästä`]);return}
       const k=scStops(num);
       if(k.now>k.later)out.push([2,'warn',`Turva-auto: #${num} älä pittaa: pitti nyt lisäisi pysähdyksen (${k.now} vs ${k.later} pittiä maaliin)`]);
       else{out.push([3,'bad',`Turva-auto: #${num} pittaa nyt: pittien määrä ei kasva (${k.now} maaliin), ikkuna krs ${w.earliest}–${w.latest}${AUTOMSG?' · kuskille lähetetty BOX':''}`]);autoSend(num,'sc','TURVA-AUTO: BOX')}}});
-  if(!(fl&0xC000))delete AUTOSENT.sc;
+  if(!PS.sc){delete AUTOSENT.sc;delete AUTOSENT.emg}
   // kilpailija pittasi: edellä tai takana oleva meni pittiin (näkyy minuutin)
   const nowS=Sorsa.now(),rows=S.field?.rows||[];Object.keys(S.config?.cars||{}).forEach(num=>{const me=rows.find(x=>String(x.num)===num);if(!me)return;const cl=rows.filter(x=>x.cls===me.cls),i=cl.indexOf(me);
     [[cl[i-1],'Edellä'],[cl[i+1],'Takana']].forEach(([x,w])=>{if(!x)return;const was=PITSEEN[x.num];if(x.onPit&&!was)PITFLASH[x.num]={t:nowS,w,for:num};PITSEEN[x.num]=x.onPit;
@@ -892,7 +907,7 @@ function render(){
     $('sky').textContent=(ss.sky||'--')+(w>1?` · ${WET[w]||''}${tr}`:'')+(nw?` · ${nw} sadekumeilla`:'')}
   $('rtcBox').hidden=!Sorsa.isOnline(S.config);if(!$('rtcBox').hidden)$('rtc').textContent=new Date(Sorsa.now()*1000).toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'});
   const nums=Object.keys(S.config?.cars||{});
-  if(vis('cars'))$('cars').innerHTML=nums.map(num=>carCard(num,now)).join('')||'<p class="mute">Lisää omat autot Asetuksista.</p>';
+  if(vis('cars')&&!document.activeElement?.matches?.('.pnote'))$('cars').innerHTML=nums.map(num=>carCard(num,now)).join('')||'<p class="mute">Lisää omat autot Asetuksista.</p>';
   if(vis('rot'))$('rot').innerHTML=nums.map(rotCard).join('');
   if(vis('field'))renderField();if(vis('map'))renderMap();if(vis('fc')||vis('dw'))renderWear();if(vis('laps'))renderLaps();if(vis('pits'))renderPits();if(vis('events'))renderEvents();renderPlan();renderAlerts();
 }
@@ -935,6 +950,7 @@ function carCard(num,now){
   </div>
   ${pwLine(num,r)}
   <div class="src" style="font-size:13px;color:var(--ink)">${rivals(num)}</div>
+  <details class="phist" data-ph="${esc(num)}" ${PHOPEN.has(String(num))?'open':''}><summary>Pittihistoria (${pitRows(num).length})</summary>${PHOPEN.has(String(num))?pitHistHTML(num,true):''}</details>
   <div class="src ${age>15?'stale':''}">${c.ts?`Lähde: ${esc(c.src||'silta')} · päivitetty ${age<90?Math.round(age)+' s':Math.round(age/60)+' min'} sitten`:'Ei dataa sillalta'}</div>
  </article>`;
 }
@@ -958,6 +974,46 @@ function rotCard(num){
     const fg=pm?.m?.fatigue?.[d],fgT=fg&&fg.sig&&fg.perHour>0.3?`<br><span class="mute" style="font-size:12px;color:var(--warn)" title="Kuskin vauhti hiipuu vuoron aikana, kun bensa, renkaat ja radan lämpö on huomioitu">hiipuu +${Sorsa.dec(fg.perHour,1)} s/h</span>`:'';
     return`<tr class="${d===r.cur?'cur':''}"><td class="l"><b>${esc(d)}</b>${fgT}</td><td class="l"><div style="display:flex;gap:6px;align-items:center"><div class="bar" style="flex:1;min-width:40px;max-width:120px"><i class="${p>=100?'bad':p>=85?'warn':''}" style="width:${p}%"></i></div><span>${v}${isFinite(r.lt)?'/'+r.lt:''}</span></div></td><td class="${x&&x.best===topB?'hi':''}">${x?fmtLap(x.best):'–'}</td><td>${x?fmtLap(x.avg3):'–'}</td><td class="${x&&x.avg===topA?'hi':''}">${x?fmtLap(x.avg):'–'}</td><td>${adj?fmtLap(adj):'–'}</td><td>${x&&x.fuel?Sorsa.dec(x.fuel,2):'–'}</td></tr>`}).join('')}</tbody></table></div></div>`;
 }
+/* ---------- pittihistoria (oma auto kortissa, muut autot dialogissa) ---------- */
+const PHOPEN=new Set((()=>{try{return JSON.parse(localStorage.getItem('pw-phopen')||'[]')}catch(e){return[]}})());
+function hhmm(tod){return tod==null?'':fmtHMS(((tod%86400)+86400)%86400).slice(0,-3)}
+function irlOf(ts){return ts?new Date(ts*1000).toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'}):''}
+/* Yksi rivi per pitti: pitit (omat autot: tankkaus ja renkaat mitattu) + pysähdykset (pit lane, ruutu, menetys) + kuskinvaihdot. */
+function pitRows(num){
+  const own=!!S.config?.cars?.[num],P=Object.values(S.pits?.[num]||{}).filter(e=>e&&e.lap!=null),St=Object.values(S.stops?.[num]||{}).filter(e=>e&&e.lap!=null);
+  const laps=[...new Set([...P.map(e=>e.lap),...St.map(e=>e.lap)])].sort((a,b)=>a-b),used=new Set(),out=[];
+  for(const L of laps){if(used.has(L))continue;
+    const e=P.find(x=>Math.abs(x.lap-L)<=1&&!used.has(x.lap)),sp=St.find(x=>Math.abs(x.lap-(e?e.lap:L))<=1&&!used.has('s'+x.lap));
+    const lap=e?e.lap:L;used.add(lap);if(e)used.add(e.lap);if(sp){used.add(sp.lap);used.add('s'+sp.lap)}
+    out.push({lap,e,sp})}
+  out.sort((a,b)=>a.lap-b.lap);
+  const sw=own?swapsOf(num):[],fr=(S.field?.rows||[]).find(r=>String(r.num)===String(num)),fpl=own?Sorsa.fuelPerLap(S,num,S.config.cars[num].fpl):null;
+  const cal=pitCal(),tank=(own?carP(num).tank:null)||Object.values(S.config?.cars||{})[0]?.tank||100;
+  let prev=0;return out.map(x=>{const st=x.e?.stintLaps>0?x.e.stintLaps:x.lap-prev;prev=x.lap;
+    const dOut=own?Sorsa.driverAt(sw,x.lap-1,''):'',dIn=own?Sorsa.driverAt(sw,x.lap,''):'';
+    let fuel=x.e?.fuelAdded??null,ty=x.e?changedAt(num,x.e):null,guess=false;
+    if(fuel==null&&x.sp?.stall>0){const fp=fpl||(Object.values(S.cars||{}).map(c=>c.fpl).filter(Boolean)[0]),g=guessStop(x.sp.stall,fp&&st>0?Math.min(tank,st*fp):null,tank,cal);if(g){fuel=g.f;if(!ty||!ty.length)ty=g.n;guess=true}}
+    const note=S.pitnote?.[num]?.['l'+x.lap]?.t||'';
+    const tags=[dOut&&dIn&&dOut!==dIn?'kuskinvaihto':'',fuel!=null&&fuel<12&&!guess?'splash':'',x.e?.synth?'täydennetty':''].filter(Boolean);
+    return{lap:x.lap,tod:x.e?.tod??x.sp?.tod,ts:x.e?.ts??x.sp?.ts,dOut,dIn,lane:x.sp?.pitroad,stall:x.sp?.stall,loss:x.sp?.loss,fuel,ty,guess,stint:st,avg:x.e?.avgLap,note,tags}})}
+function pitHistHTML(num,own){
+  const R=pitRows(num),fr=(S.field?.rows||[]).find(r=>String(r.num)===String(num));
+  if(!R.length)return`<p class="mute" style="margin:6px 0;font-size:13px">Ei vielä pittejä.</p>`;
+  const avg=a=>{const v=a.filter(x=>x!=null&&isFinite(x));return v.length?v.reduce((p,q)=>p+q,0)/v.length:null},D=(v,n=0)=>v==null?'–':Sorsa.dec(v,n);
+  const tyTxt=t=>t==null?'–':Array.isArray(t)?(t.length===4?'4':t.length?t.join(' '):'–'):(t?t+' (~)':'–');
+  const now=fr?.onPit?`<div class="msg warn" style="margin:6px 0">Pitissä nyt${fr.pitT!=null?' '+Math.round(fr.pitT)+' s':''}</div>`:'';
+  return now+`<div class="scroll"><table class="t ph"><thead><tr><th>Krs</th><th>Kello</th>${own?'<th class="l">Kuski ulos → sisään</th>':''}<th>Pit lane</th><th>Ruudussa</th><th>Menetys</th><th>Bensa</th><th>Renkaat</th><th>Stintti</th><th>Ka</th><th class="l">Merkinnät</th></tr></thead><tbody>${R.map(r=>`<tr><td>${r.lap}</td><td>${hhmm(r.tod)}${r.ts?`<br><small class="mute">irl ${irlOf(r.ts)}</small>`:''}</td>${own?`<td class="l">${r.dOut&&r.dIn&&r.dOut!==r.dIn?esc(r.dOut)+' → <b>'+esc(r.dIn)+'</b>':esc(r.dIn||'–')}</td>`:''}<td>${D(r.lane,1)}</td><td>${D(r.stall,1)}</td><td>${D(r.loss,1)}</td><td>${r.fuel==null?'–':(r.guess?'~':'+')+D(r.fuel,1)+' l'}</td><td>${tyTxt(r.ty)}</td><td>${D(r.stint)} krs</td><td>${r.avg?fmtLap(r.avg):'–'}</td><td class="l">${esc(r.tags.join(', '))}${own?`<input class="pnote" data-pnote="${esc(num)}" data-lap="${r.lap}" value="${esc(r.note)}" placeholder="huomio…" aria-label="Huomio kierroksen ${r.lap} pitistä">`:esc(r.note)}</td></tr>`).join('')}</tbody>
+  <tfoot><tr><td colspan="${own?3:2}" class="l"><b>${R.length} pittiä</b></td><td>${D(R.reduce((a,r)=>a+(r.lane||0),0),0)} s</td><td>ka ${D(avg(R.map(r=>r.stall)),1)}</td><td>ka ${D(avg(R.map(r=>r.loss)),1)}</td><td></td><td></td><td>ka ${D(avg(R.map(r=>r.stint)),1)}</td><td></td><td></td></tr></tfoot></table></div>`}
+/* muut autot: auton klikkaus Kenttä-listassa avaa historian ja luokan keskiarvot */
+function openCarHist(num){
+  const fr=(S.field?.rows||[]).find(r=>String(r.num)===String(num))||{},own=!!S.config?.cars?.[num];
+  const cls=(S.field?.rows||[]).filter(r=>r.cls===fr.cls),avg=a=>{const v=a.filter(x=>x!=null&&isFinite(x));return v.length?v.reduce((p,q)=>p+q,0)/v.length:null};
+  const cr=cls.map(r=>pitRows(r.num)),flat=cr.flat();
+  $('chTitle').textContent=`#${num} ${fr.team||S.config?.cars?.[num]?.crew||''}`;
+  $('chBody').innerHTML=pitHistHTML(num,own)+`<p class="mute" style="font-size:13px;margin:8px 0 0">Luokka ${esc(fr.cls||'')} (${cls.length} autoa): ka stintti ${Sorsa.dec(avg(flat.map(r=>r.stint)),1)} krs · ka pit lane ${Sorsa.dec(avg(flat.map(r=>r.lane)),1)} s · ka ruudussa ${Sorsa.dec(avg(flat.map(r=>r.stall)),1)} s · ka menetys ${Sorsa.dec(avg(flat.map(r=>r.loss)),1)} s. ${own?'':'Tankkaus ja renkaat (~) on päätelty ruutuajasta.'}${fr.pitsMin?' Pittimäärä vähintään tämä: Bridge ei nähnyt kisan alkua.':''}</p>`;
+  $('carHist').showModal()}
+document.addEventListener('change',async e=>{const i=e.target.closest('[data-pnote]');if(!i)return;const num=i.dataset.pnote,lap=i.dataset.lap,t=i.value.trim();
+  try{await save(`pitnote/${num}/l${lap}`,t?{t,ts:Sorsa.now()}:null)}catch(x){}});
 function renderField(){
   const rows=S.field?.rows||[], own=new Set(Object.keys(S.config?.cars||{}));
   const classes=['Kaikki',...[...new Set(rows.map(r=>r.cls))]];
@@ -966,11 +1022,11 @@ function renderField(){
   if(!race)rs.forEach((r,i)=>r.pos=i+1);
   let list=cls==='Kaikki'?rs:rs.filter(r=>r.cls===cls);
   const byCls={};rs.forEach(r=>(byCls[r.cls]=byCls[r.cls]||[]).push(r));
-  const diff=(a,b)=>{if(!a||!b)return null;const dl=a.laps-b.laps;if(a.f2!=null&&b.f2!=null&&Math.abs(a.prog-b.prog)<1)return{t:Math.max(0,b.f2-a.f2)};const L=a.avg3||a.last||500;return a.prog-b.prog>=1?{l:Math.floor(a.prog-b.prog)}:{t:(a.prog-b.prog)*L}};
+  const diff=(a,b)=>Sorsa.gap(a,b),diff0=(a,b)=>{if(!a||!b)return null;const dl=a.laps-b.laps;if(a.f2!=null&&b.f2!=null&&Math.abs(a.prog-b.prog)<1)return{t:Math.max(0,b.f2-a.f2)};const L=a.avg3||a.last||500;return a.prog-b.prog>=1?{l:Math.floor(a.prog-b.prog)}:{t:(a.prog-b.prog)*L}};
   const g=d=>!d?'':d.b!=null?'+'+d.b.toFixed(3):d.l!=null?`+${d.l} krs`:'+'+d.t.toFixed(1);
   const bd=(a,b)=>a?.best&&b?.best?{b:b.best-a.best}:null;
   $('field').innerHTML=list.map((r,i)=>{const cl=byCls[r.cls],k=cl.indexOf(r),gap=k?(race?diff(cl[0],r):bd(cl[0],r)):null,int=k?(race?diff(cl[k-1],r):bd(cl[k-1],r)):null;
-    return`<tr class="${own.has(String(r.num))?'own':''}"><td class="n">${cls==='Kaikki'?r.pos:i+1}<span class="mute" style="font-size:11px"> ${cls==='Kaikki'?'P'+(k+1):''}</span></td><td><span class="chip">${esc(r.cls)}</span></td><td class="l n">${esc(r.num)}</td><td class="l">${esc(r.team)}${r.wet?' <span class="chip" title="Sadekumit" style="background:var(--d0,#6fb8ff);color:#111">SADE</span>':''}</td><td class="l">${esc(own.has(String(r.num))?rotation(String(r.num)).cur:(r.driver||''))}</td><td>${r.laps}</td><td>${g(gap)}</td><td>${g(int)}</td><td>${Sorsa.lap(r.last)}</td><td>${Sorsa.lap(r.avg3)}</td><td>${Sorsa.lap(r.best)}</td><td>${r.pits!=null?(r.pitsMin?'≥':'')+r.pits:''}</td><td>${r.prevStint??'–'}</td><td><b>${r.stint??''}</b></td><td>${pitIn(r)}</td></tr>`}).join('');
+    return`<tr class="${own.has(String(r.num))?'own':''}" data-hist="${esc(r.num)}" style="cursor:pointer" title="Pitti- ja stinttihistoria"><td class="n">${cls==='Kaikki'?r.pos:i+1}<span class="mute" style="font-size:11px"> ${cls==='Kaikki'?'P'+(k+1):''}</span></td><td><span class="chip">${esc(r.cls)}</span></td><td class="l n">${esc(r.num)}</td><td class="l">${esc(r.team)}${r.wet?' <span class="chip" title="Sadekumit" style="background:var(--d0,#6fb8ff);color:#111">SADE</span>':''}</td><td class="l">${esc(own.has(String(r.num))?rotation(String(r.num)).cur:(r.driver||''))}</td><td>${r.laps}</td><td>${g(gap)}</td><td>${g(int)}</td><td>${Sorsa.lap(r.last)}</td><td>${Sorsa.lap(r.avg3)}</td><td>${Sorsa.lap(r.best)}</td><td>${r.pits!=null?(r.pitsMin?'≥':'')+r.pits:''}</td><td>${r.prevStint??'–'}</td><td><b>${r.stint??''}</b></td><td>${pitIn(r)}</td></tr>`}).join('');
 }
 
 /* ---------- tapahtumat ---------- */
@@ -999,9 +1055,14 @@ function reportHTML(){
       return`<tr><td class="l">${i+1}</td><td class="l">${esc(ds.join(', ')||'–')}</td><td>${s.from}–${s.to}</td><td>${s.rs.length}</td><td>${Sorsa.lap(med(t))}</td><td>${Sorsa.lap(t.length?Math.min(...t):null)}</td><td>${f.length?Sorsa.dec(med(f),3):'–'}</td></tr>`}).join('')}</table>
     ${r.stops.length?`<table><tr><th>Pitti krs</th><th>Pit lane s</th><th>Paikallaan s</th><th>Menetys s</th><th class="l">Renkaat</th><th>Bensaa l</th></tr>${r.stops.map(s=>{const p=r.pits.find(x=>x.lap===s.lap||x.lap===s.lap-1)||{};return`<tr><td>${s.lap}</td><td>${s.pitroad!=null?Sorsa.dec(s.pitroad,1):'–'}</td><td>${s.stall!=null?Sorsa.dec(s.stall,1):'–'}</td><td>${s.loss!=null?Sorsa.dec(s.loss,1):'–'}</td><td class="l">${esc((p.lap!=null?changedAt(num,p):[]).join(' ')||'–')}</td><td>${p.fuelAdded!=null?Sorsa.dec(p.fuelAdded,1):'–'}</td></tr>`}).join('')}</table>`:''}`}).join('')||'<p class="mute">Tiimin autot valitaan Asetuksista.</p>';
 }
-function renderReport(){$('repBody').innerHTML=reportHTML();savedReports()
+function renderReport(){$('repBody').innerHTML=reportHTML()+allCarsHTML();savedReports()
 }
 function csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>v==null?'':typeof v==='number'?String(v).replace('.',','):/[;"\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v)).join(';')).join('\r\n')}
+/* Kaikki autot: pitit ja stintit luokittain (kenttädata; muiden tankkaus ja renkaat päätelty ruutuajasta) */
+function allCarsHTML(){const rows=(S.field?.rows||[]),by={};rows.forEach(r=>(by[r.cls]=by[r.cls]||[]).push(r));
+  const avg=a=>{const v=a.filter(x=>x!=null&&isFinite(x));return v.length?v.reduce((p,q)=>p+q,0)/v.length:null},D=(v,n=1)=>v==null?'–':Sorsa.dec(v,n);
+  const body=Object.entries(by).map(([c,rs])=>rs.map(r=>{const R=pitRows(r.num);return`<tr data-hist="${esc(r.num)}" style="cursor:pointer"><td class="l">${esc(c)}</td><td class="l">#${esc(r.num)} ${esc(r.team||'')}</td><td>${r.laps??''}</td><td>${(r.pitsMin?'≥':'')+R.length}</td><td>${D(avg(R.map(x=>x.stint)))}</td><td>${D(avg(R.map(x=>x.lane)))}</td><td>${D(avg(R.map(x=>x.stall)))}</td><td>${D(avg(R.map(x=>x.loss)))}</td></tr>`}).join('')).join('');
+  return rows.length?`<h3>Kaikki autot: pitit ja stintit</h3><div class="mute" style="font-size:13px">Klikkaa autoa: pitti- ja stinttihistoria.</div><div class="scroll"><table><tr><th class="l">Luokka</th><th class="l">Auto</th><th>Krs</th><th>Pittejä</th><th>Ka stintti</th><th>Ka pit lane s</th><th>Ka ruudussa s</th><th>Ka menetys s</th></tr>${body}</table></div>`:''}
 function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 const repName=k=>`${Sorsa.slugify(S.config?.name||'kisa')}-${k}-${new Date().toISOString().slice(0,10)}.csv`;
 /* Automaattinen raportti: kun kisa päättyy (iRacingin ruutulippu tai aika loppu), raportti tallentuu kisan tietoihin kerran (reports/...). */
@@ -1017,7 +1078,15 @@ function cleanHTML(h){const d=new DOMParser().parseFromString(String(h),'text/ht
 function savedReports(){if(!KEY){$('repSaved').innerHTML='';return}Sorsa.get('reports').then(R=>{const ks=Object.keys(R||{}).sort().reverse();
   $('repSaved').innerHTML=ks.length?'<h3 style="margin:14px 0 4px">Tallennetut raportit</h3>'+ks.map(k=>`<button class="ghost" data-rep="${esc(k)}" style="margin:0 6px 6px 0">${esc(R[k].name||'')} ${esc(k)}</button>`).join(''):'';
   $('repSaved').querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>{$('repBody').innerHTML=`<p class="mute">Tallennettu raportti ${esc(b.dataset.rep)} (${esc(R[b.dataset.rep].track||'')}).</p>`+cleanHTML(R[b.dataset.rep].html||'')})}).catch(()=>{})}
-$('repBtn').onclick=()=>{renderReport();$('repDlg').showModal()};$('repClose').onclick=()=>$('repDlg').close();
+$('repBtn').onclick=()=>{renderReport();$('repDlg').showModal()};
+$('chClose').onclick=()=>$('carHist').close();
+$('repCsvA').onclick=()=>{const out=[['auto','tiimi','luokka','kierros','pitlane_s','ruudussa_s','menetys_s','stintin_krs','bensaa_l','paatelty','renkaat']];
+  (S.field?.rows||[]).forEach(r=>pitRows(r.num).forEach(x=>out.push([r.num,r.team||'',r.cls||'',x.lap,x.lane??'',x.stall??'',x.loss??'',x.stint??'',x.fuel!=null?x.fuel.toFixed(1):'',x.guess?1:0,Array.isArray(x.ty)?x.ty.join(' '):(x.ty??'')])));
+  download(repName('kaikki-pitit'),out.map(r=>r.map(v=>/[;"\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v).join(';')).join('\n'))};
+document.addEventListener('click',e=>{const tr=e.target.closest('[data-hist]');if(tr&&!e.target.closest('button,input,a'))openCarHist(tr.dataset.hist)});
+document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches||!d.matches('details.phist'))return;const n=d.dataset.ph;
+  if(d.open){PHOPEN.add(n);if(!d.querySelector('table,p'))d.insertAdjacentHTML('beforeend',pitHistHTML(n,true))}else PHOPEN.delete(n);
+  try{localStorage.setItem('pw-phopen',JSON.stringify([...PHOPEN]))}catch(x){}},true);$('repClose').onclick=()=>$('repDlg').close();
 $('repCsvL').onclick=()=>{const out=[['auto','kierros','aika_s','kuski','bensa_l','rata_c','pittikierros']];Object.keys(S.config?.cars||{}).forEach(num=>report(num).rows.forEach(r=>out.push([num,r.n,r.t,r.drv,r.fuel,r.tt,r.pit?1:0])));download(repName('kierrokset'),csv(out))};
 $('repCsvP').onclick=()=>{const out=[['auto','kierros','pitlane_s','paikallaan_s','menetys_s','renkaat','bensaa_l','stintin_krs','stintin_mediaani_s']];Object.keys(S.config?.cars||{}).forEach(num=>{const r=report(num);r.stops.forEach(s=>{const p=r.pits.find(x=>x.lap===s.lap||x.lap===s.lap-1)||{};out.push([num,s.lap,s.pitroad,s.stall,s.loss,(p.lap!=null?changedAt(num,p):[]).join(' '),p.fuelAdded,p.stintLaps,p.avgLap])})});download(repName('pitit'),csv(out))};
 
@@ -1031,6 +1100,12 @@ const MSGQ=['BOX THIS LAP','BOX NEXT LAP','PUSH','HOLD','SÄÄSTÄ BENSAA','KUSK
 document.addEventListener('click',e=>{const b=e.target.closest('[data-msg]');if(b){msgCar=b.dataset.msg;$('msgTitle').textContent=`Viesti kuskille #${msgCar}`;$('msgTxt').value='';
   $('msgQuick').innerHTML=MSGQ.map(t=>`<button class="ghost" data-mq="${esc(t)}">${esc(t)}</button>`).join('');$('msgDlg').showModal();return}
   const q=e.target.closest('[data-mq]');if(q){sendMsg(q.dataset.mq)}});
+function scUI(PS){const bar=$('scbar');if(!bar)return;bar.hidden=!KEY||demoOn||!isRace();
+  $('scBtn').setAttribute('aria-pressed',!!PS.manual);$('scBtn').textContent=PS.manual?'Turva-auto: PÄÄLLÄ (merkitty)':'Turva-auto';
+  $('plBtn').setAttribute('aria-pressed',!!PS.closed);$('plBtn').textContent=PS.closed?'Varikko: KIINNI':'Varikko: auki';
+  $('scTxt').textContent=PS.scIR?'iRacingin turva-auto päällä':PS.manual?'järjestäjän turva-auto':''}
+$('scBtn').onclick=()=>{const on=!(S.sc&&S.sc.on),v={on,ts:Sorsa.now()};S.sc=v;save('sc',v);renderAlerts()};
+$('plBtn').onclick=()=>{const PS=Sorsa.pitState(S),v={open:PS.closed,ts:Sorsa.now()};S.pitlane=v;save('pitlane',v);renderAlerts()};
 /* Automaattiviestit kuskinäkymään (Kisa-valikko, tämä selain): turva-auto ja pitti-ikkuna auki → BOX. Kerran jaksoa kohden, ei tuoreen käsin lähetetyn viestin päälle. */
 function autoSend(num,kind,t){if(!AUTOMSG||!KEY||demoOn)return;const S0=AUTOSENT[kind]=AUTOSENT[kind]||{};if(S0[num])return;S0[num]=1;
   const m=S.msg?.[num],now=Sorsa.now();if(m&&m.t&&!m.auto&&now-(m.ts||0)<60)return;
@@ -1078,7 +1153,7 @@ function fillCfg(cfg){
   $('cfgCars').insertAdjacentHTML('beforeend',`<datalist id="dl-models">${modelNames().map(m=>`<option value="${esc(m)}">`).join('')}</datalist>`);
   $('clsSrc').value=r.classes?.source||'iracing';$('clsRows').innerHTML=(r.classes?.list||[]).map(clsRow).join('');
   $('limUnit').value=r.drivers?.unit||'laps';$('limRows').innerHTML=(r.drivers?.limits||[]).map(limRow).join('');
-  $('incLim').value=r.incidentLimit??'';{const il=S.session?.incLim;$('incLim').placeholder=il>0?'iRacing: '+il:il===0?'iRacing: rajaton':'ei rajaa';$('incLim').title=il>0?'iRacingin palvelimen raja ('+il+') on käytössä; tämä kenttä on varalla, kun Bridge ei ole yhteydessä':il===0?'iRacingin palvelimella ei ole rajaa; tämä raja (esim. sarjan sääntö) on käytössä':''}$('frLim').value=r.fastRepairs??'';$('scOn').value=String(!!r.safetyCar);$('swapNote').value=r.swapNote||'';$('swMode').value=(cfg?.rules||{}).swapMode||'';
+  $('scFuel').value=r.scFuel?Math.round(r.scFuel*100):'';$('incLim').value=r.incidentLimit??'';{const il=S.session?.incLim;$('incLim').placeholder=il>0?'iRacing: '+il:il===0?'iRacing: rajaton':'ei rajaa';$('incLim').title=il>0?'iRacingin palvelimen raja ('+il+') on käytössä; tämä kenttä on varalla, kun Bridge ei ole yhteydessä':il===0?'iRacingin palvelimella ei ole rajaa; tämä raja (esim. sarjan sääntö) on käytössä':''}$('frLim').value=r.fastRepairs??'';$('scOn').value=String(!!r.safetyCar);$('swapNote').value=r.swapNote||'';$('swMode').value=(cfg?.rules||{}).swapMode||'';
   $('usLim').value=Sorsa.dec(r.coach.usLimit);$('pushD').value=Sorsa.dec(r.coach.pushDelta);
   $('cfgFc').value=(cfg?.forecast||[]).map(x=>x.join(' ')).join('\n');$('cfgMsg').textContent='';
 }
@@ -1089,7 +1164,7 @@ function readCfg(){
   const limits=[...$('limRows').querySelectorAll('.rrow')].map(el=>{const v=n=>el.querySelector(`[name=${n}]`).value;return{drivers:intOrNull(v('drv'))||0,cons:N(v('cons')),total:N(v('total'))}});
   const forecast=$('cfgFc').value.split('\n').map(l=>l.trim().split(/[\s;]+/)).filter(a=>a.length>=2&&/^\d{1,2}:\d{2}$/.test(a[0])&&N(a[1])!=null).map(a=>[a[0],N(a[1])]);
   const old=Sorsa.rulesOf(S.config);
-  const rules={...old,classes:{source:$('clsSrc').value,list},drivers:{unit:$('limUnit').value,limits},incidentLimit:intOrNull($('incLim').value),fastRepairs:intOrNull($('frLim').value),safetyCar:$('scOn').value==='true',swapNote:$('swapNote').value.trim(),swapMode:$('swMode').value||undefined,coach:{usLimit:N($('usLim').value)??1.10,pushDelta:N($('pushD').value)??0.25}};
+  const rules={...old,classes:{source:$('clsSrc').value,list},drivers:{unit:$('limUnit').value,limits},incidentLimit:intOrNull($('incLim').value),fastRepairs:intOrNull($('frLim').value),safetyCar:$('scOn').value==='true',scFuel:(v=>v>0&&v<=100?v/100:undefined)(parseFloat($('scFuel').value)),swapNote:$('swapNote').value.trim(),swapMode:$('swMode').value||undefined,coach:{usLimit:N($('usLim').value)??1.10,pushDelta:N($('pushD').value)??0.25}};
   return{...(S.config||{}),name:$('cfgName').value.trim(),type:$('cfgType').value,raceLen:parseHM($('cfgLen').value),start:(v=>/^\d{1,2}[:.]\d{2}$/.test(v)?v.replace('.',':').padStart(5,'0'):null)($('cfgStart').value.trim()),startReal:(v=>/^\d{1,2}[:.]\d{2}$/.test(v)?v.replace('.',':').padStart(5,'0'):null)($('cfgStartReal').value.trim()),cars,rules,forecast,pitcal:S.config?.pitcal||{}};
 }
 $('cfgBtn').onclick=()=>{fillCfg(S.config||{});$('cfg').showModal()};

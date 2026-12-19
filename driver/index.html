@@ -85,6 +85,7 @@ body.field .msg{font-size:2.2em;top:12vh}
 @media (max-width:800px){body{overflow:auto}main{grid-template-columns:1fr;grid-template-rows:none;flex:none}html,body{height:auto}.gaps,.laps{grid-column:span 1;grid-template-columns:1fr}.empty{grid-column:span 1}}
 #ltxt{display:inline-block;width:11.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}   /* kiinteä leveys: kello ei hypi tilatekstin vaihtuessa */
 .fcw{margin:.3em 0;padding:.35em .7em;border:2px solid var(--warn);border-radius:8px;color:var(--warn);font-weight:700;font-size:1.05em}
+.scinfo{font-weight:800;padding:.2em .6em;border:2px solid var(--warn);border-radius:8px;color:var(--warn);letter-spacing:.03em}.scinfo.closed{background:var(--warn);color:#111}
 </style>
 </head>
 <body>
@@ -93,6 +94,7 @@ body.field .msg{font-size:2.2em;top:12vh}
   <select id="car" aria-label="Auto"></select>
   <span class="drv" id="drv"></span>
   <span class="hmsg" id="hmsg" role="alert" aria-live="assertive"></span>
+  <span class="scinfo" id="scInfo" hidden></span>
   <button class="ghost" id="modeBtn" type="button" title="Vaihda näkymää (muistetaan tällä koneella)">Kenttä</button>
   <button class="ghost" id="clsBtn" type="button" title="Kenttä: oma luokka tai kaikki luokat (muistetaan tällä koneella)">Kaikki luokat</button>
   <button class="ghost" id="wheelBtn" type="button" title="Opeta ratin nappi, joka vaihtaa sivua (Bridge lukee ohjaimen)">Ratin nappi</button>
@@ -126,7 +128,10 @@ function cars(){return Object.keys(S.config?.cars||{})}
 function swaps(num){return (S.drivers?.[num]?.swaps||[]).filter(Boolean).slice().sort((a,b)=>a.lap-b.lap)}
 function gapSec(d){return !d?null:d.l!=null?null:d.t}
 
+function scInfo(){const PS=Sorsa.pitState?Sorsa.pitState(S):{},el=$('scInfo');if(!el)return;el.hidden=!PS.sc;
+  el.textContent=PS.sc?('TURVA-AUTO · '+(PS.closed?'VARIKKO KIINNI':'varikko auki')):'';el.classList.toggle('closed',!!PS.closed)}
 function render(){
+  scInfo();
   const list=cars();if(!car||!list.includes(car))car=list[0]||null;
   $('car').innerHTML=list.map(n=>`<option value="${esc(n)}" ${n===car?'selected':''}>#${esc(n)}</option>`).join('');
   $('rname').textContent=S.config?.name||'';
