@@ -99,6 +99,7 @@ async def main():
         await pg.wait_for_timeout(500)
         check(not e, "Coach analyysi", "; ".join(e))
         check(await pg.evaluate("()=>document.querySelectorAll('#drv tr').length>1"), "Coach: kuskitaulukko piirtyy")
+        check(await pg.evaluate("()=>document.querySelectorAll('#fast tbody tr[data-fr]').length>=2&&/Oma paras vs/.test(document.getElementById('fastcmp').textContent)"), "Coach: nopeimmat kierrokset ja vertailu omaan parhaaseen")
         await pg.close()
         await b.close()
     print(f"\n{len(FAILS)} virhettä" if FAILS else "\nKaikki testit OK")

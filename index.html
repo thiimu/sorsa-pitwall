@@ -171,7 +171,7 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 .chip{font-size:11px;border:1px solid var(--line);border-radius:10px;padding:1px 6px;color:var(--mute)}
 </style>
 <section class="panel" aria-label="Kierrosajat ja radan lämpö" data-sec="laps">
-  <h2>Kierrosajat <span class="mute" style="font:400 13px Barlow,sans-serif">kuskeittain koko kisan ajalta · nopeampi alempana · katkoviiva = pitti (P4 = 4 rengasta vaihdettu)</span></h2>
+  <h2>Kierrosajat <span class="mute" style="font:400 13px Barlow,sans-serif">kuskeittain koko kisan ajalta · nopeampi alempana · pystyviiva = pitti (P4 = 4 rengasta vaihdettu)</span></h2>
   <div id="lapCharts"></div>
 </section>
 
@@ -851,7 +851,7 @@ function drawLap(svg){
     if(x==null){const nb=L.find(l=>l.n>e.lap);if(!nb)return;x=X(nb)}
     if(x<x0||x>x1)return;const sp=Sorsa.stopOf(S,num,e.lap),px=sx(x),n=(e.changed||[]).length;
     const tip=`Pitti krs ${e.lap}${sp?` · ${sp.stall.toFixed(0)} s ruudussa`:''}${e.fuelAdded!=null?` · ${Math.round(e.fuelAdded)} l`:''} · ${n?n+' rengasta':'ei renkaita'}`;
-    pits+=`<g><line x1="${px}" x2="${px}" y1="${m.t}" y2="${H-m.b}" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="4 4"/><rect x="${px-11}" y="${m.t}" width="22" height="16" rx="3" fill="var(--panel2)" stroke="var(--line)"/><text x="${px}" y="${m.t+12}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">${n?'P'+n:'P'}</text><title>${esc(tip)}</title></g>`});
+    pits+=`<g><line x1="${px}" x2="${px}" y1="${m.t}" y2="${H-m.b}" stroke="var(--mute)" stroke-width="1.5" stroke-opacity=".55"/><rect x="${px-11}" y="${m.t}" width="22" height="16" rx="3" fill="var(--panel2)" stroke="var(--line)"/><text x="${px}" y="${m.t+12}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">${n?'P'+n:'P'}</text><title>${esc(tip)}</title></g>`});
   svg.innerHTML=g+pits+lines+dots;
   // radan lämpö samalla aikajanalla, oma kaavio
   const tp=Object.values(S.temps||{}).filter(t=>t&&t.tod!=null&&t.track!=null).map(t=>{let x=t.tod-timing(num).start;if(x<-3600)x+=86400;return{x,v:t.track}}).sort((a,b)=>a.x-b.x).filter(t=>t.x>=x0&&t.x<=x1);
@@ -925,7 +925,10 @@ function carCard(num,now){
     else if(stintLeft!=null&&left<stintLeft+carP(num).sl){msg=`Vaihda kuski seuraavassa pitissä: ${esc(r.cur)} saa ajaa vielä ${left} krs`;mc='warn'}
   }
   if(fuelCls==='bad'){msg='Pittiin tällä kierroksella'+(msg?' · '+msg:'');mc='bad'}
-  const tt=c.tyres||{}, bar=(v,max)=>{const p=isFinite(max)?Math.min(100,v/max*100):0;return`<div class="bar"><i class="${p>=100?'bad':p>=85?'warn':''}" style="width:${p}%"></i></div>`};
+  /* renkaiden ikä: Bridgen arvo, mutta pittihistoriasta korjattuna (kuskinvaihdon jälkeen tulevan koneen Bridge ei tiedä aiempia vaihtoja) */
+  const tt={...(c.tyres||{})};{const P=Object.values(S.pits?.[num]||{}).filter(e=>e&&e.lap!=null).sort((a,b)=>a.lap-b.lap);
+    if(c.laps!=null&&P.length)['LF','RF','LR','RR'].forEach(k=>{const e=[...P].reverse().find(x=>changedAt(num,x).includes(k));if(e){const a=c.laps-e.lap;if(tt[k]==null||a<tt[k])tt[k]=a}})}
+  const bar=(v,max)=>{const p=isFinite(max)?Math.min(100,v/max*100):0;return`<div class="bar"><i class="${p>=100?'bad':p>=85?'warn':''}" style="width:${p}%"></i></div>`};
   return`<article class="car ${mc==='bad'?'alert':mc==='warn'?'warn':''} ${OPEN.has('#'+num)?'open':''}">
   <div class="chd"><span class="num">#${esc(num)}</span><div><div class="crew">${esc(cfg.crew)}</div><span class="cls">${esc(effCls(num))}</span></div>
    <div class="posbox"><span class="n">P${esc(bp?bp.c:(c.cpos??'–'))}</span><small>luokassa · P${esc(bp?bp.o:(c.pos??'–'))} yht.</small></div></div>
