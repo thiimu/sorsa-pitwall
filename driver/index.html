@@ -86,6 +86,8 @@ body.field .msg{font-size:2.2em;top:12vh}
 @media (max-width:800px){body{overflow:auto}main{grid-template-columns:1fr;grid-template-rows:none;flex:none}html,body{height:auto}.gaps,.laps{grid-column:span 1;grid-template-columns:1fr}.empty{grid-column:span 1}.fuelt{grid-column:span 1}.ftpair .big{font-size:3.4em}}
 #ltxt{display:inline-block;width:11.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}   /* kiinteä leveys: kello ei hypi tilatekstin vaihtuessa */
 .fcw{margin:.3em 0;padding:.35em .7em;border:2px solid var(--warn);border-radius:8px;color:var(--warn);font-weight:700;font-size:1.05em}
+.nextdrv{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;background:var(--panel,#1b1f24);border:3px solid var(--warn);border-radius:14px;padding:14px 18px;box-shadow:0 8px 30px #000a;display:flex;flex-direction:column;gap:10px;align-items:center;max-width:94vw}
+.nextdrv b{font-size:1.5em}.nextdrv #ndBtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.nextdrv button{font:700 1.25em Barlow,sans-serif;padding:.55em 1.1em;min-height:56px;border-radius:10px;border:2px solid var(--line,#444);background:none;color:inherit;cursor:pointer}.nextdrv button.cur{border-style:double;border-width:4px}
 .scinfo{font-weight:800;padding:.2em .6em;border:2px solid var(--warn);border-radius:8px;color:var(--warn);letter-spacing:.03em}.scinfo.closed{background:var(--warn);color:#111}
 </style>
 </head>
@@ -107,6 +109,7 @@ body.field .msg{font-size:2.2em;top:12vh}
 </header>
 <div class="demo" id="demoBar" hidden>Demo: Clicra Endurance, Okayama 29.11.2026. Avaa Sorsa Driver Pitwallin linkistä oikeaa kisaa varten.</div>
 <main id="main"></main>
+<div class="nextdrv" id="nextDrv" hidden role="dialog" aria-labelledby="ndTitle"><b id="ndTitle">Kuka ajaa seuraavaksi?</b><div id="ndBtns"></div><span class="mute" id="ndNote"></span></div>
 <footer class="fbbar" id="fbBar" hidden><span>Palaute tiimille:</span></footer>
 <script>
 const $=id=>document.getElementById(id), esc=Sorsa.esc;
@@ -131,6 +134,21 @@ function gapSec(d){return !d?null:d.l!=null?null:d.t}
 
 function scInfo(){const PS=Sorsa.pitState?Sorsa.pitState(S):{},el=$('scInfo');if(!el)return;el.hidden=!PS.sc;
   el.textContent=PS.sc?('TURVA-AUTO · '+(PS.closed?'VARIKKO KIINNI':'varikko auki')):'';el.classList.toggle('closed',!!PS.closed)}
+/* LAN (esim. RT24h): kuski vaihtuu rigillä samalla iRacing-tilillä, joten iRacing ei näe vaihtoa. Kun auto on varikolla, kysytään seuraava kuski
+   ja kirjataan vaihto (sama tieto kuin Pitwallin Kuskinvaihto-napista). Yksi kysymys pittiä kohden; Pitwallista voi aina korjata. */
+let ND_DONE='';
+function nextDrvUI(me,laps,curName,cfg){const el=$('nextDrv');if(!el)return;
+  if(!me?.onPit&&ND_DONE===car)ND_DONE='';   // seuraavassa pitissä kysytään taas
+  const ds=(cfg.drivers||[]).filter(Boolean),show=!!(Sorsa.KEY&&live&&R().swapMode!=='auto'&&me?.onPit&&isRace()&&ds.length>1&&ND_DONE!==car);
+  el.hidden=!show;if(!show)return;
+  $('ndBtns').innerHTML=ds.map(d=>`<button type="button" data-nd="${esc(d)}" class="${d===curName?'cur':''}">${esc(d)}${d===curName?' (jatkaa)':''}</button>`).join('');
+  $('ndNote').textContent=`Kirjataan kierrokselle ${laps}. Korjaus: Pitwall → Korjaa vaihdot.`}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-nd]');if(!b||!car)return;
+  const name=b.dataset.nd,c=S.cars?.[car]||{},me=(S.field?.rows||[]).find(r=>String(r.num)===car),lap=c.laps??me?.laps??0,sw=swaps(car);
+  ND_DONE=car;$('nextDrv').hidden=true;
+  if(name===Sorsa.driverAt(sw,lap,me?.driver||''))return;
+  const e2={lap,name,ts:Date.now(),src:'driver'};S.drivers=S.drivers||{};S.drivers[car]={...(S.drivers[car]||{}),swaps:[...sw,e2]};render();
+  try{await Sorsa.put(`drivers/${car}/swaps/k${lap}_${Sorsa.slugify(name).slice(0,40)||'kuski'}`,e2)}catch(x){ND_DONE='';render()}});
 function render(){
   scInfo();
   const list=cars();if(!car||!list.includes(car))car=list[0]||null;
@@ -139,7 +157,8 @@ function render(){
   if(!car){$('main').innerHTML='<div class="empty">Tiimin autot valitaan Pitwallin Asetuksista.</div>';return}
   const rows=S.field?.rows||[],me=rows.find(r=>String(r.num)===car),c=S.cars?.[car]||{},cfg=S.config.cars[car]||{};
   const laps=c.laps??me?.laps??0,sw=swaps(car),cur=sw.length?sw[sw.length-1]:null;
-  $('drv').textContent=Sorsa.driverAt(sw,laps,me?.driver||(cfg.drivers||[])[0]||'');
+  const curName=Sorsa.driverAt(sw,laps,me?.driver||(cfg.drivers||[])[0]||'');$('drv').textContent=curName;
+  nextDrvUI(me,laps,curName,cfg);
   if(!me&&c.fuel==null){$('main').innerHTML='<div class="empty">Odotetaan dataa: auto ei ole vielä radalla tai Bridge ei lähetä.</div>';renderMsg();return}
 
   // bensa ja pitti

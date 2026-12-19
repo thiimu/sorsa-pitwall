@@ -456,6 +456,29 @@ async def main():
         await dv.reload(); await dv.wait_for_timeout(1200)
         check(await dv.evaluate("()=>document.getElementById('clsBtn').textContent") == 'Kaikki luokat', 'R Driver: luokkavalinta muistetaan')
         await dv.close()
+        # U RT24h (LAN): Driver kysyy pitissä seuraavan kuskin ja kirjaa vaihdon; pohjan automallit ja varabensa 0
+        K3 = 'e2e-rt24h-' + str(int(time.time()))
+        race(K3, 'rt24h', {'cars': {'7': {'drivers': ['Aino Ajaja', 'Pekka Pilotti'], 'model': 'McLaren 720S GT3 EVO', 'cls': 'Pro'}},
+                           'models': json.load(open(os.path.join(ROOT, 'templates', 'rt24h.json')))['models']})
+        now = time.time()
+        req('PATCH', f'/e/{K3}/d', {'session': {'type': 'Race', 'ts': now, 'tid': 252}, 'cars': {'7': {'laps': 12, 'fuel': 30, 'ts': now}},
+                                     'field': {'ts': now, 'rows': [{'num': '7', 'pos': 1, 'cls': 'Pro', 'laps': 12, 'onPit': True, 'driver': 'Aino Ajaja', 'car': 'McLaren 720S GT3 EVO'}]}})
+        dv = await b.new_page(viewport={'width': 1600, 'height': 900}); e9 = []
+        dv.on('pageerror', lambda e: e9.append(str(e)[:200]))
+        await dv.goto(SITE + '/driver/#k=' + K3); await dv.wait_for_timeout(2000)
+        vis = await dv.evaluate("()=>!document.getElementById('nextDrv').hidden")
+        btns = await dv.evaluate("()=>[...document.querySelectorAll('#ndBtns button')].map(b=>b.textContent)")
+        res0 = await dv.evaluate("()=>DPL?DPL.carP('7').res:null")
+        check(vis and len(btns) == 2 and any('jatkaa' in x for x in btns) and res0 == 0, 'U RT24h: Driver kysyy pitissä seuraavan kuskin, varabensa 0 automallista', f'{vis} {btns} res={res0}')
+        await dv.click('#ndBtns button[data-nd="Pekka Pilotti"]'); await dv.wait_for_timeout(1200)
+        sw = req('GET', f'/e/{K3}/d/drivers/7/swaps') or {}
+        hid = await dv.evaluate("()=>document.getElementById('nextDrv').hidden")
+        drv = await dv.inner_text('#drv')
+        check(any(v.get('name') == 'Pekka Pilotti' and v.get('lap') == 12 for v in sw.values()) and hid and 'Pekka' in drv and not e9, 'U RT24h: valinta kirjaa vaihdon ja piilottaa kysymyksen', f'{sw} {hid} {drv!r} {e9[:1]}')
+        req('PATCH', f'/e/{K3}/d/field', {'ts': time.time(), 'rows': [{'num': '7', 'pos': 1, 'cls': 'Pro', 'laps': 13, 'onPit': False, 'driver': 'Aino Ajaja'}]}); await dv.wait_for_timeout(1000)
+        req('PATCH', f'/e/{K3}/d/field', {'ts': time.time(), 'rows': [{'num': '7', 'pos': 1, 'cls': 'Pro', 'laps': 20, 'onPit': True, 'driver': 'Aino Ajaja'}]}); await dv.wait_for_timeout(1000)
+        check(await dv.evaluate("()=>!document.getElementById('nextDrv').hidden"), 'U RT24h: seuraavassa pitissä kysytään uudestaan')
+        await dv.close()
         check(not e3, 'E Pitwall: ei JS-virheitä', '; '.join(e3[:2]))
         await b.close()
     print(f'\n{len(FAILS)} virhettä' if FAILS else '\nKaikki e2e-testit OK')

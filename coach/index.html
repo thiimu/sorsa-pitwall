@@ -91,7 +91,8 @@ const CR=()=>Sorsa.rulesOf(S.cfg).coach;
    joten osuuteen kuuluu yksi mutka tai mutkayhdistelmä. Nimi kertoo, mitkä viralliset mutkat osuuteen kuuluvat (T1–T3).
    Mutkien paikat (osuus kierroksesta) ratakohtaisesti; radalle ilman taulukkoa nimet ovat O1, O2… */
 const CORNERS={
- 349:[[.179,1],[.206,2],[.264,3],[.383,4],[.455,5],[.522,6],[.546,7],[.605,8],[.630,9],[.760,10],[.800,11],[.825,12],[.878,13],[.939,14]]   // Circuit de Barcelona-Catalunya GP (2023-)
+ 349:[[.179,1],[.206,2],[.264,3],[.383,4],[.455,5],[.522,6],[.546,7],[.605,8],[.630,9],[.760,10],[.800,11],[.825,12],[.878,13],[.939,14]],   // Circuit de Barcelona-Catalunya GP (2023-)
+ 252:[[.0278,1],[.0469,2],[.0522,3],[.0769,4],[.0965,5],[.114,6],[.1215,7],[.1585,8],[.17,9],[.1766,10],[.2083,11],[.22,12],[.227,13],[.3215,14],[.3692,15],[.375,16],[.4045,17],[.4137,18],[.4252,19],[.4455,20],[.4621,21],[.4814,22],[.4897,23],[.5209,24],[.5996,25],[.6268,26],[.6448,27],[.6774,28],[.6834,29],[.7009,30],[.7136,31],[.7219,32],[.7287,33],[.7386,34],[.7497,35],[.7727,36],[.8278,37],[.8377,38],[.852,39],[.9801,40]]   // Nürburgring Combined Gesamtstrecke 24h: jarrutusmutkat + nopeat isot g-voimat McLaren GT3:n IBT:stä, numerot pysyvät samoina kisasta toiseen
 };
 /* Alle 150 m osuudet yhdistetään seuraavaan (automaattinen tunnistus voi tehdä lyhyitä osuuksia suoralle). */
 function secGroups(){const tid=S.session?.tid,t=S.track?.[tid];if(!t||!Array.isArray(t.b)||!t.tl)return null;const b=t.b,n=b.length,G=[];let p=[];

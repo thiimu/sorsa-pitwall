@@ -60,11 +60,37 @@
   "incidentLimit": null,
   "fastRepairs": null,
   "safetyCar": false,
-  "swapNote": "Muista ilmoittaa vaihto myös RacePalmiin.",
+  "swapNote": "RT24h: kuski vaihtuu rigillä samalla iRacing-tilillä, joten iRacing ei näe vaihtoa. Kirjaa vaihto Driver-näkymän kysymyksestä (Kuka ajaa seuraavaksi?) tai tästä. Rajat: 24 peräkkäistä / 63 yhteensä (3 kuskia 31/70, 2 kuskia ei rajaa). Pro/Pro-Am: vapaat pitit; Rataketut/Aloittelijat: renkaat ja täysi tankki joka pitissä.",
   "coach": {
    "usLimit": 1.1,
    "pushDelta": 0.25
+  },
+  "swapMode": "manual"
+ },
+ "raceLen": 86400,
+ "start": "13:00",
+ "startReal": "14:00",
+ "models": {
+  "mclaren-720s-gt3-evo": {
+   "name": "McLaren 720S GT3 EVO",
+   "lap": 493.5,
+   "fpl": 15.7,
+   "tank": 108.9,
+   "res": 0,
+   "src": "IBT offline testing 19.12.2026; tankki 110 l × BoP 99 %"
+  },
+  "aston-martin-vantage-gt3-evo": {
+   "name": "Aston Martin Vantage GT3 EVO",
+   "lap": 496.0,
+   "fpl": 15.0,
+   "tank": 103.9,
+   "res": 0,
+   "src": "IBT offline testing 19.12.2026; tankki 106 l × BoP 98 %"
   }
  },
- "raceLen": 86400
+ "track": {
+  "tid": 252,
+  "name": "Nürburgring Combined (Gesamtstrecke 24h)",
+  "len": 25176
+ }
 }

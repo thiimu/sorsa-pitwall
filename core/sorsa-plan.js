@@ -96,7 +96,7 @@
     const modelKey = name => String(name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
     const modelOf = num => { const S = St(); return S.config?.cars?.[num]?.model || (S.field?.rows || []).find(r => String(r.num) === String(num))?.car || '' };
     const modelProf = num => { const k = modelKey(modelOf(num)); return (k && St().config?.models?.[k]) || {} };
-    const carCfg = num => { const m = modelProf(num), c = St().config?.cars?.[num] || {}, o = {}; for (const k of ['lap', 'fpl', 'tank', 'rate', 'tt', 'loss', 'to', 'sim']) { const v = c[k] ?? m[k]; if (v != null) o[k] = v } return { ...c, ...o } };
+    const carCfg = num => { const m = modelProf(num), c = St().config?.cars?.[num] || {}, o = {}; for (const k of ['lap', 'fpl', 'tank', 'rate', 'tt', 'loss', 'to', 'sim', 'res']) { const v = c[k] ?? m[k]; if (v != null) o[k] = v } return { ...c, ...o } };
     /* Kisan muiden autojen asetettujen arvojen mediaani: väliaikainen arvio autolle, jonka arvot puuttuvat */
     function otherCars(num) { const L = Object.entries(St().config?.cars || {}).filter(([n]) => n !== String(num)).map(([, c]) => c || {}), m = k => { const v = L.map(c => +c[k]).filter(x => x > 0); return v.length ? Sorsa.med(v) : null }; return { tank: m('tank'), fpl: m('fpl'), lap: m('lap') } }
     function carP(num) { // auton arvot: mitattu > Bridgen arvio iRacingista > asetus (Planner) > kisan muiden autojen asetukset > yleinen oletus

@@ -1205,7 +1205,7 @@ $('newOk').onclick=async()=>{
     if(src==='cur'){const c=S.config||{},plan={cars:{}};for(const[n,q]of Object.entries(c.plan?.cars||{})){const{over,...rest}=q||{};plan.cars[n]=rest}base={type:c.type,rules:c.rules,cars:c.cars,pitcal:c.pitcal,plan,planner:c.planner,models:c.models,presets:await Sorsa.get('presets').catch(()=>null)}}
     else if(src.startsWith('tpl:'))base=await Sorsa.template(src.slice(4));
     else if(src.startsWith('my:'))base=myTpl()[src.slice(3)]||{};
-    const config={type:base.type||'lan',raceLen:base.raceLen||null,rules:base.rules||{},cars:base.cars||{},pitcal:base.pitcal||{},plan:base.plan||{},planner:base.planner||{},models:base.models||{},forecast:[],name,template:base.template||null};
+    const config={type:base.type||'lan',raceLen:base.raceLen||null,rules:base.rules||{},cars:base.cars||{},pitcal:base.pitcal||{},plan:base.plan||{},planner:base.planner||{},models:base.models||{},forecast:[],name,template:base.template||null};if(base.start)config.start=base.start;if(base.startReal)config.startReal=base.startReal;
     const key=await Sorsa.createEvent({code,slug,config});
     if(base.presets)await fetch(`${Sorsa.DB}/e/${key}/d/presets.json`,{method:'PUT',body:JSON.stringify(base.presets)}).catch(()=>{});   // Plannerin kirjasto mukaan
     location.hash='k='+key;location.reload();
