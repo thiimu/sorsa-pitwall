@@ -168,18 +168,19 @@
     const p = rivalPit(st, r);
     return p ? p.in : null;
   }
-  /* Yksi demo kaikkiin näkymiin: Clicra Endurance, Okayama 29.11.2026, tilanne 2 h 40 min kohdalla.
-     Data on tuotettu ajamalla Bridge kisan lokin läpi, joten se on täsmälleen sitä, mitä Bridge lähettää. */
+  /* Yksi demo kaikkiin näkymiin: IEC Round1, Barcelona 6 h 19.12.2026 (HY/LMP2/GT3, #125 HAVU), tilanne n. 5 h kohdalla.
+     Data on tuotettu ajamalla kisan kahden Bridgen lokit Bridge 3.16:n läpi (tools/make_demo.py), joten se on sitä, mitä Bridge lähettää:
+     pittihistoria, kuskinvaihdot, kentän pitit ja stintit. Aikaleimat ovat suhteessa tilannehetkeen (s; selaimen kirjaukset ms). */
   async function demoState() {
-    const [d, tpl] = await Promise.all([fetch(ROOT + 'demo/okayama.json').then(r => r.json()), template('clicra').catch(() => ({}))]);
+    const d = await fetch(ROOT + 'demo/iec-barcelona.json').then(r => r.json()), info = d._demo || {};
+    const tpl = await template(info.template || 'iec-barcelona').catch(() => ({}));
     const now = Sorsa_now();
-    const shift = o => Array.isArray(o) ? o.map(shift) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === 'ts' && typeof v === 'number' ? now + v : shift(v)])) : o;
-    const st = shift(d), rows = (st.field && st.field.rows) || [], row = n => rows.find(r => String(r.num) === n) || {};
-    st.config = { name: 'Demo: ' + ((d._demo && d._demo.name) || 'Okayama'), type: 'online', rules: tpl.rules || {}, cars: {
-      '54': { crew: row('54').team || 'Purple4 Racing', drivers: ['Teemu Korhonen'], tank: 60 },
-      '44': { crew: row('44').team || 'Purple4 Racing Las Palmas', drivers: [row('44').driver || 'Kuski'], tank: 60 } } };
-    st.drivers = { '54': { swaps: [{ lap: 0, name: 'Teemu Korhonen' }] }, '44': { swaps: [{ lap: 0, name: row('44').driver || 'Kuski' }] } };
+    const shift = o => Array.isArray(o) ? o.map(shift) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === 'ts' && typeof v === 'number' ? (Math.abs(v) > 1e6 ? now * 1000 + v : now + v) : shift(v)])) : o;
+    const st = shift(d);
+    st.config = { name: 'Demo: ' + (info.name || 'IEC Round1'), type: tpl.type || 'online', raceLen: tpl.raceLen, rules: tpl.rules || {}, pitcal: tpl.pitcal, cars: info.cars || {} };
+    st.demo = { name: info.name, situation: info.situation, own: info.own || Object.keys(st.config.cars)[0] };
     delete st._demo;
+    keepField(st); mergeStops(st); fixSwaps(st);
     return st;
   }
   const BRIDGE_VERSION = '3.16';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa

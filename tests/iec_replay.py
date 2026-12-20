@@ -3,7 +3,9 @@ kisan Offline Testingissä) ajetaan yhtä aikaa yhteistä valekantaa vasten, kut
 osuusajat eivät tyhjene, kuskinvaihdot oikein (ei "kierros 0" -merkintöjä), oman auton pitit ja kentän pittimäärät.
 
 Lokit eivät ole repossa (koko ja yksityisyys). Ajo:  python3 tests/iec_replay.py HENRY_LOKI.jsonl VILLE_LOKI.jsonl
-Ilman lokeja testi ohitetaan."""
+Ilman lokeja testi ohitetaan.
+Demon teko (tools/make_demo.py): ympäristömuuttujat SORSA_STOP_LAP (pysäytä, kun #125 on ajanut N kierrosta) ja SORSA_DUMP
+(tallenna valekanta JSON-tiedostoon tarkistusten sijaan)."""
 import sys, os, json, glob, time as _time, statistics, re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "bridge"))
@@ -124,6 +126,7 @@ dput("config/cars", {"125": {"crew": "HAVU"}})
 dput("config/type", "online")
 ev = sorted([(r["_t"] + X["shift"], i, X) for X in (H, V) for i, r in enumerate(X["rows"])], key=lambda e: e[0])
 t0 = _time.time()
+STOP = int(os.environ.get("SORSA_STOP_LAP") or 0)
 for k, (t, i, X) in enumerate(ev):
     T[0] = t
     r = X["rows"][i]
@@ -147,9 +150,15 @@ for k, (t, i, X) in enumerate(ev):
     except Exception as e:
         print("virhe", round(t), e)
         raise
+    if STOP and (dget("cars/125") or {}).get("laps", 0) >= STOP:
+        break
     if k % 10000 == 0:
         print(f"  {k}/{len(ev)} {(_time.time() - t0):.0f} s")
 
+if os.environ.get("SORSA_DUMP"):
+    json.dump({"db": DB, "t": T[0]}, open(os.environ["SORSA_DUMP"], "w", encoding="utf-8"))
+    print("tallennettu", os.environ["SORSA_DUMP"], "aika", T[0])
+    sys.exit(0)
 ok = True
 
 

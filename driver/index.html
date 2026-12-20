@@ -7,10 +7,10 @@
 <title>Sorsa Driver</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.16">
-<script src="../core/sorsa-core.js?v=3.16"></script>
-<script src="../core/sorsa-models.js?v=3.16"></script>
-<script src="../core/sorsa-plan.js?v=3.16"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.16.1">
+<script src="../core/sorsa-core.js?v=3.16.1"></script>
+<script src="../core/sorsa-models.js?v=3.16.1"></script>
+<script src="../core/sorsa-plan.js?v=3.16.1"></script>
 <style>
 /* Kuskin näyttö rigin vieressä: iso, rauhallinen, vain olennainen. Värit vain kun jotain pitää tehdä. */
 html,body{height:100%}
@@ -48,7 +48,7 @@ main{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-temp
 .fbbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px max(1.2vw,14px) 12px;font-size:.85em;color:var(--mute)}
 .fbbar button{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px 14px;font:600 1em Barlow,sans-serif;min-height:44px}
 .fbbar button.sent{border-color:var(--ok);color:var(--ok)}
-.hud{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.5vw}
+.hud{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.5vw}@media(max-width:700px){.hud{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.hud .c b{font-size:1.5em;overflow:hidden;text-overflow:ellipsis}}
 .hud .c{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.25em .6em;min-width:0}
 .hud .c span{display:block;font:500 .68em Barlow,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hud .c b{display:block;font:700 2em/1.05 "Barlow Condensed",sans-serif;white-space:nowrap}
@@ -107,7 +107,7 @@ body.field .msg{font-size:2.2em;top:12vh}
   <span class="live"><span class="ldot" id="ldot"></span><span id="ltxt">Ei yhteyttä</span></span>
   <nav class="snav" id="snav" aria-label="Sorsa-näkymät"></nav>
 </header>
-<div class="demo" id="demoBar" hidden>Demo: Clicra Endurance, Okayama 29.11.2026. Avaa Sorsa Driver Pitwallin linkistä oikeaa kisaa varten.</div>
+<div class="demo" id="demoBar" hidden>Demo: IEC Round1, Barcelona 6 h 19.12.2026 (#125 HAVU). Avaa Sorsa Driver Pitwallin linkistä oikeaa kisaa varten.</div>
 <main id="main"></main>
 <div class="nextdrv" id="nextDrv" hidden role="dialog" aria-labelledby="ndTitle"><b id="ndTitle">Kuka ajaa seuraavaksi?</b><div id="ndBtns"></div><span class="mute" id="ndNote"></span></div>
 <footer class="fbbar" id="fbBar" hidden><span>Palaute tiimille:</span></footer>
@@ -303,8 +303,8 @@ function liveUpd(){let s=CONN.fixed||Sorsa.liveState(S,CONN);const ts=S.cars?.[c
 setInterval(liveUpd,2000);
 setInterval(()=>{const ss=S.session||{};if(ss.remain!=null)$('remain').textContent=Sorsa.hms(ss.remain-(live&&ss.ts?Sorsa.now()-ss.ts:0));renderMsg()},1000);
 if(Sorsa.KEY){let t=0,rem=0;Sorsa.stream('',st=>{S=st||{};if(Sorsa.keepField)Sorsa.keepField(S);if(Sorsa.mergeStops)Sorsa.mergeStops(S);if(Sorsa.fixSwaps)Sorsa.fixSwaps(S);if(!rem&&S.config?.name){Sorsa.remember(S.config.name);rem=1}clearTimeout(t);t=setTimeout(render,150)},status)}
-else{$('demoBar').hidden=false;CONN.fixed={k:'on',txt:'Demo',tip:'Demodata, ei oikea kisa'};liveUpd();car=car||'54';
-  Sorsa.demoState().then(st=>{S=st;S.msg={'54':{t:'BOX NEXT LAP',ts:Sorsa.now()}};render()}).catch(()=>{CONN.fixed={k:'off',txt:'Demon lataus epäonnistui'};liveUpd()})}
+else{$('demoBar').hidden=false;CONN.fixed={k:'on',txt:'Demo',tip:'Demodata, ei oikea kisa'};liveUpd();
+  Sorsa.demoState().then(st=>{S=st;car=car||st.demo?.own||Object.keys(st.config?.cars||{})[0];S.msg={[car]:{t:'BOX NEXT LAP',ts:Sorsa.now()}};render()}).catch(()=>{CONN.fixed={k:'off',txt:'Demon lataus epäonnistui'};liveUpd()})}
 </script>
 </body>
 </html>

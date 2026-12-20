@@ -1,0 +1,102 @@
+"""Tekee demot IEC Round1 -kisan (Barcelona 6 h, 19.12.2026) Bridge-lokeista: kaksi tiimin Bridgeä ajetaan yhteistä
+valekantaa vasten (tests/iec_replay.py), ja kanta tallennetaan siltä hetkeltä, kun #125 on ajanut STOP kierrosta.
+
+  python3 tools/make_demo.py HENRY.jsonl VILLE.jsonl [STOP=178]
+
+Tuottaa:
+  demo/iec-barcelona.json     Pitwall, Driver ja Standings (Sorsa.demoState); aikaleimat suhteessa tilannehetkeen
+  coach/iec_race_demo.json    Coach: kaikkien autojen kierrokset ja minisektorit kisan alusta tilannehetkeen
+
+Lokit eivät ole repossa. Osuusajat lasketaan minisektoreista (loki on 1 Hz), joten ne ovat demossa likimääräisiä."""
+import json, os, subprocess, sys, tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if len(sys.argv) < 3:
+    sys.exit(__doc__)
+STOP = int(sys.argv[3]) if len(sys.argv) > 3 else 178
+OWN = "125"
+
+dump = os.path.join(tempfile.gettempdir(), f"sorsa_demo_{STOP}.json")
+if not os.path.exists(dump):
+    env = dict(os.environ, SORSA_STOP_LAP=str(STOP), SORSA_DUMP=dump)
+    subprocess.run([sys.executable, os.path.join(ROOT, "tests", "iec_replay.py"), sys.argv[1], sys.argv[2]], env=env, check=True)
+J = json.load(open(dump, encoding="utf-8"))
+DB, T = J["db"], J["t"]
+
+
+def rel(o, key=None):
+    """Aikaleimat suhteessa tilannehetkeen: sekunnit (Bridge) ja millisekunnit (selaimen kirjaukset) erikseen."""
+    if isinstance(o, dict):
+        return {k: rel(v, k) for k, v in o.items()}
+    if isinstance(o, list):
+        return [rel(v) for v in o]
+    if key == "ts" and isinstance(o, (int, float)):
+        return round(o - T * 1000) if o > 1e12 else round(o - T, 1)
+    return o
+
+
+tpl = json.load(open(os.path.join(ROOT, "templates", "iec-barcelona.json"), encoding="utf-8"))
+own = dict(tpl["cars"][OWN], drivers=["Henry Salmén", "Ville Iivanainen"])
+keep = ["bridges", "temps", "session", "laps", "field", "pos", "cars", "stops", "pits", "pitsx", "pitsfuel", "pitin", "fstate", "drivers", "events"]
+d = {k: rel(DB[k]) for k in keep if k in DB}
+pf = DB.get("pitsfuel", {}).get(OWN, {})
+fuel = lambda v: v.get("fuelAdded") if v.get("fuelAdded") is not None else (pf.get(f"l{v['lap']}") or {}).get("fuelAdded")
+splash = min((v for v in DB.get("pits", {}).get(OWN, {}).values() if v.get("lap", 0) > 150 and (fuel(v) or 99) < 15), key=fuel, default=None)
+if splash:   # kisassa tehty merkintä: varikko oli kiinni turva-auton aikana
+    d["pitnote"] = {OWN: {f"l{splash['lap']}": {"t": "Emergency splash turva-auton takana, varikko kiinni", "ts": round(splash["ts"] - T, 1)}}}
+laps = d["cars"][OWN]["laps"]
+race_s = DB["session"]["len"] - DB["session"]["remain"]
+d["_demo"] = {"name": "IEC Round1, Barcelona 6 h, 19.12.2026", "situation": f"tilanne {int(race_s // 3600)} h {int(race_s % 3600 // 60)} min kohdalla (#125 krs {laps})",
+              "template": "iec-barcelona", "own": OWN, "cars": {OWN: own}}
+out = os.path.join(ROOT, "demo", "iec-barcelona.json")
+json.dump(d, open(out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+print(out, os.path.getsize(out) // 1024, "kt")
+
+# Coach: osuusajat minisektoreista Barcelonan sektorirajoilla (sama rata-asetus kuin harjoitusdemossa)
+track = json.load(open(os.path.join(ROOT, "coach", "barcelona_demo.json"), encoding="utf-8"))["s"]["track"]
+tid = str(DB["session"]["tid"])
+b, tl = track[tid]["b"], track[tid]["tl"]
+
+
+def splits(m):
+    edges = [0.0]
+    for i in range(len(m)):
+        edges.append(min(tl, (i + 1) * 100.0))
+    cum = [0.0]
+    for v in m:
+        cum.append(cum[-1] + v)
+
+    def at(x):
+        for i in range(1, len(edges)):
+            if x <= edges[i]:
+                f = (x - edges[i - 1]) / max(1e-6, edges[i] - edges[i - 1])
+                return cum[i - 1] + f * (cum[i] - cum[i - 1])
+        return cum[-1]
+    s = [at(b[k + 1]) - at(b[k]) for k in range(len(b) - 1)]
+    s.append(at(tl) - at(b[-1]) + at(b[0]))
+    return [round(v, 3) for v in s]
+
+
+sec = {}
+sn = str(DB["session"]["sn"])
+for num, L in DB["sec"][sn].items():
+    o = {}
+    for k, x in L.items():
+        if not isinstance(x, dict):
+            continue
+        x = dict(x)
+        m = x.get("m")
+        if m and abs(sum(m) - (x.get("lt") or 0)) < 1.0:
+            x["s"] = splits(m)
+            x["m"] = [round(v, 2) for v in m]
+        else:
+            x.pop("m", None)
+            x["s"] = None
+        o[k] = x
+    sec[num] = o
+cfg = {"name": "Demo: IEC Round1, Barcelona 6 h", "type": "online", "raceLen": tpl["raceLen"], "rules": tpl["rules"], "cars": {OWN: own}}
+coach = {"d": {"session": d["session"], "field": d["field"], "config": cfg, "cars": d["cars"], "laps": d["laps"], "pits": d["pits"], "stops": d["stops"], "drivers": d["drivers"]},
+         "s": {"track": track, "sec": {sn: sec}, "secsess": {sn: DB["secsess"][sn]}}}
+out = os.path.join(ROOT, "coach", "iec_race_demo.json")
+json.dump(coach, open(out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+print(out, os.path.getsize(out) // 1024, "kt")

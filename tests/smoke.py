@@ -59,12 +59,12 @@ async def main():
             await pg.evaluate("()=>document.getElementById('startDemo')?.click()")
             await pg.wait_for_timeout(2000)
             check(not e, f"Pitwall demo {sz}", "; ".join(e))
-            check(await pg.evaluate("()=>document.body.innerText.includes('Okayama')"), f"Pitwall näyttää demokisan {sz}")
+            check(await pg.evaluate("()=>document.body.innerText.includes('IEC Round1')"), f"Pitwall näyttää demokisan {sz}")
             ov = await pg.evaluate("()=>document.documentElement.scrollWidth-innerWidth")
             check(ov <= 2, f"Pitwall ei vaakavieritystä {sz}", f"{ov}px")
             await pg.close()
             for path, name in [("coach/", "Coach"), ("standings/", "Standings"), ("standings/?org=1", "Järjestäjän näyttö"),
-                               ("driver/", "Kuskinäkymä"), ("driver/?auto=54&tv=1", "Kuskinäkymä TV"), ("driver/?auto=54&tv=1&nakyma=kentta", "Kuskinäkymä kenttä")]:
+                               ("driver/", "Kuskinäkymä"), ("driver/?auto=125&tv=1", "Kuskinäkymä TV"), ("driver/?auto=125&tv=1&nakyma=kentta", "Kuskinäkymä kenttä")]:
                 pg, e = await page(b, path, w, h)
                 check(not e, f"{name} {sz}", "; ".join(e))
                 ov = await pg.evaluate("()=>document.documentElement.scrollWidth-innerWidth")
