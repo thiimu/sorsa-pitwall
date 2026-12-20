@@ -15,6 +15,7 @@
 
 <style>
 .ftl{font-size:13px;margin:6px 0 2px;color:var(--ink)}.ftl b.warn{color:var(--warn)}.ftl b.ok{color:var(--ok)}
+.histln{text-decoration:underline;text-underline-offset:3px;font-weight:700;white-space:nowrap}
 </style>
 <header class="top">
   <div class="brand">SORSA <b>PITWALL</b><span class="rname" id="rname"></span></div>
@@ -186,12 +187,12 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 </section>
 
 <section class="panel" aria-label="Pitit ja pit lane loss" data-sec="pits">
-  <h2>Pitit <span class="mute" style="font:400 13px Barlow,sans-serif">kunkin auton edellinen pitti: kesto ja päätelmä tankkauksesta ja renkaista</span></h2>
+  <h2>Pitit <span class="mute" style="font:400 13px Barlow,sans-serif">kunkin auton edellinen pitti: kesto ja päätelmä tankkauksesta ja renkaista · klikkaa autoa: koko pittihistoria</span></h2>
   <div id="pitSum"></div>
 </section>
 
 <section class="panel" aria-label="Kilpailutilanne" data-sec="field">
-  <h2>Standings <span class="tabs" id="clsTabs"></span></h2>
+  <h2>Standings <span class="tabs" id="clsTabs"></span> <span class="mute" style="font:400 13px Barlow,sans-serif">klikkaa autoa (tai Pits-lukua): pitti- ja stinttihistoria</span></h2>
   <div class="scroll"><table>
     <thead><tr><th>Pos</th><th>Class</th><th class="l">#</th><th class="l">Team</th><th class="l">Driver</th><th>Laps</th><th title="Ero kärkeen">Gap</th><th title="Ero edellä olevaan">Int</th><th>Last</th><th title="Kolmen viimeisen kierroksen keskiarvo">Avg 3</th><th>Best</th><th>Pits</th><th title="Edellisen stintin pituus">Prev stint</th><th title="Kierroksia nykyisessä stintissä">Stint</th><th title="Arvio: kierroksia seuraavaan pittiin">Pit in</th></tr></thead>
     <tbody id="field"></tbody>
@@ -1000,7 +1001,7 @@ function pitRows(num){
     let fuel=x.e?.fuelAdded??null,ty=x.e?changedAt(num,x.e):null,guess=false;
     if(fuel==null&&x.sp?.stall>0){const fp=fpl||(Object.values(S.cars||{}).map(c=>c.fpl).filter(Boolean)[0]),g=guessStop(x.sp.stall,fp&&st>0?Math.min(tank,st*fp):null,tank,cal);if(g){fuel=g.f;if(!ty||!ty.length)ty=g.n;guess=true}}
     const note=S.pitnote?.[num]?.['l'+x.lap]?.t||'';
-    const tags=[dOut&&dIn&&dOut!==dIn?'kuskinvaihto':'',fuel!=null&&fuel<12&&!guess?'splash':'',x.e?.synth?'täydennetty':''].filter(Boolean);
+    const tags=[dOut&&dIn&&dOut!==dIn?'kuskinvaihto':'',fuel!=null&&fuel<12&&!guess?'splash':''].filter(Boolean);
     return{lap:x.lap,tod:x.e?.tod??x.sp?.tod,ts:x.e?.ts??x.sp?.ts,dOut,dIn,lane:x.sp?.pitroad,stall:x.sp?.stall,loss:x.sp?.loss,fuel,ty,guess,stint:st,avg:x.e?.avgLap,note,tags}})}
 function pitHistHTML(num,own){
   const R=pitRows(num),fr=(S.field?.rows||[]).find(r=>String(r.num)===String(num));
@@ -1032,7 +1033,7 @@ function renderField(){
   const g=d=>!d?'':d.b!=null?'+'+d.b.toFixed(3):d.l!=null?`+${d.l} krs`:'+'+d.t.toFixed(1);
   const bd=(a,b)=>a?.best&&b?.best?{b:b.best-a.best}:null;
   $('field').innerHTML=list.map((r,i)=>{const cl=byCls[r.cls],k=cl.indexOf(r),gap=k?(race?diff(cl[0],r):bd(cl[0],r)):null,int=k?(race?diff(cl[k-1],r):bd(cl[k-1],r)):null;
-    return`<tr class="${own.has(String(r.num))?'own':''}" data-hist="${esc(r.num)}" style="cursor:pointer" title="Pitti- ja stinttihistoria"><td class="n">${cls==='Kaikki'?r.pos:i+1}<span class="mute" style="font-size:11px"> ${cls==='Kaikki'?'P'+(k+1):''}</span></td><td><span class="chip">${esc(r.cls)}</span></td><td class="l n">${esc(r.num)}</td><td class="l">${esc(r.team)}${r.wet?' <span class="chip" title="Sadekumit" style="background:var(--d0,#6fb8ff);color:#111">SADE</span>':''}</td><td class="l">${esc(own.has(String(r.num))?rotation(String(r.num)).cur:(r.driver||''))}</td><td>${r.laps}</td><td>${g(gap)}</td><td>${g(int)}</td><td>${Sorsa.lap(r.last)}</td><td>${Sorsa.lap(r.avg3)}</td><td>${Sorsa.lap(r.best)}</td><td>${r.pits!=null?(r.pitsMin?'≥':'')+r.pits:''}</td><td>${r.prevStint??'–'}</td><td><b>${r.stint??''}</b></td><td>${pitIn(r)}</td></tr>`}).join('');
+    return`<tr class="${own.has(String(r.num))?'own':''}" data-hist="${esc(r.num)}" style="cursor:pointer" title="Pitti- ja stinttihistoria"><td class="n">${cls==='Kaikki'?r.pos:i+1}<span class="mute" style="font-size:11px"> ${cls==='Kaikki'?'P'+(k+1):''}</span></td><td><span class="chip">${esc(r.cls)}</span></td><td class="l n">${esc(r.num)}</td><td class="l">${esc(r.team)}${r.wet?' <span class="chip" title="Sadekumit" style="background:var(--d0,#6fb8ff);color:#111">SADE</span>':''}</td><td class="l">${esc(own.has(String(r.num))?rotation(String(r.num)).cur:(r.driver||''))}</td><td>${r.laps}</td><td>${g(gap)}</td><td>${g(int)}</td><td>${Sorsa.lap(r.last)}</td><td>${Sorsa.lap(r.avg3)}</td><td>${Sorsa.lap(r.best)}</td><td>${r.pits!=null?`<span class="histln">${r.pitsMin?'≥':''}${r.pits} ›</span>`:''}</td><td>${r.prevStint??'–'}</td><td><b>${r.stint??''}</b></td><td>${pitIn(r)}</td></tr>`}).join('');
 }
 
 /* ---------- tapahtumat ---------- */
