@@ -649,7 +649,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.18"
+VERSION = "3.19"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -1207,6 +1207,57 @@ def detect_sectors(samples, tl):
 
 
 MINI_M = 100   # minisektorin pituus metreinä (Coachin heatmap)
+TRACE_M = 10   # 3.19: oman auton kierrostelemetrian väli metreinä (Coachin kierrosvertailu)
+
+
+def lap_trace(smp, tl, dm=TRACE_M):
+    """Kierroksen telemetria tasavälein (dm metriä): nopeus km/h, kaasu ja jarru %, ratin kulma astetta, vaihde ja aika
+    maaliviivasta (s). smp = [(pct, t, v m/s, kaasu 0–1, jarru 0–1, ratti rad, vaihde)] aikajärjestyksessä.
+    Arvot interpoloidaan näytteiden välistä kunkin pisteen kohdalle (aika tasainen, ei näytteiden porrastusta).
+    None, jos kierroksesta puuttuu yli 25 % tai yli 150 m yhtenäinen pätkä."""
+    if not smp or not tl or tl < 500:
+        return None
+    smp = [x for x in smp if isinstance(x[0], (int, float)) and isinstance(x[1], (int, float)) and 0 <= x[0] <= 1]
+    i0 = next((k for k, x in enumerate(smp) if x[0] < 0.1), None)   # yksi kierros maaliviivasta maaliviivaan
+    if i0 is None:
+        return None
+    seg = [smp[i0]]
+    for x in smp[i0 + 1:]:
+        if seg[-1][0] > 0.9 and x[0] < 0.1:
+            break
+        if x[0] >= seg[-1][0]:                         # paikallaan tai taaksepäin (spin): ei uutta pistettä
+            seg.append(x)
+    if len(seg) < 10:
+        return None
+    dist = [x[0] * tl for x in seg]
+    vf = seg[0][2] or 0
+    tline = seg[0][1] - (dist[0] / vf if vf > 5 else 0)          # maaliviivan ylitys (ekstrapoloitu)
+    n = int(tl // dm) + 1
+    if dist[-1] < tl - 150 or dist[0] > 150 or max(b - a for a, b in zip(dist, dist[1:])) > 150:
+        return None
+    out = {"dm": dm, "t": [], "v": [], "th": [], "br": [], "st": [], "g": []}
+    j = 0
+    for k in range(n):
+        x = k * dm
+        while j < len(dist) - 2 and dist[j + 1] < x:
+            j += 1
+        a, b = seg[j], seg[j + 1]
+        da, db = dist[j], dist[j + 1]
+        f = 0.0 if db <= da else min(1.0, max(0.0, (x - da) / (db - da)))
+        if x > dist[-1]:                                # viimeisen näytteen jälkeen: aika nopeudella eteenpäin
+            v = seg[-1][2] or 1
+            out["t"].append(round(seg[-1][1] + (x - dist[-1]) / max(v, 1) - tline, 3))
+        elif x < dist[0]:
+            out["t"].append(round(max(0.0, seg[0][1] - (dist[0] - x) / max(vf, 1) - tline), 3))
+        else:
+            out["t"].append(round(a[1] + f * (b[1] - a[1]) - tline, 3))
+        L = lambda q: (a[q] or 0) + f * ((b[q] or 0) - (a[q] or 0))
+        out["v"].append(round(L(2) * 3.6, 1))
+        out["th"].append(round(L(3) * 100))
+        out["br"].append(round(L(4) * 100))
+        out["st"].append(round(L(5) * 57.2958))
+        out["g"].append(a[6] if f < 0.5 else b[6])
+    return out
 
 
 class Sectors:
@@ -1225,6 +1276,7 @@ class Sectors:
         self.prev, self.cross, self.pit, self.traf, self.ticks = {}, {}, {}, {}, {}
         self.lastn, self.pending, self.out, self.carry = {}, [], [], {}
         self.own, self.ownu, self.ownb = [], [], None
+        self.trc, self.trd, self.trp = [], None, None    # 3.19: kierrostelemetria (meneillään oleva kierros, valmis kierros, edellinen pct)
         self.fetched = 0
         self.mcross, self.mini = {}, set()               # minisektorit (100 m) valituille autoille: tiimi ja oma luokka
         self.vwin, self.vacc, self.vlap = {}, {}, {}      # 3.17: nopeudet kaikille autoille (ikkuna, osuuksien huiput/pohjat, kierroksen huippu)
@@ -1321,6 +1373,15 @@ class Sectors:
             v = src.get("Speed")
             if isinstance(v, (int, float)) and isinstance(pct[me], (int, float)) and pct[me] >= 0:
                 self.own.append((pct[me], v, src.get("SteeringWheelAngle") or 0, src.get("YawRate") or 0))
+                p = pct[me]
+                if self.trp is not None and self.trp > 0.9 and p < 0.1:     # maaliviiva: valmis kierros talteen
+                    self.trd, self.trc = self.trc, []
+                self.trp = p
+                self.trc.append((p, t1, v, src.get("Throttle"), src.get("Brake"), src.get("SteeringWheelAngle"), src.get("Gear")))
+                if len(self.trc) > 20000:
+                    self.trc = []
+        elif not driving:
+            self.trc, self.trp = [], None
         now = time.time()
         keep = []
         for rec in self.pending:                           # LapCompleted päivittyy hetken viiveellä
@@ -1775,9 +1836,35 @@ class Pusher:
                     self.put(f"secu/{sn}/{carnum}/l{rec['n']}", u)
                 if s.ownb and not rec["pit"]:
                     self.put(f"secb/{sn}/{carnum}/l{rec['n']}", s.ownb)
+                self.put_trace(sn, carnum, rec)
         s.out = []
         if s.bm and not had and s.src == "auto":
             self.put(f"track/{tid}", {"b": s.bm, "src": "auto", "tl": s.tl})
+
+    def put_trace(self, sn, carnum, rec):
+        """3.19: kuskin viimeisin ja paras kierros telemetriana (p/tel, ei Pitwallin eikä Coachin jatkuvaa striimiä:
+        Coach hakee pyydettäessä). Noin 10 kt kierrosta kohden."""
+        s = self.sec
+        smp, s.trd = s.trd, None
+        if rec.get("pit") or not smp or not rec.get("lt"):
+            return
+        tr = lap_trace(smp, s.tl)
+        if not tr:
+            return
+        d = rec.get("d") or "?"
+        tr.update({"n": rec["n"], "lt": rec["lt"], "d": d, "ts": wall()})
+        key = re.sub(r"[^A-Za-z0-9]+", "_", d).strip("_")[:40] or "x"
+        base = f"p:tel/{sn}/{carnum}/{key}"
+        self.put(base + "/last", tr)
+        bt = getattr(self, "tel_best", {})
+        self.tel_best = bt
+        k = (sn, carnum, key)
+        if k not in bt:
+            got = self.get(base + "/best/lt") if self.base else None     # kerran kuskia kohden: Bridgen uudelleenkäynnistys ei korvaa parempaa
+            bt[k] = got if isinstance(got, (int, float)) else None
+        if rec.get("tr", 0) < 0.2 and (bt[k] is None or rec["lt"] < bt[k]):
+            bt[k] = rec["lt"]
+            self.put(base + "/best", tr)
 
     def loop(self):
         import urllib.request

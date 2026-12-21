@@ -50,6 +50,13 @@ async def main():
     import subprocess as _sp
     st = _sp.run([sys.executable, os.path.join(ROOT, "bridge", "sorsa_bridge.py"), "--selftest"], capture_output=True, text=True, timeout=120)
     check(st.returncode == 0 and "KÄYNNISTYSTESTI OK" in st.stdout, "Bridge: käynnistystesti (--selftest)", (st.stdout + st.stderr)[-400:])
+    # 3.19: kierrostelemetria tasavälein (Coachin kierrosvertailu): 50 m/s, 4000 m rata, 10 Hz, alussa edellisen kierroksen loppu
+    import importlib.util as _iu
+    _sp2 = _iu.spec_from_file_location("sb", os.path.join(ROOT, "bridge", "sorsa_bridge.py")); _sb = _iu.module_from_spec(_sp2); _sp2.loader.exec_module(_sb)
+    smp = [((3990 + 5 * k) / 4000 % 1, 100 + k * 0.1, 50.0, 1.0, 0.0, 0.1, 5) for k in range(0, 1610)]
+    tr = _sb.lap_trace(smp, 4000)
+    check(tr is not None and len(tr["v"]) == 401 and abs(tr["t"][-1] - 80.0) < 0.05 and tr["t"][0] < 0.05 and tr["v"][200] == 180.0 and tr["th"][5] == 100,
+          "Bridge: kierrostelemetria (10 m välein, aika maaliviivasta)", str(tr and (tr["t"][0], tr["t"][-1], len(tr["v"]))))
     serve()
     async with async_playwright() as p:
         b = await p.chromium.launch()
@@ -87,6 +94,8 @@ async def main():
         check(r["lapsCard"] == r["lapsF"], "Pitwall: sama kierrosmäärä kortissa ja Standingsissa", str(r))
         check("4 rengasta" in r["r169"] and "71,4" in r["r169"], "Raportti: pitti krs 169 omilla tiedoillaan (ei edellisen splashin)", r["r169"])
         check(r["gtMax"] < 40, "Pit loss: turva-auton aikaiset mahdottomat arvot hylätty", str(r["gtMax"]))
+        gt = await pg.evaluate("()=>[document.querySelectorAll('#gantt g[data-hist]').length,document.getElementById('gantt').textContent.includes('R4')]")
+        check(gt[0] >= 5 and gt[1], "Pitwall: pittiaikajana (oman luokan autot, renkaat tekstinä)", str(gt))
         fw = await pg.evaluate("()=>document.getElementById('follow').innerText")
         check("#118" in fw and "#124" in fw and "Pittaa" in fw, "Pitwall: seurattavat kilpailijat (oletus: edellä ja takana)", fw[:120].replace("\n", " "))
         await pg.close()
@@ -140,8 +149,15 @@ async def main():
         await pg.wait_for_timeout(500)
         check(not e, "Coach analyysi", "; ".join(e))
         check(await pg.evaluate("()=>document.querySelectorAll('#drv tr').length>1"), "Coach: kuskitaulukko piirtyy")
+        r = await pg.evaluate("()=>[document.getElementById('telsum').textContent,document.querySelectorAll('#telfig path').length,document.getElementById('telA').options.length]")
+        check("hitaampi" in r[0] and "T" in r[0] and r[1] >= 11 and r[2] >= 4, "Coach: kierrosvertailu (telemetria, demo IBT:istä)", str(r)[:160])
+        fb = await pg.evaluate("()=>[document.querySelectorAll('#fbcards .card').length,document.getElementById('fbcards').textContent]")
+        check(fb[0] >= 2 and "T4" in fb[1] and "Tasaisuus" in fb[1], "Coach: palaute kuskeille (häviökohdat, telemetria, tasaisuus)", fb[1][:160])
+        bg = await pg.evaluate("()=>{document.getElementById('ts').click();return document.getElementById('balgrp').textContent}")
+        check("Live" in bg and "nopea" in bg, "Coach Setup: tasapaino samalla asteikolla kuin Liven puskeminen, mutkaryhmittäin", bg[:160])
+        await pg.evaluate("()=>document.getElementById('ta').click()")
         r = await pg.evaluate("()=>[document.getElementById('drv').innerText,document.getElementById('gap').innerText,document.querySelectorAll('#vana section').length,location.hash]")
-        check("Ka korj." in r[0] and "Hajonta" not in r[0] and "0,000 s/krs" not in r[1] and r[2] <= 5 and "v=ana" in r[3], "Coach Kuskianalyysi: yksi kuskitaulukko (Ka korj.), kuskivertailu alkaa hitaammasta kuskista, näkymä osoitteessa", str([r[1][:80], r[2], r[3]]))
+        check("Ka korj." in r[0] and "Hajonta" not in r[0] and "0,000 s/krs" not in r[1] and r[2] <= 6 and "v=ana" in r[3], "Coach Kuskianalyysi: yksi kuskitaulukko (Ka korj.), kuskivertailu alkaa hitaammasta kuskista, näkymä osoitteessa", str([r[1][:80], r[2], r[3]]))
         check(await pg.evaluate("()=>document.querySelectorAll('#fast tbody tr[data-fr]').length>=2&&/Oma paras vs/.test(document.getElementById('fastcmp').textContent)"), "Coach: nopeimmat kierrokset ja vertailu omaan parhaaseen")
         check(await pg.evaluate("()=>!document.getElementById('dvsec').hidden&&/Suurimmat erot/.test(document.getElementById('dvtop').textContent)&&document.querySelectorAll('#dvfig rect').length>20"), "Coach: kuskien nopeusero samassa autossa")
         await pg.click('#ts'); await pg.wait_for_timeout(800)
