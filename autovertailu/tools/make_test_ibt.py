@@ -83,4 +83,4 @@ if __name__ == '__main__':
     for i, (d, c, b) in enumerate(stints):
         make(f'{out}/stintti{i + 1}.ibt', d, c, b, fp=1.0, noise=1.0)
     for i, (d, c, b) in enumerate(hot):
-        make(f'{out}/hotlap{i + 1}.ibt', d, c, b, laps=5, fp=1.0, noise=0.4, fuel0=52, burn=10)
+        make(f'{out}/hotlap{i + 1}.ibt', d, c, b, laps=4, fp=1.0, noise=0.4, fuel0=47)
