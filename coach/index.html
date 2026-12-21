@@ -71,6 +71,9 @@ td.best{color:var(--d0);font-weight:700;text-decoration:underline;text-underline
 <section><h2>Tiimin kuskit</h2><p class="note">Kaikki kierrokset paitsi pittikierrokset ja kierros 1, kisan alusta valittuun hetkeen asti. Optimal = kuskin parhaat osuudet yhdistettynä.</p><label id="pracBox" hidden style="display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0 10px"><input type="checkbox" id="incPrac" style="width:20px;height:20px"> Ota mukaan Practice- ja Qualify-kierrokset (kuskitaulukot ja osuusajat)</label><div class="scroll"><table id="drv"></table></div>
 <h3 style="margin:14px 0 4px">Reilu vertailu</h3><p class="note" id="fairNote">Kuskien vauhti samoissa olosuhteissa: bensamäärä, renkaiden ikä ja radan lämpö on huomioitu kierrosaikamallilla (sama kuin Pitwallin Ka korj.).</p><div class="scroll"><table id="fair"></table></div></section>
 <section id="fastsec"><h2>Nopeimmat kierrokset <small class="mute" id="fastsess" style="font:400 14px Barlow,sans-serif"></small></h2><p class="note">Jokaisen auton paras kierros tässä sessiossa (esim. aika-ajo) ja sen osuusajat. Sininen alleviivattu = osuuden nopein. Optimal = auton parhaat osuudet yhdistettynä. Valitse rivi verrataksesi omaan parhaaseen.</p><div class="chips" id="fcls" role="group" aria-label="Luokat"></div><div class="scroll"><table id="fast"></table></div><div id="fastcmp" style="margin-top:12px"></div><div id="fastmap" style="margin-top:10px"></div></section>
+<section id="spdsec"><h2>Nopeudet ja aero <small class="mute" style="font:400 14px Barlow,sans-serif">huippunopeus ja mutkanopeudet autoittain</small></h2>
+<p class="note" id="spdnote">Mediaani kaikista kierroksista pittikierroksia lukuun ottamatta. Vmax ilman imukierroksia (auto alle 1 s edellä), kun niitä on tarpeeksi. Pienempi Vmax ja kovempi nopeissa mutkissa = enemmän siipeä. Valitse vertailuauto taulukosta tai kaaviosta.</p>
+<div class="scroll"><table id="spdtab"></table></div><div class="fig" id="aerofig" style="min-height:360px;margin-top:10px"></div><div id="spdcmp" style="margin-top:12px"></div><div id="spdmap" style="margin-top:10px"></div></section>
 <section><h2>Osuusajat, mediaani</h2><p class="note">Sininen alleviivattu = tiimin paras kyseisellä osuudella. Osuus = jarrutusalue ja sen mutkat; nimi kertoo radan viralliset mutkanumerot (esim. T1–T3).</p><div class="scroll"><table id="sec"></table></div></section>
 <section><h2>Missä aika menee tiimin parhaaseen</h2><div class="chips" id="dsel" role="group" aria-label="Kuski"></div><div id="gapmode"></div><div id="gap"></div><div id="gapmap" style="margin-top:10px"></div></section>
 <section><h2 id="cmph">Vertailu</h2><p class="note" id="cmpsum"></p><div class="duo2"><div><h3>Stinteittäin (molemmilla puhdas kierros)</h3><div class="scroll"><table id="cmpst"></table></div></div><div><h3>Pitit (aikahäviö: sisään- ja ulostulokierros miinus 2 × normaali kierros)</h3><div class="scroll"><table id="cmppit"></table></div></div></div><h3 style="margin-top:14px">Osuudet: kumpi on nopeampi (tyypillinen osuusaika)</h3><div id="cmpsec"></div></section>
@@ -104,6 +107,7 @@ const CORNERS={
 function secGroups(){const tid=S.session?.tid,t=S.track?.[tid];if(!t||!Array.isArray(t.b)||!t.tl)return null;const b=t.b,n=b.length,G=[];let p=[];
  for(let k=0;k<n;k++){p.push(k);const len=((b[(k+1)%n]-b[k])+t.tl)%t.tl;if(len>=150){G.push(p);p=[]}}if(p.length){if(G.length)G[G.length-1].push(...p);else G.push(p)}
  return{tid,t,G,n}}
+const mergeV=(v,f)=>{if(!Array.isArray(v)||!v.length)return null;const g=secGroups();if(!g||v.length!==g.n)return v;return g.G.map(ks=>f(...ks.map(k=>v[k]).filter(x=>x!=null)))};
 const mergeSeg=s=>{const g=secGroups();if(!s||!g||s.length!==g.n)return s;return g.G.map(ks=>+ks.reduce((a,k)=>a+s[k],0).toFixed(3))};
 function secInfo(){const g=secGroups();if(!g||g.G.length!==NS())return null;return{tid:g.tid,b:g.G.map(ks=>g.t.b[ks[0]]/g.t.tl),C:CORNERS[g.tid]||null}}
 function secName(k){const I=secInfo();if(!I||!I.C)return 'O'+(k+1);const n=I.b.length,a=I.b[k],z=I.b[(k+1)%n],rel=p=>(p-a+1)%1,len=rel(z)||1;
@@ -166,7 +170,7 @@ function driverAt(num,n,d,src){const sw=(src||S.drivers)?.[num]?.swaps;return sw
 let rbT=0;function rebuild(){clearTimeout(rbT);rbT=setTimeout(()=>{
  const rows=S.field?.rows||[],team=Object.keys(S.cfg?.cars||{});D={team:team.length?team:[],tend:0,cars:{},extra:{}};
  const sns=Object.keys(S.sec||{}).map(Number).sort((a,b)=>a-b),cur=S.session?.sn??sns.at(-1);
- const conv=(num,x,sn,hist)=>({n:x.n,te:x.te,lt:x.lt,seg:x.s&&x.s.length?mergeSeg(x.s):null,m:x.m&&x.m.length?x.m:null,pit:x.pit?1:0,tr:x.tr||0,u:S.secu?.[sn]?.[num]?.['l'+x.n],d:team.includes(num)?driverAt(num,x.n,x.d,hist):x.d,sn});
+ const conv=(num,x,sn,hist)=>({vx:mergeV(x.vx,Math.max),vn:mergeV(x.vn,Math.min),tow:x.tow?1:0,n:x.n,te:x.te,lt:x.lt,seg:x.s&&x.s.length?mergeSeg(x.s):null,m:x.m&&x.m.length?x.m:null,pit:x.pit?1:0,tr:x.tr||0,u:S.secu?.[sn]?.[num]?.['l'+x.n],d:team.includes(num)?driverAt(num,x.n,x.d,hist):x.d,sn});
  for(const sn of sns){if(sn==cur)continue;const ty=S.secsess?.[sn]?.type||'';if(/race/i.test(ty))continue;
   for(const num of team){const L=S.sec[sn]?.[num];if(L)(D.extra[num]??=[]).push(...Object.values(L).filter(Boolean).map(x=>({...conv(num,x,sn,S.drivershist?.[sn]),ty})))}}
  $('stype').hidden=!S.session?.type;$('stype').textContent=S.session?.type||'';$('stype').classList.toggle('race',/race/i.test(S.session?.type||''));
@@ -291,7 +295,62 @@ function fastUI(){const myCls=D.cars[car]?.cls,ns=NS(),nm=NM();
  else if(ds){secMap('fastmap',k=>ds[k]<-0.005?{c:ca,tag:na}:ds[k]>0.005?{c:cb,tag:nb}:{c:css('--mute'),tag:'tasan'})}else $('fastmap').innerHTML=''}
 document.addEventListener('click',e=>{const f=e.target.closest('[data-fc]');if(f){FCLS=f.dataset.fc;try{localStorage.setItem('coach-fcls',FCLS)}catch(x){}draw();return}
  const r=e.target.closest('[data-fr]');if(r&&r.dataset.fr!=car){fsel=r.dataset.fr;draw()}});
-function ana(S2){fastUI();
+/* Nopeudet ja aero: kierroksen nopeudet osuuksittain (huippu ja alin). Bridge 3.17 lähettää ne kaikille autoille (vx, vn, tow);
+   vanhemmasta datasta ne lasketaan oman luokan 100 m minisektoreista (ka-nopeus pätkällä). */
+function miniSpeeds(l,tl){if(!l.m||!tl)return null;const n=l.m.length;return l.m.map((t,k)=>{const len=k<n-1?MINI_M:tl-MINI_M*(n-1);return t>0&&len>0?len/t*3.6:null})}
+function lapSpd(l,I,tl){if(l.vx&&l.vn)return{vx:l.vx,vn:l.vn,src:'b'};const ms=miniSpeeds(l,tl);if(!ms||!I)return null;const n=I.b.length,vx=Array(n).fill(null),vn=Array(n).fill(null);
+ ms.forEach((v,k)=>{if(v==null||v>450)return;const p=((k+0.5)*MINI_M/tl)%1;let s=n-1;for(let j=0;j<n;j++){const a=I.b[j],z=I.b[(j+1)%n];if(a<=z?(p>=a&&p<z):(p>=a||p<z)){s=j;break}}
+  vx[s]=vx[s]==null?v:Math.max(vx[s],v);vn[s]=vn[s]==null?v:Math.min(vn[s],v)});return{vx,vn,src:'m'}}
+let SPD=null;
+function spdUI(){const myCls=D.cars[car]?.cls,I=secInfo(),tl=trackLen(Sorsa.trackMap({session:S.session,trackmap:S.trackmap},rebuild)),ns=I?I.b.length:NS();
+ const R=Object.keys(D.cars).filter(c=>FCLS==='all'||!myCls||D.cars[c].cls===myCls||D.team.includes(c)).map(c=>{
+   const L=upto(c).filter(l=>!l.pit).map(l=>({l,s:lapSpd(l,I,tl)})).filter(x=>x.s&&x.s.vx.some(v=>v!=null));if(L.length<3)return null;
+   const vm=x=>Math.max(...x.s.vx.filter(v=>v!=null)),notow=L.filter(x=>!x.l.tow),VL=(notow.length>=5?notow:L).map(vm);
+   const u=[...Array(ns)].map((_,k)=>{const a=L.map(x=>x.s.vn[k]).filter(v=>v!=null);return a.length>=3?Sorsa.med(a):null});
+   return{c,n:L.length,vmax:Sorsa.med(VL),u,src:L[0].s.src,ms:tl?(()=>{const P=L.map(x=>miniSpeeds(x.l,tl)).filter(Boolean);if(P.length<3)return null;return P[0].map((_,k)=>{const a=P.map(p=>p[k]).filter(v=>v!=null&&v<450);return a.length?Sorsa.med(a):null})})():null}}).filter(Boolean);
+ SPD=R;
+ if(!R.length){$('spdtab').innerHTML='<tbody><tr><td class="mute" style="text-align:left">Ei vielä nopeustietoja: tarvitaan oman luokan minisektorit tai Bridge 3.17.</td></tr></tbody>';['aerofig','spdcmp','spdmap'].forEach(id=>$(id).innerHTML='');return}
+ // mutkat: osuudet, joissa on mutka (nimi T…); nopeat = suurin alin nopeus, hitaat = pienin
+ const cn=[...Array(ns)].map((_,k)=>{const a=R.map(r=>r.u[k]).filter(v=>v!=null);return{k,v:a.length?Sorsa.med(a):null,name:SN(k)}}).filter(x=>x.v!=null&&/^T/.test(x.name));
+ const byV=cn.slice().sort((a,b)=>b.v-a.v),fast=byV.slice(0,2),slow=byV.slice(-2).reverse().filter(x=>!fast.includes(x));
+ const aero=r=>{const a=fast.map(f=>r.u[f.k]).filter(v=>v!=null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null};
+ R.forEach(r=>r.aero=aero(r));R.sort((a,b)=>b.vmax-a.vmax);
+ const me=R.find(r=>r.c==car);if(!fsel||!R.some(r=>r.c==fsel)||fsel==car)fsel=(R.find(r=>r.c!=car)||{}).c||fsel;
+ const d1=v=>v==null?'–':Sorsa.dec(v,1),dd=(a,b)=>a==null||b==null?'–':(a-b>=0?'+':'−')+Sorsa.dec(Math.abs(a-b),1);
+ const judge=r=>{if(!me||r===me||r.aero==null||me.aero==null)return'';const dv=r.vmax-me.vmax,da=r.aero-me.aero;
+  const V=dv>1.5?1:dv<-1.5?-1:0,A=da>1?1:da<-1?-1:0;
+  return V<0&&A>0?'enemmän siipeä':V>0&&A<0?'vähemmän siipeä':V>0&&A>0?'nopeampi suoralla ja mutkissa':V<0&&A<0?'hitaampi suoralla ja mutkissa':V>0?'nopeampi suoralla':V<0?'hitaampi suoralla':A>0?'nopeampi mutkissa':A<0?'hitaampi mutkissa':'samankaltainen'};
+ $('spdtab').innerHTML=`<thead><tr><th style="text-align:left">Auto</th><th>Krs</th><th>Vmax km/h</th><th>vs. oma</th>${fast.map(f=>`<th title="Nopea mutka: alin nopeus osuudella (km/h)">${esc(f.name)} nopea</th>`).join('')}${slow.map(f=>`<th title="Hidas mutka: alin nopeus osuudella (km/h)">${esc(f.name)} hidas</th>`).join('')}<th>Nopeat mutkat vs. oma</th><th style="text-align:left">Arvio</th></tr></thead><tbody>`+
+  R.map(r=>{const own=D.team.includes(r.c),sel=r.c==fsel;return`<tr data-fr="${esc(r.c)}" style="cursor:pointer${own?';font-weight:700':''}${sel?';outline:2px solid var(--d1);outline-offset:-2px':''}"><td style="text-align:left">#${esc(r.c)} ${esc(D.cars[r.c].team||'')}${FCLS==='all'&&D.cars[r.c].cls?' <span class="mute">· '+esc(D.cars[r.c].cls)+'</span>':''}${sel?' <b>◆ vertailu</b>':''}</td><td class="num">${r.n}</td><td class="num">${d1(r.vmax)}</td><td class="num">${r===me?'–':dd(r.vmax,me?.vmax)}</td>${[...fast,...slow].map(f=>`<td class="num">${d1(r.u[f.k])}</td>`).join('')}<td class="num">${r===me?'–':dd(r.aero,me?.aero)}</td><td style="text-align:left">${esc(judge(r))}</td></tr>`}).join('')+'</tbody>';
+ $('spdnote').dataset.src=R.some(r=>r.src==='m')?'m':'b';
+ aeroFig(R,me,fast);spdCmp(R,me,I,tl)}
+function aeroFig(R,me,fast){const host=$('aerofig'),P=R.filter(r=>r.vmax!=null&&r.aero!=null);if(P.length<2||!fast.length){host.innerHTML='';return}
+ const W=host.clientWidth||800,H=360,m={l:64,r:24,t:28,b:46},xs=P.map(r=>r.vmax),ys=P.map(r=>r.aero),x0=Math.min(...xs)-1,x1=Math.max(...xs)+1,y0=Math.min(...ys)-1,y1=Math.max(...ys)+1;
+ const X=v=>m.l+(v-x0)/(x1-x0)*(W-m.l-m.r),Y=v=>m.t+(1-(v-y0)/(y1-y0))*(H-m.t-m.b),ca=css('--d0'),cb=css('--d1'),cm=css('--mute'),ink=css('--ink'),grid=css('--grid');
+ let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Aero: huippunopeus ja nopeiden mutkien nopeus autoittain">`;
+ for(let v=Math.ceil(x0);v<=x1;v+=Math.max(1,Math.round((x1-x0)/8)))g+=`<line x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${H-m.b}" stroke="${grid}"/><text x="${X(v)}" y="${H-m.b+16}" text-anchor="middle" font-size="12" fill="${cm}">${v}</text>`;
+ for(let v=Math.ceil(y0);v<=y1;v+=Math.max(1,Math.round((y1-y0)/6)))g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${grid}"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="${cm}">${v}</text>`;
+ g+=`<text x="${(m.l+W-m.r)/2}" y="${H-8}" text-anchor="middle" font-size="12" fill="${cm}">Vmax km/h →</text><text x="14" y="${(m.t+H-m.b)/2}" transform="rotate(-90 14 ${(m.t+H-m.b)/2})" text-anchor="middle" font-size="12" fill="${cm}">Nopeat mutkat (${esc(fast.map(f=>f.name).join(', '))}) km/h →</text>`;
+ if(me&&me.aero!=null){g+=`<line x1="${X(me.vmax)}" x2="${X(me.vmax)}" y1="${m.t}" y2="${H-m.b}" stroke="${ca}" stroke-opacity=".45" stroke-width="1.5"/><line x1="${m.l}" x2="${W-m.r}" y1="${Y(me.aero)}" y2="${Y(me.aero)}" stroke="${ca}" stroke-opacity=".45" stroke-width="1.5"/>`;
+  g+=`<text x="${m.l+6}" y="${m.t-10}" font-size="12" font-weight="700" fill="${ink}">↖ enemmän siipeä kuin #${esc(car)}</text><text x="${W-m.r-6}" y="${H-m.b-8}" text-anchor="end" font-size="12" font-weight="700" fill="${ink}">vähemmän siipeä kuin #${esc(car)} ↘</text>`}
+ for(const r of P.sort((a,b)=>(a.c==car||a.c==fsel)-(b.c==car||b.c==fsel))){const mine=r.c==car,sel=r.c==fsel,col=mine?ca:sel?cb:cm,x=X(r.vmax),y=Y(r.aero);
+  g+=`<g data-fr="${esc(r.c)}" style="cursor:pointer"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${mine||sel?7:5}" fill="${col}" stroke="${css('--panel')}" stroke-width="2"/><text x="${(x+9).toFixed(1)}" y="${(y+4).toFixed(1)}" font-size="${mine||sel?13:11}" font-weight="${mine||sel?800:500}" fill="${mine||sel?ink:cm}">#${esc(r.c)}${mine?' (oma)':sel?' (vertailu)':''}</text><title>#${esc(r.c)} ${esc(D.cars[r.c]?.team||'')} · Vmax ${Sorsa.dec(r.vmax,1)} km/h · nopeat mutkat ${Sorsa.dec(r.aero,1)} km/h · ${r.n} krs</title></g>`}
+ host.innerHTML=g+'</svg>'}
+function spdCmp(R,me,I,tl){const o=R.find(r=>r.c==fsel);if(!me||!o){$('spdcmp').innerHTML=me?'':'<p class="note">Oman auton nopeustietoja ei vielä ole.</p>';$('spdmap').innerHTML='';return}
+ const sur=c=>{const d=(upto(c).find(l=>l.d)||{}).d;return d?d.split(' ').slice(-1)[0]:'#'+c};let na=sur(car),nb=sur(o.c);if(na===nb){na='#'+car;nb='#'+o.c}
+ const ca=css('--d0'),cb=css('--d1');
+ if(me.ms&&o.ms&&me.ms.length===o.ms.length){const d=me.ms.map((v,k)=>v!=null&&o.ms[k]!=null?v-o.ms[k]:null),W=$('spdcmp').clientWidth||800,H=220,m={l:52,r:10,t:22,b:26},n=d.length,mx=Math.max(3,...d.filter(v=>v!=null).map(Math.abs));
+  const X=k=>m.l+k/n*(W-m.l-m.r),Y=v=>m.t+(1-(v+mx)/(2*mx))*(H-m.t-m.b),bw=Math.max(1,(W-m.l-m.r)/n-1);m.t=8;
+  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Nopeusero radan matkalla">`;
+  for(const v of [-mx,0,mx].map(x=>Math.round(x)))g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css(v?'--grid':'--mute')}"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="${css('--mute')}">${v>0?'+':''}${v}</text>`;
+  d.forEach((v,k)=>{if(v==null)return;const y=Y(Math.max(v,0)),h=Math.abs(Y(v)-Y(0));g+=`<rect x="${X(k).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1,h).toFixed(1)}" fill="${v>=0?ca:cb}" rx="1"><title>${esc(miniName(k,tl))}: ${esc(na)} ${Sorsa.dec(me.ms[k],1)} · ${esc(nb)} ${Sorsa.dec(o.ms[k],1)} km/h (${v>=0?'+':'−'}${Sorsa.dec(Math.abs(v),1)})</title></rect>`});
+  let lx=-99;(CORNERS[S.session?.tid]||[]).forEach(c=>{const x=m.l+c[0]*(W-m.l-m.r);if(x-lx<24)return;lx=x;g+=`<text x="${x.toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="11" fill="${css('--mute')}">T${c[1]}</text>`});
+  $('spdcmp').innerHTML=`<h3>Nopeusero radan matkalla: ${esc(na)} #${esc(car)} vs. ${esc(nb)} #${esc(o.c)}</h3><p class="note">Ylös (sininen) = ${esc(na)} nopeampi · alas (oranssi) = ${esc(nb)} nopeampi · km/h, 100 m pätkät</p>`+g+'</svg>';
+  miniMap('spdmap',d,v=>Math.abs(v)<0.5?{c:css('--line'),w:4}:{c:v>0?ca:cb,w:4+12*Math.min(1,Math.abs(v)/mx)});$('spdmap').insertAdjacentHTML('beforeend',`<p class="note" style="text-align:center">Sininen = ${esc(na)} nopeampi · oranssi = ${esc(nb)} nopeampi · paksumpi = isompi ero (km/h)</p>`)}
+ else{const ns=me.u.length,d=me.u.map((v,k)=>v!=null&&o.u[k]!=null?v-o.u[k]:null);
+  $('spdcmp').innerHTML=`<h3>Mutkanopeudet: ${esc(na)} #${esc(car)} vs. ${esc(nb)} #${esc(o.c)}</h3><p class="note">Alin nopeus osuuksittain (km/h). Tarkempi profiili näkyy, kun molemmilla on minisektorit.</p><div class="scroll"><table><tr><th style="text-align:left">Osuus</th><th>${esc(na)}</th><th>${esc(nb)}</th><th>Ero</th></tr>${d.map((v,k)=>`<tr><td style="text-align:left">${esc(SN(k))}</td><td class="num">${Sorsa.dec(me.u[k],1)}</td><td class="num">${Sorsa.dec(o.u[k],1)}</td><td class="num"${v!=null&&Math.abs(v)>=1?` style="font-weight:700"`:''}>${v==null?'–':(v>=0?'▲ +':'▼ −')+Sorsa.dec(Math.abs(v),1)}</td></tr>`).join('')}</table></div>`;
+  secMap('spdmap',k=>d[k]==null||Math.abs(d[k])<0.5?{c:css('--mute'),tag:'tasan'}:d[k]>0?{c:ca,tag:na}:{c:cb,tag:nb})}}
+function ana(S2){fastUI();spdUI();
  {const F=fair();if(!F||F.out.length<2){$('fair').innerHTML='';$('fairNote').textContent='Reilu vertailu tarvitsee Bridgen kierrosdataa vähintään kahdelta kuskilta (bensa ja radan lämpö). Näkyy livenä kisan aikana.'}
   else{const b=F.out[0].v;$('fair').innerHTML='<thead><tr><th>Kuski</th><th>Krs</th><th>Ka korj.</th><th>Ero parhaaseen</th></tr></thead><tbody>'+F.out.map(o=>`<tr><td><span class="dot" style="background:var(${DC(o.d)})"></span>${esc(o.d)}</td><td class="num">${o.n}</td><td class="num">${Sorsa.lap(o.v)}</td><td class="num">${o.v===b?'–':sg(o.v-b)}</td></tr>`).join('')+'</tbody>'}}
  const ss=Object.values(S2).sort((a,b)=>a.ka-b.ka),ref=refSec(S2);

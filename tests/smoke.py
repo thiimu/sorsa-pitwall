@@ -100,6 +100,7 @@ async def main():
         check(not e, "Coach analyysi", "; ".join(e))
         check(await pg.evaluate("()=>document.querySelectorAll('#drv tr').length>1"), "Coach: kuskitaulukko piirtyy")
         check(await pg.evaluate("()=>document.querySelectorAll('#fast tbody tr[data-fr]').length>=2&&/Oma paras vs/.test(document.getElementById('fastcmp').textContent)"), "Coach: nopeimmat kierrokset ja vertailu omaan parhaaseen")
+        check(await pg.evaluate("()=>document.querySelectorAll('#spdtab tbody tr[data-fr]').length>=5&&document.querySelectorAll('#aerofig circle').length>=5&&/Nopeusero radan matkalla/.test(document.getElementById('spdcmp').textContent)"), "Coach: nopeudet ja aero (taulukko, aero-kaavio, nopeusero)")
         await pg.close()
         await b.close()
     print(f"\n{len(FAILS)} virhettä" if FAILS else "\nKaikki testit OK")
