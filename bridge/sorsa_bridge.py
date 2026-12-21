@@ -362,7 +362,8 @@ class Tracker:
 
 CARIDX = ["CarIdxLap", "CarIdxLapCompleted", "CarIdxLapDistPct", "CarIdxPosition", "CarIdxClassPosition", "CarIdxClass",
           "CarIdxOnPitRoad", "CarIdxTrackSurface", "CarIdxLastLapTime", "CarIdxBestLapTime", "CarIdxF2Time", "CarIdxEstTime",
-          "CarIdxFastRepairsUsed", "CarIdxTireCompound", "CarIdxSessionFlags"]
+          "CarIdxFastRepairsUsed", "CarIdxTireCompound", "CarIdxSessionFlags",
+          "CarIdxGear", "CarIdxRPM", "CarIdxSteer"]   # 3.17: lokiin muiden autojen vaihde, kierrokset ja ohjaus (selvitetään, päivittyvätkö kaikille)
 PLAYER = ["DriverMarker", "SessionTime", "SessionNum", "SessionState", "SessionFlags", "SessionTimeRemain", "SessionLapsRemainEx", "PlayerCarIdx",
           "CamCarIdx", "FuelLevel", "FuelUsePerHour", "Lap", "LapCompleted", "LapDistPct", "OnPitRoad", "PlayerCarInPitStall",
           "PlayerCarTeamIncidentCount", "PitSvFuel", "PitSvFlags", "IsOnTrack", "IsSpectator", "AirTemp", "TrackTempCrew", "TrackWetness",
@@ -847,6 +848,16 @@ class Events:
         self.own = None
 
 
+def caridx_coverage(rows):
+    """3.17: kuinka monelle radalla olevalle autolle iRacing antaa vaihteen, kierrokset ja ohjauksen (arvo vaihtelee).
+    rows = [(surface, gear, rpm, steer)] samasta autosta eri hetkinä → palauttaa (radalla, rpm vaihtelee, vaihde vaihtelee, ohjaus vaihtelee)."""
+    on = [r for r in rows if r[0] == 3]
+    if len(on) < 5:
+        return None
+    var = lambda k: len({round(r[k], 2) if isinstance(r[k], float) else r[k] for r in on if r[k] is not None}) > 2
+    return var(2), var(1), var(3)
+
+
 class Logger:
     def __init__(self):
         os.makedirs(os.path.join(HERE, "lokit"), exist_ok=True)
@@ -858,6 +869,30 @@ class Logger:
         self.info_n = 0
         self.events = Events(self.base)
         log(f"Loki: {self.base}.jsonl (+ _events.jsonl)")
+
+    def check_caridx(self, src, now):
+        """3.17: kerran sessiossa minuutin datasta: saako muista autoista vaihteen, kierrokset ja ohjauksen (lokiin ja konsoliin)."""
+        sn = src.get("SessionNum")
+        if getattr(self, "cx_sn", None) != sn:
+            self.cx_sn, self.cx_t0, self.cx, self.cx_done = sn, now, {}, False
+        if self.cx_done:
+            return
+        surf, g, r, st = (src.get(k) or [] for k in ("CarIdxTrackSurface", "CarIdxGear", "CarIdxRPM", "CarIdxSteer"))
+        me = src.get("PlayerCarIdx")
+        for i, sf in enumerate(surf):
+            if i != me and sf == 3:
+                self.cx.setdefault(i, []).append((sf, g[i] if i < len(g) else None, r[i] if i < len(r) else None, st[i] if i < len(st) else None))
+        if now - self.cx_t0 >= 60 and self.cx:
+            res = [x for x in (caridx_coverage(v) for v in self.cx.values()) if x]
+            if res:
+                n = len(res)
+                msg = f"Muiden autojen data (3.17-tarkistus, {n} autoa radalla): kierrokset {sum(x[0] for x in res)}/{n}, vaihde {sum(x[1] for x in res)}/{n}, ohjaus {sum(x[2] for x in res)}/{n}."
+                log(msg)
+                try:
+                    self.events.f.write(json.dumps({"_t": round(now, 2), "ev": "caridx", "n": n, "rpm": sum(x[0] for x in res), "gear": sum(x[1] for x in res), "steer": sum(x[2] for x in res)}) + "\n")
+                except Exception:
+                    pass
+            self.cx_done = True
 
     def step(self, src, info):
         try:
@@ -877,6 +912,7 @@ class Logger:
             self.info_upd, self.info_sn, self.info_t = upd, sn_, now
             with open(f"{self.base}_session_{(sn_ if isinstance(sn_, int) and sn_ >= 0 else 999):03d}.json", "w", encoding="utf-8") as g:
                 json.dump(info, g, ensure_ascii=False, default=str)
+        self.check_caridx(src, now)
         row = {"_t": round(now, 2)}
         for k in PLAYER + CARIDX:
             v = src.get(k)

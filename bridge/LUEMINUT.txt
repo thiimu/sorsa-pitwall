@@ -1,4 +1,4 @@
-SORSA BRIDGE v3.16 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
+SORSA BRIDGE v3.17 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
 ======================================================================
 
 HELPOIN TAPA: SorsaBridge.exe
@@ -138,6 +138,15 @@ ratakartta). Tiimin bensa, renkaat, suunnitelmat ja viestit eivät mene sinne.
 v3.9: Viestin kuittaus ratin napilla. Sido iRacingin ohjainasetuksissa "Mark Event In Telemetry"
 (oletuksena M-näppäin) ratin nappiin. Kun kuski painaa sitä, kuskinäkymän viesti poistuu ja
 Pitwall näyttää viestin kuitatuksi.
+
+v3.17: Kaista noin viidennekseen (IEC-kisan toistolla 8,9 → 1,9 Mt/h avointa näyttöä kohden), näkyvä
+data ennallaan: kenttä lähetetään autoittain ja vain muuttuneet arvot (koko kenttä 5 min välein ja aina
+kun autot tai lähettäjä vaihtuvat), kartan sijainnit ja Bridgejen pittitila omissa poluissaan, joita vain
+niitä tarvitsevat lataavat. Nopeudet kaikille autoille: osuuksien huippu ja pohja sekä imu kierroksen
+huipussa (Coach: Nopeudet ja aero), kentän Vmax (Pitwall). Lokiin muiden autojen vaihde, kierrokset ja
+ohjaus; Bridge kertoo kerran sessiossa, monelleko autolle iRacing ne antaa.
+Päivitä kaikki saman tiimin Bridget 3.17:ään (vanha ja uusi toimivat yhdessä, mutta kaistasäästö tulee vasta
+kun kenttää lähettävä Bridge on 3.17).
 
 v3.16: Luotettava kisahistoria (IEC Round1 -kisan opit):
        - Kisaan kirjoittaa vain Bridge, joka on samassa iRacing-sessiossa. Offline Testing tai toinen palvelin
