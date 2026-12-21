@@ -172,7 +172,7 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 .chip{font-size:11px;border:1px solid var(--line);border-radius:10px;padding:1px 6px;color:var(--mute)}
 </style>
 <section class="panel" aria-label="Kierrosajat ja radan lämpö" data-sec="laps">
-  <h2>Kierrosajat <span class="mute" style="font:400 13px Barlow,sans-serif">kuskeittain koko kisan ajalta · nopeampi alempana · pystyviiva = pitti (P4 = 4 rengasta vaihdettu)</span></h2>
+  <h2>Kierrosajat <span class="mute" style="font:400 13px Barlow,sans-serif">kuskeittain koko kisan ajalta · nopeampi alempana · pystyviiva = pitti (P4 = 4 rengasta vaihdettu) · ▲ = katon yli</span><label class="mute" style="font:400 13px Barlow,sans-serif;margin-left:8px;display:inline-flex;align-items:center;gap:6px">Katto <select id="lapCap" style="font:400 13px Barlow,sans-serif;padding:2px 6px;min-height:0;height:auto;width:auto" title="Kaavion yläraja: hitaammat kierrokset (pitit, turva-auto, spinnit) näkyvät kolmioina yläreunassa"><option value="1.03">103 %</option><option value="1.05">105 %</option><option value="1.07">107 %</option><option value="1.1">110 %</option><option value="0">ei kattoa</option></select></label></h2>
   <div id="lapCharts"></div>
 </section>
 
@@ -822,6 +822,11 @@ function paceModel(num){
   const cp=carP(num),ref={burned:cp.tank/2,age:Math.round(cp.sl/2)},adj={};Object.keys(m.mu).forEach(d=>adj[d]=SorsaModels.fairPace(m,d,ref));
   const v={k:m.temp,Tm:m.T0,adj,m,ref};MODEL[num]={key,v};return v;
 }
+let LAPCAP=(()=>{try{const v=localStorage.getItem('sorsa-lapcap');return v!=null?+v:1.05}catch(e){return 1.05}})();
+function capInit(id,redraw){const el=document.getElementById(id);if(!el)return;el.value=String(LAPCAP);el.onchange=()=>{LAPCAP=+el.value;try{localStorage.setItem('sorsa-lapcap',el.value)}catch(e){}redraw()}}
+/* kaavion yläraja: mediaani × katto (oletus 105 %), ei kattoa = hitain kierros */
+setTimeout(()=>capInit('lapCap',()=>renderLaps()),0);
+const capOf=(sorted,med)=>LAPCAP>0?Math.min(sorted[sorted.length-1],med*LAPCAP):sorted[sorted.length-1];
 const charts=[];
 function renderLaps(){
   const nums=Object.keys(S.config?.cars||{}),P=isLight()?VIZL:VIZD;
@@ -840,13 +845,13 @@ function drawLap(svg){
   if(!L.length){svg.innerHTML=`<text x="10" y="24" fill="var(--mute)" font-size="13">Ei vielä kierroksia.</text>`;tsvg.innerHTML='';return}
   const useT=L.every(l=>l.x!=null),X=l=>useT?l.x:l.n;
   const xs=L.map(X),x0=Math.min(...xs),x1=Math.max(...xs,x0+1),ts=L.map(l=>l.t).sort((a,b)=>a-b),med=ts[Math.floor(ts.length/2)];
-  const y0=ts[0]-0.5,y1=Math.min(ts[ts.length-1],med*1.06)+0.5;
+  const y0=ts[0]-0.5,y1=capOf(ts,med)+0.5;
   const sx=v=>m.l+(v-x0)/(x1-x0)*(W-m.l-m.r),sy=v=>m.t+(1-(Math.min(v,y1)-y0)/(y1-y0))*(H-m.t-m.b);
   const ci=d=>{const i=(cfg.drivers||[]).indexOf(d);return P[(i<0?7:i)%8]};
   let g='';const ticks=4;for(let i=0;i<=ticks;i++){const v=y0+(y1-y0)*i/ticks,y=sy(v);g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width="1"/><text x="${m.l-6}" y="${y+4}" text-anchor="end" font-size="11" fill="var(--mute)">${fmtLap(v)}</text>`}
   const step=(x1-x0)>8*3600?4*3600:(x1-x0)>3*3600?2*3600:3600,xt=useT?Array.from({length:30},(_,i)=>i*step).filter(v=>v>=x0&&v<=x1):[];xt.forEach(v=>g+=`<text x="${sx(v)}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--mute)">${klo(timing(num).start+v).slice(4)}</text>`);
   let lines='',dots='';let seg=[];
-  L.forEach((l,i)=>{const p=L[i-1];if(p&&p.d===l.d&&l.n-p.n===1)lines+=`<line x1="${sx(X(p))}" y1="${sy(p.t)}" x2="${sx(X(l))}" y2="${sy(l.t)}" stroke="${ci(l.d)}" stroke-width="2" stroke-opacity=".7"/>`;
+  L.forEach((l,i)=>{const p=L[i-1];if(p&&p.d===l.d&&l.n-p.n===1&&p.t<=y1&&l.t<=y1)lines+=`<line x1="${sx(X(p))}" y1="${sy(p.t)}" x2="${sx(X(l))}" y2="${sy(l.t)}" stroke="${ci(l.d)}" stroke-width="2" stroke-opacity=".7"/>`;
     const clip=l.t>y1;dots+=clip?`<path d="M${sx(X(l))-4},${m.t+7}h8l-4,-7z" fill="${ci(l.d)}"><title>Kierros ${l.n} · ${esc(l.d)} · ${fmtLap(l.t)}</title></path>`:`<circle cx="${sx(X(l))}" cy="${sy(l.t)}" r="4" fill="${ci(l.d)}" stroke="var(--panel)" stroke-width="2"><title>Kierros ${l.n} · ${esc(l.d)} · ${fmtLap(l.t)}${l.tt!=null?' · rata '+Sorsa.dec(l.tt,1)+' °C':''}</title></circle>`});
   // pitit pystyviivoina: kierros, ruutuaika, tankkaus ja renkaat
   const T0=timing(num).start;let pits='';

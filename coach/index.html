@@ -74,7 +74,7 @@ td.best{color:var(--d0);font-weight:700;text-decoration:underline;text-underline
 <section><h2>Osuusajat, mediaani</h2><p class="note">Sininen alleviivattu = tiimin paras kyseisellä osuudella. Osuus = jarrutusalue ja sen mutkat; nimi kertoo radan viralliset mutkanumerot (esim. T1–T3).</p><div class="scroll"><table id="sec"></table></div></section>
 <section><h2>Missä aika menee tiimin parhaaseen</h2><div class="chips" id="dsel" role="group" aria-label="Kuski"></div><div id="gapmode"></div><div id="gap"></div><div id="gapmap" style="margin-top:10px"></div></section>
 <section><h2 id="cmph">Vertailu</h2><p class="note" id="cmpsum"></p><div class="duo2"><div><h3>Stinteittäin (molemmilla puhdas kierros)</h3><div class="scroll"><table id="cmpst"></table></div></div><div><h3>Pitit (aikahäviö: sisään- ja ulostulokierros miinus 2 × normaali kierros)</h3><div class="scroll"><table id="cmppit"></table></div></div></div><h3 style="margin-top:14px">Osuudet: kumpi on nopeampi (tyypillinen osuusaika)</h3><div id="cmpsec"></div></section>
-<section><h2>Kierrosajat kisan aikana</h2><div class="key" id="lkey"></div><div class="fig" id="racefig" style="min-height:340px"></div></section>
+<section><h2>Kierrosajat kisan aikana <small class="mute" style="font:400 14px Barlow,sans-serif">○ yläreunassa = katon yli</small><label class="mute" style="font:400 13px Barlow,sans-serif;margin-left:8px">Katto <select id="lapCap" title="Kaavion yläraja: hitaammat kierrokset (pitit, turva-auto, spinnit) näkyvät kolmioina yläreunassa"><option value="1.03">103 %</option><option value="1.05">105 %</option><option value="1.07">107 %</option><option value="1.1">110 %</option><option value="0">ei kattoa</option></select></label></h2><div class="key" id="lkey"></div><div class="fig" id="racefig" style="min-height:340px"></div></section>
 </main>
 <script>
 {
@@ -86,6 +86,12 @@ Sorsa.nav('coach/',$('snav'));
 let D={cars:{},team:[],tend:0},T=1820,car=null,rival=null,speed=60,playing=!KEY,view='live',dsel=null,DRV=[];
 const DC=d=>'--d'+Math.max(0,DRV.indexOf(d))%3;
 const clean=l=>!l.pit&&l.seg;
+let LAPCAP=(()=>{try{const v=localStorage.getItem('sorsa-lapcap');return v!=null?+v:1.05}catch(e){return 1.05}})();
+function capInit(id,redraw){const el=document.getElementById(id);if(!el)return;el.value=String(LAPCAP);el.onchange=()=>{LAPCAP=+el.value;try{localStorage.setItem('sorsa-lapcap',el.value)}catch(e){}redraw()}}
+/* kaavion yläraja: mediaani × katto (oletus 105 %), ei kattoa = hitain kierros */
+setTimeout(()=>capInit('lapCap',()=>draw()),0);
+const capOf=(sorted,med)=>LAPCAP>0?Math.min(sorted[sorted.length-1],med*LAPCAP):sorted[sorted.length-1];
+
 const CR=()=>Sorsa.rulesOf(S.cfg).coach;
 /* Osuuksien nimet radan mutkista: Bridge jakaa radan jarrutusalueittain (raja huippunopeudessa ennen jarrutusta),
    joten osuuteen kuuluu yksi mutka tai mutkayhdistelmä. Nimi kertoo, mitkä viralliset mutkat osuuteen kuuluvat (T1–T3).
@@ -327,7 +333,7 @@ function ana(S2){fastUI();
  const host=$('racefig'),W=host.clientWidth,H=host.clientHeight,m={l:64,r:12,t:10,b:28};
  const pts=D.team.flatMap(c=>upto(c).filter(clean).map(l=>({...l,col:css(DC(l.d))}))).concat(rival&&!D.team.includes(rival)?upto(rival).filter(clean).map(l=>({...l,col:css('--mute'),rv:1})):[]);
  if(!pts.length){host.innerHTML='';return}
- const ys=pts.map(l=>l.lt).sort((a,b)=>a-b),y0=ys[0]-0.2,y1=ys[Math.floor(ys.length*0.98)]+0.3,X=t=>m.l+t/Math.max(1,D.tend)*(W-m.l-m.r),Y=v=>m.t+(1-(Math.min(v,y1)-y0)/(y1-y0))*(H-m.t-m.b);
+ const ys=pts.map(l=>l.lt).sort((a,b)=>a-b),y0=ys[0]-0.2,y1=capOf(ys,ys[Math.floor(ys.length/2)])+0.3,X=t=>m.l+t/Math.max(1,D.tend)*(W-m.l-m.r),Y=v=>m.t+(1-(Math.min(v,y1)-y0)/(y1-y0))*(H-m.t-m.b);
  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Kierrosajat">`;
  for(let v=Math.ceil(y0);v<=y1;v+=1)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css('--grid')}"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="${css('--mut')}">${fl(v).slice(0,4)}</text>`;
  for(let h=0;h*3600<=D.tend;h++)g+=`<text x="${X(h*3600)}" y="${H-8}" text-anchor="middle" font-size="12" fill="${css('--mut')}">${h} h</text>`;
