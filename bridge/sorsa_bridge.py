@@ -1184,7 +1184,7 @@ class Sectors:
         self.src = "preset" if self.bm else None
         self.prev, self.cross, self.pit, self.traf, self.ticks = {}, {}, {}, {}, {}
         self.lastn, self.pending, self.out, self.carry = {}, [], [], {}
-        self.own, self.ownu = [], []
+        self.own, self.ownu, self.ownb = [], [], None
         self.fetched = 0
         self.mcross, self.mini = {}, set()               # minisektorit (100 m) valituille autoille: tiimi ja oma luokka
         self.vwin, self.vacc, self.vlap = {}, {}, {}      # 3.17: nopeudet kaikille autoille (ikkuna, osuuksien huiput/pohjat, kierroksen huippu)
@@ -1354,17 +1354,22 @@ class Sectors:
         if not b:
             return None
         w = 40 / self.tl
-        meds = []
+        meds, per = [], []
         edges = b + [b[0] + 1]
         for a, c in zip(edges, edges[1:]):
             inside = [x for x in smp if a <= x[0] < c or a <= x[0] + 1 < c]
             if len(inside) < 5:
+                per.append(None)
                 continue
             pm = min(inside, key=lambda x: x[1])[0]
             near = [x for x in smp if min(abs(x[0] - pm), 1 - abs(x[0] - pm)) < w and x[1] > 5]
             r = [abs(st) / max(abs(yw) / x, 1e-3) for _, x, st, yw in near if abs(yw) > 0.02]
             if len(r) >= 3:
                 meds.append(_median(r))
+                per.append(round(_median(r), 3))
+            else:
+                per.append(None)
+        self.ownb = per if len(meds) >= 3 else None       # 3.17: tasapaino osuuksittain (Coach: Setup → Tasapaino mutkittain)
         return round(_median(meds), 2) if len(meds) >= 3 else None
 
 
@@ -1539,7 +1544,7 @@ class Pusher:
             self.patch("field", upd)
         self.fbase = cur
 
-    SPLIT = ("sec", "secu", "secsess", "secmeta", "track")
+    SPLIT = ("sec", "secu", "secb", "secsess", "secmeta", "track")
 
     def track_map(self, src, wk):
         """Ratakartta Pitwalliin, jos kisan tietokannassa ei vielä ole karttaa tälle radalle."""
@@ -1655,6 +1660,7 @@ class Pusher:
                 if old != meta:   # uusi tapahtuma: tyhjennä vain kerran, myöhemmin käynnistyvä Bridge ei poista dataa
                     self.put("sec", None)
                     self.put("secu", None)
+                    self.put("secb", None)
                     self.put("secsess", None)
                     self.put("secmeta", meta)
             self.bg(clear_if_new)
@@ -1692,9 +1698,12 @@ class Pusher:
             if self.leader or own:
                 self.put(f"sec/{sn}/{carnum}/l{rec['n']}", rec)
             if own and driving:
+                s.ownb = None
                 u = s.own_lap(clean=not rec["pit"] and rec["tr"] < 0.1)
                 if u:
                     self.put(f"secu/{sn}/{carnum}/l{rec['n']}", u)
+                if s.ownb and not rec["pit"]:
+                    self.put(f"secb/{sn}/{carnum}/l{rec['n']}", s.ownb)
         s.out = []
         if s.bm and not had and s.src == "auto":
             self.put(f"track/{tid}", {"b": s.bm, "src": "auto", "tl": s.tl})

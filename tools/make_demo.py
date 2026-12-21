@@ -1,7 +1,10 @@
 """Tekee demot IEC Round1 -kisan (Barcelona 6 h, 19.12.2026) Bridge-lokeista: kaksi tiimin Bridgeä ajetaan yhteistä
 valekantaa vasten (tests/iec_replay.py), ja kanta tallennetaan siltä hetkeltä, kun #125 on ajanut STOP kierrosta.
 
-  python3 tools/make_demo.py HENRY.jsonl VILLE.jsonl [STOP=178]
+  python3 tools/make_demo.py HENRY.jsonl VILLE.jsonl [STOP=178] [--ibt KANSIO ...]
+
+--ibt: tiimin auton IBT-tiedostot (kisan sessio). Niistä lasketaan oman auton tasapaino osuuksittain (secb, kuten
+Bridge 3.17 ajavalla koneella) Coachin Setup-näkymään. IBT:n lukuun tarvitaan pyirsdk (irsdk.IBT).
 
 Tuottaa:
   demo/iec-barcelona.json     Pitwall, Driver ja Standings (Sorsa.demoState); aikaleimat suhteessa tilannehetkeen
@@ -12,8 +15,12 @@ Vmax noin 2 km/h todellista pienempi, autojen järjestys pitää. Livenä Bridge
 import json, os, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if len(sys.argv) < 3:
+args = sys.argv[1:]
+IBT_DIRS = args[args.index("--ibt") + 1:] if "--ibt" in args else []
+args = args[:args.index("--ibt")] if "--ibt" in args else args
+if len(args) < 2:
     sys.exit(__doc__)
+sys.argv = [sys.argv[0]] + args
 STOP = int(sys.argv[3]) if len(sys.argv) > 3 else 178
 OWN = "125"
 
@@ -97,9 +104,48 @@ for num, L in DB["sec"][sn].items():
             x.pop("m", None)
         o[k] = x
     sec[num] = o
+# Tasapaino osuuksittain IBT:stä (Bridge 3.17:n Sectors.own_lap samoilla rajoilla), vain kierrokset tilannehetkeen asti
+secb, secu = {}, {}
+if IBT_DIRS:
+    import glob
+    sys.path.insert(0, os.path.join(ROOT, "bridge"))
+    import sorsa_bridge as sb
+    if os.environ.get("IRSDK_PATH"):
+        sys.path.insert(0, os.environ["IRSDK_PATH"])   # pyirsdk:n irsdk.py, jos ei asennettu
+    import irsdk
+    sb.log = lambda *a, **k: None
+    SEC = sb.Sectors()
+    SEC.reset(int(tid), tl)
+    SEC.set_bounds(b, "demo")
+    for p in sorted(sum((glob.glob(os.path.join(d, "*.ibt")) for d in IBT_DIRS), [])):
+        ibt = irsdk.IBT(); ibt.open(p)
+        sn_ = ibt.get_all("SessionNum")
+        if not sn_ or int(DB["session"]["sn"]) not in set(sn_):
+            continue
+        A = {k: ibt.get_all(k) for k in ("SessionNum", "LapCompleted", "LapDistPct", "Speed", "SteeringWheelAngle", "YawRate", "IsOnTrack", "OnPitRoad")}
+        laps_ = {}
+        for k in range(0, len(sn_), 6):                     # 10 Hz kuten Bridge
+            if A["SessionNum"][k] != int(DB["session"]["sn"]) or not A["IsOnTrack"][k]:
+                continue
+            laps_.setdefault(A["LapCompleted"][k] + 1, []).append(k)
+        for n, ks in laps_.items():
+            if n > STOP or len(ks) < 600 or any(A["OnPitRoad"][k] for k in ks):
+                continue
+            ps = [A["LapDistPct"][k] for k in ks]
+            if min(ps) > 0.02 or max(ps) < 0.98:
+                continue
+            SEC.own = [(A["LapDistPct"][k], A["Speed"][k], A["SteeringWheelAngle"][k], A["YawRate"][k]) for k in ks]
+            SEC.ownb = None
+            u = SEC.own_lap(clean=True)
+            if SEC.ownb:
+                secb[f"l{n}"] = SEC.ownb
+            if u:
+                secu[f"l{n}"] = u
+    print("tasapaino IBT:stä:", len(secb), "kierrosta")
 cfg = {"name": "Demo: IEC Round1, Barcelona 6 h", "type": "online", "raceLen": tpl["raceLen"], "rules": tpl["rules"], "cars": {OWN: own}}
 coach = {"d": {"session": d["session"], "field": d["field"], "config": cfg, "cars": d["cars"], "laps": d["laps"], "pits": d["pits"], "stops": d["stops"], "drivers": d["drivers"]},
-         "s": {"track": track, "sec": {sn: sec}, "secsess": {sn: DB["secsess"][sn]}}}
+         "s": {"track": track, "sec": {sn: sec}, "secsess": {sn: DB["secsess"][sn]},
+               **({"secb": {sn: {OWN: secb}}, "secu": {sn: {OWN: secu}}} if secb else {})}}
 out = os.path.join(ROOT, "coach", "iec_race_demo.json")
 json.dump(coach, open(out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 print(out, os.path.getsize(out) // 1024, "kt")
