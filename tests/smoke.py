@@ -87,6 +87,8 @@ async def main():
         check(r["lapsCard"] == r["lapsF"], "Pitwall: sama kierrosmäärä kortissa ja Standingsissa", str(r))
         check("4 rengasta" in r["r169"] and "71,4" in r["r169"], "Raportti: pitti krs 169 omilla tiedoillaan (ei edellisen splashin)", r["r169"])
         check(r["gtMax"] < 40, "Pit loss: turva-auton aikaiset mahdottomat arvot hylätty", str(r["gtMax"]))
+        fw = await pg.evaluate("()=>document.getElementById('follow').innerText")
+        check("#118" in fw and "#124" in fw and "Pittaa" in fw, "Pitwall: seurattavat kilpailijat (oletus: edellä ja takana)", fw[:120].replace("\n", " "))
         await pg.close()
         # Seuraava pitti: Pitwallin kortti ja Driver samasta stint planista; Driver vaihtaa Kojelautaan 2 krs ennen pittiä ja takaisin pitin jälkeen
         pg, e = await page(b, "", 1440, 900)
@@ -104,6 +106,9 @@ async def main():
           DPL.nextPit=()=>({lap:300,inLaps:0,min:0,fuel:40,finish:false,tyres:[],d:'A',next:'B',change:true,turn:{laps:0,min:0}});S.cars[car].laps=301;(S.field.rows.find(x=>String(x.num)===car)||{}).onPit=false;render();
           const b=document.body.classList.contains('field');DPL.nextPit=real;return [a,b]}""")
         check(r == [False, True], "Driver: Kenttä → Kojelauta 2 krs ennen pittiä ja takaisin pitin jälkeen", str(r))
+        r = await pg.evaluate("""()=>{FIELD=false;modeUI();const rows=S.field.rows,me=rows.find(r=>r.num=='125'),h=rows.find(r=>r.cls==='HY'&&!r.onPit);h.prog=me.prog-0.02;render();
+          const a=[document.getElementById('trBan').hidden,document.body.classList.contains('traffic')];ALLC=true;FIELD=true;modeUI();render();a.push(document.getElementById('trBan').hidden);return a}""")
+        check(r == [False, True, False], "Driver: nopeampi luokka takana -varoitus ja reunakehys Kojelaudassa ja Kentässä (myös kaikki luokat)", str(r))
         check(not e, "Driver: ei JS-virheitä (seuraava pitti)", "; ".join(e))
         await pg.close()
         # Planner: taktiikat ja dynaaminen ohjelmointi laskevat

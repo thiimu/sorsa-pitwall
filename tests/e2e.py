@@ -450,8 +450,8 @@ async def main():
             for r in rows2:
                 if r.get('cls') == fast.get('cls'): r['best'] = fast['best']
             req('PATCH', f'/e/{K2}/d/field', {'ts': time.time(), 'rows': rows2}); await dv.wait_for_timeout(1000)
-            w = await dv.evaluate("()=>document.querySelector('.fcw')?.textContent||''")
-            check(f"#{fast.get('num')}" in w and 'takana' in w, 'R Driver: nopeamman luokan auto takana näkyy varoituksena', w[:80])
+            w = await dv.evaluate("()=>document.getElementById('trBan').hidden?'':document.getElementById('trBan').textContent")
+            check(f"#{fast.get('num')}" in w and 'TAKANA' in w, 'R Driver: nopeamman luokan auto takana näkyy varoituksena', w[:80])
             req('PATCH', f'/e/{K2}/d/field', {'ts': time.time(), 'rows': fr})
         await dv.reload(); await dv.wait_for_timeout(1200)
         check(await dv.evaluate("()=>document.getElementById('clsBtn').textContent") == 'Kaikki luokat', 'R Driver: luokkavalinta muistetaan')

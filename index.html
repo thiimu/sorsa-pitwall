@@ -105,6 +105,10 @@ details.phist{margin-top:8px}details.phist summary{cursor:pointer;font-size:14px
 </style>
 <main id="vRace">
 <section aria-label="Omat autot" data-sec="cars" class="carsec"><div class="cars" id="cars"></div></section>
+<section class="panel" aria-label="Seurattavat kilpailijat" data-sec="follow">
+  <h2>Seurattavat <span class="mute" style="font:400 13px Barlow,sans-serif">valitse 2–4 kilpailijaa (oletus: luokassa edellä ja takana) · ilmoitus, kun joku pittaa</span></h2>
+  <div id="follow"></div>
+</section>
 
 <style>
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
@@ -281,6 +285,8 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 <li><b>Pittihistoria:</b> auton kortin <i>Pittihistoria</i> näyttää jokaisen pitin: kierros, kellonaika, kuski ulos → sisään, pit lane- ja ruutuaika, pit loss (varikkotien hidastus ilman ruutuaikaa) ja pitin kokonaishinta (Yht. = pit loss + ruutuaika), tankattu bensa (~ = arvio ruutuajasta), vaihdetut renkaat ja stintin pituus. Merkinnät-kenttään voi kirjoittaa huomion (esim. splash turva-auton takana), se tallentuu kisaan. Muiden autojen pitit ja stintit: klikkaa auton riviä kenttälistassa (Auton historia).</li>
 <li><b>Turva-auto ja varikko:</b> Sorsa tunnistaa iRacingin turva-auton itse, ja <i>Turva-auto</i>-painikkeella sen voi merkitä käsin (esim. sarjan oma SC). Kun turva-auto alkaa, varikko oletetaan kiinni, kunnes joku merkitsee järjestäjän pit openin: <i>Merkitse varikko AUKI</i> (paina kahdesti, toinen painallus vahvistaa) Pitwallissa tai Sorsa Driverissa, tai kuski painaa ratin varikkonappia (opetetaan Driverin <i>Varikkonappi</i>-painikkeella; vaatii Bridge 3.18:n). Merkintä näkyy heti kaikille saman kisan tiimeille, ja siinä lukee, kuka merkitsi ja milloin. iRacingin oma varikon tila näkyy erikseen; kun iRacing sulkee varikon, tila on kiinni merkinnästä riippumatta. Demossa <i>Simuloi turva-auto</i> näyttää toiminnan. Varikon ollessa kiinni Pitwall kertoo, montako kierrosta bensa riittää turva-auton vauhdilla (Asetukset: kulutus turva-auton aikana, oletus 60 %), ja alle 1,5 kierroksen kohdalla ehdottaa emergency pitiä.</li>
 <li><b>Stint plan</b> seuraa toteutuneita pittejä. Jos stintti poikkeaa suunnitelmasta (esim. turva-auto), näkyviin tulee huomautus, ja <i>Laske loppu uudelleen</i> laskee loppukisan optimin nykytilasta. Punainen rivi kertoo, jos käsin valittu kuski ei enää osu mihinkään stinttiin.</li>
+<li><b>Seurattavat:</b> 2–4 kilpailijaa yhdellä rivillä: ero meihin, stintti, ennustettu pitti (stinttien mediaani), täysien stinttien pituus, vauhti- ja Vmax-ero. Oletuksena luokassa edellä ja takana oleva; lisää tai poista paneelista (tallentuu selaimeen). Kun seurattava pittaa, hälytysrivi ja ääni (Äänet päällä).</li>
+<li><b>Sorsa Driver, varoitukset:</b> nopeamman luokan auto alle 5 s takana näkyy palkkina ja paksuna reunakehyksenä kaikissa näkymissä. Äänimerkit (liikenne, turva-auto, tiimin viesti) valitaan Driverin Äänet-painikkeesta tai mykistetään kokonaan.</li>
 <li><b>Seuraava pitti:</b> auton kortissa stint planin seuraava pitti: pittikierros, kierrokset ja minuutit siihen, tankattava määrä (maaliin, kun seuraava stintti on viimeinen, varabensa mukana), vaihdettavat renkaat, seuraava kuski ja nykyisen kuskin vuoroa jäljellä. Sorsa Driver näyttää saman Pittiin-laskurina ja vaihtaa Kenttä-näkymästä Kojelautaan 2 kierrosta ennen pittiä ja takaisin pitin jälkeen (ei, jos näkymä on kiinnitetty osoitteella ?nakyma=kentta). Kun suunnitelma muuttuu (Laske loppu uudelleen, taktiikka), paneeli seuraa.</li>
 <li><b>Fuel target:</b> auton kortti ja Sorsa Driver näyttävät kulutuksen (l/krs), jolla bensa riittää suunniteltuun pittiin, ja kulutuksen, jolla stinttiä voi jatkaa kierroksen pidempään. Varabensa (Taktiikka-paneelin auton arvot tai automalli) vähennetään. Suunniteltu pittikierros vaihtuu vasta, kun muutos on pysynyt 45 s, joten luku ei hypi. Stintin lopussa näkyy <i>Riittää · ylimääräistä X l</i>, ja jos suunnitelma vaatii säästöä, myös kierros, jolle bensa riittää ilman säästöä. <i>Ei realistinen</i> tarkoittaa, että pidennys vaatisi yli 15 % säästöä.</li>
 <li><b>Incident-raja:</b> Sorsa käyttää iRacingin palvelimen rajaa. Jos palvelimella ei ole rajaa (unlimited), käytetään Asetusten rajaa, esim. sarjan sääntöä. Varoitus tulee kisassa 80 %:ssa ja kun raja on täynnä.</li>
@@ -700,7 +706,7 @@ function setOver(el){
 
 
 /* ---------- näkymien piilotus ---------- */
-const SECS=[['cars','Omat autot'],['map','Ratakartta'],['fc','Rengasennuste'],['rot','Kuskikierto'],['laps','Kierrosajat'],['dw','Rengaskuluma kuskeittain'],['events','Tapahtumat'],['pits','Pitit'],['field','Standings']];
+const SECS=[['cars','Omat autot'],['follow','Seurattavat'],['map','Ratakartta'],['fc','Rengasennuste'],['rot','Kuskikierto'],['laps','Kierrosajat'],['dw','Rengaskuluma kuskeittain'],['events','Tapahtumat'],['pits','Pitit'],['field','Standings']];
 let HID={};try{HID=JSON.parse(localStorage.getItem('pw-hidden')||'{}')}catch(e){}
 const vis=k=>!HID[k];
 function setVis(k,on){HID[k]=!on;try{localStorage.setItem('pw-hidden',JSON.stringify(HID))}catch(x){}applyVis();render()}
@@ -809,6 +815,10 @@ function renderAlerts(){
   const nowS=Sorsa.now(),rows=S.field?.rows||[];Object.keys(S.config?.cars||{}).forEach(num=>{const me=rows.find(x=>String(x.num)===num);if(!me)return;const cl=rows.filter(x=>x.cls===me.cls),i=cl.indexOf(me);
     [[cl[i-1],'Edellä'],[cl[i+1],'Takana']].forEach(([x,w])=>{if(!x)return;const was=PITSEEN[x.num];if(x.onPit&&!was)PITFLASH[x.num]={t:nowS,w,for:num};PITSEEN[x.num]=x.onPit;
       const f=PITFLASH[x.num];if(f&&nowS-f.t<60)out.push([2,'warn',`#${num}: ${f.w.toLowerCase()} oleva #${x.num} pittasi`])})});
+  /* seurattavat (jos eivät ole jo edellä/takana-hälytyksissä) */
+  {const nb=new Set();Object.keys(S.config?.cars||{}).forEach(num=>{const me=rows.find(x=>String(x.num)===num);if(!me)return;const cl=rows.filter(x=>x.cls===me.cls),i=cl.indexOf(me);[cl[i-1],cl[i+1]].forEach(x=>x&&nb.add(String(x.num)))});
+   followList().list.filter(n=>!nb.has(n)).forEach(n=>{const x=rows.find(r=>String(r.num)===n);if(!x)return;const was=PITSEEN[n];if(x.onPit&&!was)PITFLASH[n]={t:nowS,w:'seurattava'};PITSEEN[n]=x.onPit;
+     const f=PITFLASH[n];if(f&&nowS-f.t<60)out.push([2,'warn',`Seurattava #${n} ${x.team||''} pittasi (krs ${x.laps})`])})}
   {const rws=S.field?.rows||[];Object.keys(S.config?.cars||{}).forEach(num=>{const me=rws.find(x=>String(x.num)===num);if(!me||me.wet==null)return;const cl=rws.filter(x=>x.cls===me.cls&&x!==me),nw=cl.filter(x=>x.wet).length;
     if(!me.wet&&nw>0)out.push([2,'warn',`#${num}: ${nw}/${cl.length} luokan autoa sadekumeilla`]);else if(me.wet&&nw<cl.length/3&&(S.session?.wet||0)<=2)out.push([2,'warn',`#${num}: sadekumeilla, mutta rata on kuivumassa`])})}
   const fb=S.fb||{};Object.keys(S.config?.cars||{}).forEach(num=>{const L=Object.values(fb[num]||{}).filter(Boolean).sort((a,b)=>b.ts-a.ts)[0];if(L&&nowS-L.ts<300)out.push([2,'warn',`#${num} kuski: ${L.t}`])});
@@ -943,6 +953,7 @@ function render(){
   const nums=Object.keys(S.config?.cars||{});
   if(vis('cars')&&!document.activeElement?.matches?.('.pnote'))$('cars').innerHTML=nums.map(num=>carCard(num,now)).join('')||'<p class="mute">Lisää omat autot Asetuksista.</p>';
   if(vis('rot'))$('rot').innerHTML=nums.map(rotCard).join('');
+  if(vis('follow')&&!document.activeElement?.matches?.('#fwAdd'))renderFollow();
   if(vis('field'))renderField();if(vis('map'))renderMap();if(vis('fc')||vis('dw'))renderWear();if(vis('laps'))renderLaps();if(vis('pits'))renderPits();if(vis('events'))renderEvents();renderPlan();renderAlerts();
 }
 function carCard(num,now){
@@ -1004,6 +1015,29 @@ function npBox(num){const p=PL.nextPit(num);if(!p)return'';
    <div><span>Renkaat</span><b>${ty}</b></div>
    <div><span>Kuski ulos</span><b>${p.change?esc(p.next):'sama jatkaa'}</b><small>${p.change?esc(p.d)+' → '+esc(p.next):esc(p.d)}</small></div></div>
   <div class="npt">${esc(p.d)}: vuoroa jäljellä <b>${p.turn.laps} krs</b> · ${t(p.turn.min)}${p.save?` · <b>säästä</b>: tavoite ${Sorsa.dec(p.save,2)} l/krs`:''}</div></div>`}
+/* ---------- seurattavat kilpailijat ----------
+   Strategin valitsemat autot (selaimeen tallennettu; oletus: oman auton luokassa edellä ja takana). Yksi rivi autoa kohden:
+   ero meihin, stintti ja ennustettu pitti, stinttien mediaani, vauhtiero ja Vmax-ero. Pitistä hälytysrivi ja ääni (Äänet päällä). */
+let FOLLOW=(()=>{try{return JSON.parse(localStorage.getItem('pw-follow-'+KEY)||'null')}catch(e){return null}})();
+const saveFollow=()=>{try{localStorage.setItem('pw-follow-'+KEY,JSON.stringify(FOLLOW))}catch(e){}};
+function followList(){const rows=S.field?.rows||[],own=Object.keys(S.config?.cars||{});
+  if(Array.isArray(FOLLOW))return{list:FOLLOW.filter(n=>rows.some(r=>String(r.num)===n)),def:false};
+  const me=rows.find(r=>own.includes(String(r.num)));if(!me)return{list:[],def:true};const cl=rows.filter(r=>r.cls===me.cls),k=cl.indexOf(me);
+  return{list:[cl[k-1],cl[k+1]].filter(Boolean).map(r=>String(r.num)),def:true}}
+function renderFollow(){const el=$('follow');if(!el)return;const rows=S.field?.rows||[],own=Object.keys(S.config?.cars||{}),{list,def}=followList();
+  const meOf=r=>rows.find(x=>own.includes(String(x.num))&&x.cls===r.cls)||rows.find(x=>own.includes(String(x.num)));
+  const D=(v,n=1)=>v==null||!isFinite(v)?'–':Sorsa.dec(v,n),sg=v=>v==null||!isFinite(v)?'–':(v>=0?'+':'−')+Sorsa.dec(Math.abs(v),v>=10?1:2);
+  const tr=list.map(n=>{const r=rows.find(x=>String(x.num)===n);if(!r)return'';const me=meOf(r),cl=rows.filter(x=>x.cls===r.cls),p=Sorsa.rivalPit(S,r),st=Sorsa.stints(S,n).laps;
+    let gap='–';if(me&&me!==r){const ahead=me.cls===r.cls?cl.indexOf(r)<cl.indexOf(me):(r.pos||0)<(me.pos||0),g=ahead?Sorsa.gap(r,me):Sorsa.gap(me,r);if(g)gap=(ahead?'edellä ':'takana ')+Sorsa.gapTxt(g).replace(/^\+/,'')}
+    const pit=r.onPit?'<b>▶ PIT nyt</b>':p?(p.in>0?`~${p.in} krs${p.n>1&&p.hi>p.lo?` <span class="mute">(${p.lo}–${p.hi})</span>`:''}`:'pian'):'–';
+    return`<tr data-hist="${esc(n)}" style="cursor:pointer"><td class="l"><b>#${esc(n)}</b> ${esc(r.team||'')}</td><td>P${cl.indexOf(r)+1} <span class="mute">${esc(r.cls||'')}</span></td><td>${gap}</td><td>${r.stint??'–'}</td><td>${pit}</td><td>${st.length?D(Sorsa.med(st.filter(l=>l>=0.5*Math.max(...st))),0):'–'}</td><td>${me&&r.avg3&&me.avg3?sg(r.avg3-me.avg3):'–'}</td><td>${me&&r.vmax!=null&&me.vmax!=null?sg(r.vmax-me.vmax):'–'}</td><td>${pitCount(n)}</td><td><button class="ghost" data-unfollow="${esc(n)}" title="Poista seurannasta" aria-label="Poista #${esc(n)} seurannasta" style="min-height:28px;padding:0 10px">✕</button></td></tr>`}).join('');
+  const myc=rows.find(r=>own.includes(String(r.num)))?.cls;
+  const opts=rows.filter(r=>!own.includes(String(r.num))&&!list.includes(String(r.num))).sort((a,b)=>(b.cls===myc)-(a.cls===myc)||(a.pos||0)-(b.pos||0)).map(r=>`<option value="${esc(r.num)}">#${esc(r.num)} ${esc(r.team||'')} · ${esc(r.cls||'')}</option>`).join('');
+  el.innerHTML=(list.length?`<div class="scroll"><table class="t"><thead><tr><th class="l">Auto</th><th>Sija</th><th title="Ero meidän autoon (saman luokan oma auto)">Ero meihin</th><th title="Kierroksia viime pitistä">Stintti</th><th title="Ennuste: stinttien mediaani, väli lyhimmästä pisimpään">Pittaa</th><th title="Täysien stinttien mediaani">Stintti ka</th><th title="Ka 3 krs: kilpailija − me (+ = kilpailija hitaampi)">Vauhti s/krs</th><th title="Huippunopeus: kilpailija − me">Vmax km/h</th><th>Pitit</th><th></th></tr></thead><tbody>${tr}</tbody></table></div>`:'<p class="mute" style="margin:0">Ei seurattavia.</p>')+
+   `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">${list.length<4?`<select id="fwAdd" aria-label="Lisää seurattava"><option value="">Lisää seurattava…</option>${opts}</select>`:''}${def?'<span class="mute" style="font-size:13px">Oletus: luokassa edellä ja takana. Lisäys tai poisto tallentaa oman listan tähän selaimeen.</span>':'<button class="ghost" id="fwReset" type="button" style="min-height:28px">Palauta oletus</button>'}</div>`}
+document.addEventListener('change',e=>{if(e.target.id!=='fwAdd'||!e.target.value)return;const L=followList().list;FOLLOW=[...L,e.target.value].slice(0,4);saveFollow();e.target.blur();renderFollow()});
+document.addEventListener('click',e=>{const u=e.target.closest('[data-unfollow]');if(u){e.stopPropagation();FOLLOW=followList().list.filter(n=>n!==u.dataset.unfollow);saveFollow();renderFollow();return}
+  if(e.target.closest('#fwReset')){FOLLOW=null;try{localStorage.removeItem('pw-follow-'+KEY)}catch(x){}renderFollow()}},true);
 function drvLaps(num){
   const L=Object.entries(S.laps?.[num]||{}).map(([k,v])=>({n:+k.slice(1),...v})).filter(l=>l.t>0),sw=swapsOf(num),out={};
   for(const l of L){const d=[...sw].reverse().find(s=>s.lap<l.n)?.name;if(!d)continue;(out[d]=out[d]||[]).push(l)}

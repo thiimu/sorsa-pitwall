@@ -88,6 +88,11 @@ body:not(.tv) .ft th:nth-child(5),body:not(.tv) .ft td:nth-child(5),body:not(.tv
 .empty{grid-column:1/-1;text-align:center;color:var(--mute);padding:4em 1em;font-size:1.3em}
 @media (max-width:800px){body{overflow:auto}main{grid-template-columns:1fr;grid-template-rows:none;flex:none}html,body{height:auto}.gaps,.laps{grid-column:span 1;grid-template-columns:1fr}.empty{grid-column:span 1}.fuelt{grid-column:span 1}.ftpair .big{font-size:3.4em}}
 #ltxt{display:inline-block;width:11.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}   /* kiinteä leveys: kello ei hypi tilatekstin vaihtuessa */
+/* liikennevaroitus: palkki ja paksu reunakehys koko näkymän ympärillä (huomaa ilman lukemista) */
+.trban{margin:.6vw 1.2em 0;padding:.4em 1em;border-radius:10px;background:#111;color:#fff;border:3px solid var(--warn);font:700 1.5em/1.2 "Barlow Condensed",sans-serif;letter-spacing:.02em}
+body.traffic::after{content:"";position:fixed;inset:0;border:14px solid var(--warn);pointer-events:none;z-index:50}
+.snddlg{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:16px 18px}.snddlg[open]{display:flex;flex-direction:column;gap:10px}.snddlg label{display:flex;gap:10px;align-items:center;font-size:1.05em}.snddlg input{width:22px;height:22px}
+header.top.alert #sndBtn{background:rgba(0,0,0,.08);color:#111;border-color:rgba(0,0,0,.25)}
 .fcw{margin:.3em 0;padding:.35em .7em;border:2px solid var(--warn);border-radius:8px;color:var(--warn);font-weight:700;font-size:1.05em}
 .nextdrv{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;background:var(--panel,#1b1f24);border:3px solid var(--warn);border-radius:14px;padding:14px 18px;box-shadow:0 8px 30px #000a;display:flex;flex-direction:column;gap:10px;align-items:center;max-width:94vw}
 .nextdrv b{font-size:1.5em}.nextdrv #ndBtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.nextdrv button{font:700 1.25em Barlow,sans-serif;padding:.55em 1.1em;min-height:56px;border-radius:10px;border:2px solid var(--line,#444);background:none;color:inherit;cursor:pointer}.nextdrv button.cur{border-style:double;border-width:4px}
@@ -109,6 +114,7 @@ body:not(.tv) .ft th:nth-child(5),body:not(.tv) .ft td:nth-child(5),body:not(.tv
   <button class="ghost" id="modeBtn" type="button" title="Vaihda näkymää (muistetaan tällä koneella)">Kenttä</button>
   <button class="ghost" id="clsBtn" type="button" title="Kenttä: oma luokka tai kaikki luokat (muistetaan tällä koneella)">Kaikki luokat</button>
   <button class="ghost" id="wheelBtn" type="button" title="Opeta ratin nappi, joka vaihtaa sivua (Bridge lukee ohjaimen)">Ratin nappi</button>
+  <button class="ghost" id="sndBtn" type="button" title="Äänimerkit: nopeampi luokka takana, turva-auto, tiimin viesti (valinnat)">🔊 Äänet</button>
   <button class="ghost" id="wheelPitBtn" type="button" title="Opeta ratin nappi, joka merkitsee järjestäjän varikon auki tai kiinni (pit open / pit closed). Merkintä näkyy kaikille tiimeille.">Varikkonappi</button>
   <select id="wheelSrc" hidden title="Valitun auton Bridgeä ei löydy (esim. oma harjoitusauto): valitse kone, jonka ratin nappia seurataan"></select>
   <span class="sp"></span>
@@ -118,6 +124,14 @@ body:not(.tv) .ft th:nth-child(5),body:not(.tv) .ft td:nth-child(5),body:not(.tv
 </header>
 <div class="demo" id="demoBar" hidden>Demo: IEC Round1, Barcelona 6 h 19.12.2026 (#125 HAVU). Avaa Sorsa Driver Pitwallin linkistä oikeaa kisaa varten.</div>
 <div class="scban" id="scBan" hidden role="status" aria-live="polite"></div>
+<div class="trban" id="trBan" hidden role="alert"></div>
+<dialog id="sndDlg" class="snddlg"><b>Äänet</b>
+  <label><input type="checkbox" data-snd="all"> Äänet käytössä</label>
+  <label><input type="checkbox" data-snd="traffic"> Nopeampi luokka takana</label>
+  <label><input type="checkbox" data-snd="sc"> Turva-auto</label>
+  <label><input type="checkbox" data-snd="msg"> Tiimin viesti ja Sorsan hälytys</label>
+  <span class="mute" style="font-size:.85em">Tallentuu tälle koneelle. Selain sallii äänet vasta, kun sivua on napautettu kerran.</span>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" id="sndTest" class="ghost">Kokeile</button><button type="button" id="sndClose" class="ghost">Sulje</button></div></dialog>
 <main id="main"></main>
 <div class="nextdrv" id="nextDrv" hidden role="dialog" aria-labelledby="ndTitle"><b id="ndTitle">Kuka ajaa seuraavaksi?</b><div id="ndBtns"></div><span class="mute" id="ndNote"></span></div>
 <footer class="fbbar" id="fbBar" hidden><span>Palaute tiimille:</span></footer>
@@ -133,6 +147,20 @@ let AUTOSW=null;
 /* Kenttä: oletuksena vain oman auton luokka; kaikki luokat valittavissa. Nopeamman luokan auto takana näkyy silti varoituksena. */
 let ALLC=false;try{ALLC=localStorage.getItem('sorsa-kuski-luokat')==='kaikki'}catch(e){}
 const FCWARN=5;   // s: nopeamman luokan auto takana radalla
+/* Nopeamman luokan autot, jotka ovat radalla alle FCWARN s oman auton takana (kaikissa näkymissä ja luokkavalinnoissa). */
+function fasterBehind(rows,me){if(!me||!isRace())return[];const med=n=>{const v=rows.filter(r=>r.cls===n&&r.best).map(r=>r.best).sort((a,b)=>a-b);return v.length?v[v.length>>1]:null},mo=med(me.cls);
+  return rows.filter(r=>{if(r===me||r.cls===me.cls||r.away||r.onPit)return false;const mf=med(r.cls);return mf&&mo&&mf<=mo*0.99}).map(r=>{const d=(((me.prog||0)-(r.prog||0))%1+1)%1;return{r,t:d*(r.last||r.avg3||r.best||med(r.cls))}}).filter(x=>x.t>0&&x.t<FCWARN).sort((a,b)=>a.t-b.t)}
+/* Äänet: kuski valitsee (Äänet-painike), tallentuu tälle koneelle. Selain sallii äänen vasta ensimmäisen napautuksen jälkeen. */
+const SND=(()=>{let o={all:true,traffic:true,sc:true,msg:true};try{o={...o,...JSON.parse(localStorage.getItem('sorsa-kuski-aanet')||'{}')}}catch(e){}return o})();
+let AC=null;const acOk=()=>AC&&AC.state==='running';
+addEventListener('pointerdown',()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume()}catch(e){}sndUI()},true);
+function tone(kind){if(!SND.all||!SND[kind]||!acOk())return;const seq={traffic:[[1320,.09],[0,.05],[1320,.09]],sc:[[440,.25],[0,.08],[440,.25],[0,.08],[440,.25]],msg:[[880,.18],[0,.05],[1100,.22]]}[kind]||[];
+  let t=AC.currentTime;seq.forEach(([f,d])=>{if(f){const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.connect(g);g.connect(AC.destination);g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.start(t);o.stop(t+d)}t+=d})}
+function sndUI(){const b=$('sndBtn');if(!b)return;const on=SND.all&&(SND.traffic||SND.sc||SND.msg);b.textContent=!on?'🔇 Äänet pois':acOk()?'🔊 Äänet':'🔊 Napauta: äänet päälle';b.setAttribute('aria-pressed',on)}
+const TRSEEN={};let SCWAS=false,MSGHEARD='';
+function trafficUI(fc){const b=$('trBan');document.body.classList.toggle('traffic',fc.length>0);if(!b)return;b.hidden=!fc.length;
+  b.textContent=fc.length?'▲ NOPEAMPI LUOKKA TAKANA: '+fc.map(({r,t})=>`${r.cls||''} #${r.num} ${Sorsa.dec(t,1)} s`).join(' · '):'';
+  const now=Date.now();let nw=false;fc.forEach(({r})=>{if(!TRSEEN[r.num]||now-TRSEEN[r.num]>20000)nw=true;TRSEEN[r.num]=now});if(nw)tone('traffic')}
 function modeUI(){document.body.classList.toggle('field',FIELD);$('modeBtn').textContent=FIELD?'Kojelauta':'Kenttä';$('clsBtn').hidden=!FIELD;$('clsBtn').textContent=ALLC?'Oma luokka':'Kaikki luokat'}
 const HIST={};let FITN=0;   // ero omaan autoon kierroksittain (trendikäyrä)
 Sorsa.nav('driver/',$('snav'));if(new URLSearchParams(location.search).get('tv'))document.body.classList.add('tv');
@@ -146,6 +174,7 @@ function swaps(num){return (S.drivers?.[num]?.swaps||[]).filter(Boolean).slice()
 function gapSec(d){return !d?null:d.l!=null?null:d.t}
 
 function scInfo(){const PS=Sorsa.pitState?Sorsa.pitState(S):{},el=$('scInfo');if(!el)return;el.hidden=!PS.sc;
+  if(PS.sc&&!SCWAS&&isRace())tone('sc');SCWAS=!!PS.sc;
   el.textContent=PS.sc?('TURVA-AUTO · '+(PS.closed?'⛔ VARIKKO KIINNI':'✓ varikko auki')):'';el.classList.toggle('closed',!!PS.closed);
   /* palkki ja järjestäjän pit open -merkintä: näkyy turva-auton aikana ja aina kun varikko on merkitty kiinni */
   const b=$('scBan');if(!b)return;const show=isRace()&&(PS.sc||PS.closed);b.hidden=!show;if(!show)return;
@@ -202,6 +231,7 @@ function render(){
   // seuraava kuski suunnitelmasta
   const nx=DPL?DPL.nextDriver(car):null,next=nx&&nx.d&&nx.d!=='–'?nx.d:null;   // seuraava kuski stint planista (sama laskenta kuin Pitwallissa)
   const np=DPL&&isRace()?DPL.nextPit(car):null;   // seuraava pitti stint planista (sama kuin Pitwallin kortissa)
+  trafficUI(stale()?[]:fasterBehind(rows,me));
   if(!FIXED){
     if(FIELD&&np&&!np.finish&&np.inLaps<=2&&AUTOSW!==np.lap){AUTOSW=np.lap;FIELD=false;modeUI()}
     else if(AUTOSW!=null&&!FIELD&&laps>AUTOSW&&!me?.onPit){AUTOSW=null;FIELD=true;modeUI()}
@@ -258,11 +288,7 @@ function renderField(x){
   const {rows,me,c,fpl,fl,laps,stintEnd,why,pw,lapsLeft,k,cl,np}=x,race=isRace(),D=(v,n=1)=>v==null||!isFinite(v)?'–':Sorsa.dec(v,n);
   const full=rows.slice().sort((a,b)=>race?(a.pos||999)-(b.pos||999):(a.best||1e9)-(b.best||1e9));
   const own=!ALLC&&me&&me.cls,all=own?full.filter(r=>r.cls===me.cls):full,lead=all[0];
-  // nopeamman luokan autot, jotka ovat radalla alle FCWARN s oman auton takana (oma luokka -tilassa ne eivät näy listalla)
-  const med=n=>{const v=full.filter(r=>r.cls===n&&r.best).map(r=>r.best).sort((a,b)=>a-b);return v.length?v[v.length>>1]:null};
-  const fcs=!own||!race?[]:full.filter(r=>{if(r.cls===me.cls||r.away||r.onPit)return false;const mf=med(r.cls),mo=med(me.cls);if(!mf||!mo||mf>mo*0.99)return false;
-    const d=(((me.prog||0)-(r.prog||0))%1+1)%1,t=d*(r.last||r.avg3||r.best||mf);return t>0&&t<FCWARN}).map(r=>{const d=(((me.prog||0)-(r.prog||0))%1+1)%1;return{r,t:d*(r.last||r.avg3||r.best||med(r.cls))}}).sort((a,b)=>a.t-b.t);
-  const fcw=fcs.length?`<div class="fcw">${fcs.map(({r,t})=>`▲ ${esc(r.cls||'')} #${esc(r.num)} ${esc(r.team||'')} takana ${Sorsa.dec(t,1)} s`).join(' · ')}</div>`:'';
+  const fcw='';   // nopeamman luokan varoitus: yhteinen palkki ja reunakehys kaikissa näkymissä (trafficUI)
   const need=lapsLeft!=null&&fpl&&c.fuel!=null?Math.max(0,lapsLeft*fpl-c.fuel):null;
   const classes=[...new Set(all.map(r=>r.cls).filter(Boolean))],sofs=classes.map(n=>[n,sof(all.filter(r=>r.cls===n))]).filter(([,v])=>v);
   const cell=(t,v,i='')=>`<div class="c"><span>${t}</span><b>${v}</b>${i?`<i>${i}</i>`:''}</div>`;
@@ -297,7 +323,7 @@ function renderField(x){
 }
 /* Viesti näkyy yläpalkissa: palkki muuttuu huomiovärin (keltainen) ja teksti kirjoitetaan siihen. Ei peitä tietoja. */
 function renderMsg(){const m=S.msg?.[car],hd=document.querySelector('header.top'),el=$('hmsg'),now=Sorsa.now(),fresh=m&&m.t&&now-(m.ts||0)<300&&!(m.ack>=m.ts);
-  const show=(txt,src,key,ack)=>{if(hd.dataset.ts!==key){hd.dataset.ts=key;hd.classList.remove('flash');void hd.offsetWidth;hd.classList.add('flash')}
+  const show=(txt,src,key,ack)=>{if(hd.dataset.ts!==key){hd.dataset.ts=key;hd.classList.remove('flash');void hd.offsetWidth;hd.classList.add('flash')}if(MSGHEARD!==key){MSGHEARD=key;tone('msg')}
     hd.classList.add('alert');el.innerHTML=`${esc(txt)}<small>${src}</small>${ack?'<button class="ack" id="ackBtn" type="button">OK</button>':''}`};
   if(!fresh){const a=car&&!stale()?Sorsa.alerts(S,car).find(x=>x.lv>=3):null;if(a){show(a.t.toUpperCase(),'Sorsa','a'+a.k,false);return}hd.classList.remove('alert','flash');hd.dataset.ts='';el.innerHTML='';return}
   const touch=true;   // sama kaikissa tiloissa: ratin Mark Event -nappi tai OK hiirellä
@@ -329,6 +355,10 @@ $('wheelPitBtn').onclick=async()=>{const ch=wchan();if(!ch||!Sorsa.KEY)return;LE
 $('wheelBtn').onclick=async()=>{const ch=wchan();if(!ch||!Sorsa.KEY)return;LEARN=Sorsa.now();wheelUI();try{await Sorsa.put(`ui/${ch}/learn`,LEARN)}catch(x){LEARN=0;wheelUI()}};
 $('wheelSrc').onchange=e=>{WMK=e.target.value||null;PGTS=null;PITTS=null;try{WMK?localStorage.setItem('sorsa-kuski-kone',WMK):localStorage.removeItem('sorsa-kuski-kone')}catch(x){}wheelUI()};
 setInterval(wheelUI,500);
+$('sndBtn').onclick=()=>{document.querySelectorAll('[data-snd]').forEach(i=>i.checked=!!SND[i.dataset.snd]);$('sndDlg').showModal()};
+$('sndDlg').onchange=e=>{const k=e.target.dataset.snd;if(!k)return;SND[k]=e.target.checked;try{localStorage.setItem('sorsa-kuski-aanet',JSON.stringify(SND))}catch(x){}sndUI()};
+$('sndClose').onclick=()=>$('sndDlg').close();$('sndTest').onclick=()=>{tone('msg')};
+sndUI();
 addEventListener('resize',()=>{if(FIELD)render()});
 /* tila: palvelinyhteys + Bridgen data (Sorsa.liveState); lyhyet tekstit, koska kenttä on kapea ja kiinteän levyinen */
 const CONN={ok:false,seen:false,txt:'',fixed:null};
