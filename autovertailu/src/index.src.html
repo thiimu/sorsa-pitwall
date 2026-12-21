@@ -150,8 +150,8 @@ nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}nav a{color:var(--i
 </div></section>
 
 <section id="bop"><div class="w">
-  <h2>BoP 2027</h2>
-  <p>Järjestäjän tasapainotus RacePalmista. Tasapainotus lukitaan 20.12.2026, eikä sitä muuteta sen jälkeen, ellei iRacing itse muuta autojen suorituskykyarvoja. Hostatussa sessiossa: tehon säätö = teho − 100 %.</p>
+  <h2>BoP 2027 (lopullinen)</h2>
+  <p>Järjestäjän lopullinen tasapainotus RacePalmista. Tasapainotus lukittiin 20.12.2026, eikä sitä muuteta, ellei iRacing itse muuta autojen suorituskykyarvoja. Hostatussa sessiossa: tehon säätö = teho − 100 %.</p>
   <div class="scroll"><table id="boptab"></table></div>
 </div></section>
 
@@ -165,18 +165,18 @@ nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}nav a{color:var(--i
 {
 const SAMPLE = /*SAMPLE*/;
 const BOP = [
-  ['Acura NSX GT3 EVO 22', /acura/i, 99.5, 0, 99],
+  ['Acura NSX GT3 EVO 22', /acura/i, 99.5, 5, 98],
   ['Aston Martin Vantage GT3 EVO', /aston/i, 100, 10, 98],
   ['Audi R8 LMS EVO II GT3', /audi/i, 100.25, -10, 98],
-  ['BMW M4 GT3 EVO', /bmw/i, 99.5, 20, 100],
-  ['Chevrolet Corvette Z06 GT3.R', /corvette/i, 100, -5, 100],
-  ['Ferrari 296 GT3', /ferrari/i, 100, 5, 99],
-  ['Ford Mustang GT3', /mustang/i, 99.5, 20, 98],
+  ['BMW M4 GT3 EVO', /bmw/i, 98.75, 20, 100],
+  ['Chevrolet Corvette Z06 GT3.R', /corvette/i, 100, 0, 100],
+  ['Ferrari 296 GT3', /ferrari/i, 99.5, 5, 99],
+  ['Ford Mustang GT3', /mustang/i, 99.5, 30, 98],
   ['Lamborghini Huracán GT3 EVO', /hurac/i, 100.25, -10, 98],
-  ['Lamborghini Temerario GT3', /temerario/i, 100, -5, 98],
-  ['McLaren 720S GT3 EVO', /mclaren/i, 99, 5, 99],
-  ['Mercedes-AMG GT3 2020', /mercedes/i, 100, 5, 97],
-  ['Porsche 911 GT3 R (992)', /porsche/i, 100.5, -15, 98]
+  ['Lamborghini Temerario GT3', /temerario/i, 100, 0, 98],
+  ['McLaren 720S GT3 EVO', /mclaren/i, 99, 5, 100],
+  ['Mercedes-AMG GT3 2020', /mercedes/i, 100, 10, 97],
+  ['Porsche 911 GT3 R (992)', /porsche/i, 100.5, -25, 98]
 ];
 const KEY = 'rt24h-autovertailu-v1';
 const $ = id => document.getElementById(id);
