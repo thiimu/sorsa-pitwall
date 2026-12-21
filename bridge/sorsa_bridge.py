@@ -1129,6 +1129,33 @@ SECTOR_PRESETS = {
 }
 
 
+def load_corners(tid):
+    """3.17: radan mutkataulukko core/tracks/{tid}.json (sama kuin Coachilla): [(paikka 0–1, numero), …] tai None.
+    Taulukko tehdään IBT:stä: tools/track_corners.py. Exessä core on mukana (BUNDLE/core), lähdekoodista ../core."""
+    for base in (os.path.join(BUNDLE, "core"), os.path.join(HERE, "..", "core")):
+        try:
+            with open(os.path.join(base, "tracks", f"{tid}.json"), encoding="utf-8") as f:
+                cs = json.load(f).get("corners")
+            if cs:
+                return sorted((float(c["p"]), int(c["n"])) for c in cs)
+        except Exception:
+            continue
+    return None
+
+
+def corner_windows(cs, tl):
+    """Mutkan ikkuna: ±100 m tai puolet matkasta naapurimutkaan → [(alku, loppu, numero)] osuutena kierroksesta."""
+    out = []
+    if not cs or not tl:
+        return out
+    ps = [p for p, _ in cs]
+    for j, (p, n) in enumerate(cs):
+        gap = min((p - ps[j - 1]) % 1.0, (ps[(j + 1) % len(ps)] - p) % 1.0) if len(ps) > 1 else 1.0
+        h = min(100.0 / tl, gap / 2)
+        out.append((p - h, p + h, n))
+    return out
+
+
 def _median(a):
     a = sorted(a)
     n = len(a)
@@ -1180,6 +1207,8 @@ class Sectors:
 
     def reset(self, tid, tl):
         self.tid, self.tl = tid, tl
+        self.cw = corner_windows(load_corners(tid), tl)  # 3.17: mutkien ikkunat (nopeus ja tasapaino mutkittain)
+        self.cmin = {}
         self.bm = SECTOR_PRESETS.get(tid)                 # rajat metreinä
         self.src = "preset" if self.bm else None
         self.prev, self.cross, self.pit, self.traf, self.ticks = {}, {}, {}, {}, {}
@@ -1258,6 +1287,14 @@ class Sectors:
                 hi, lo = acc.get(("x", sk)), acc.get(("n", sk))
                 acc[("x", sk)] = v_now if hi is None else max(hi, v_now)
                 acc[("n", sk)] = v_now if lo is None else min(lo, v_now)
+                vs_ = getattr(self, "vs", None)
+                for a, z, n in (self.cw if vs_ else ()):     # mutkan alin nopeus (km/h), lyhyestä ikkunasta
+                    pq = vs_[1]
+                    if a <= pq < z or a <= pq + 1 < z or a <= pq - 1 < z:
+                        cm = self.cmin.setdefault(i, {})
+                        k_ = "t%d" % n
+                        if k_ not in cm or vs_[0] < cm[k_]:
+                            cm[k_] = vs_[0]
                 top = self.vlap.get(i)
                 if top is None or v_now > top[0]:
                     self.vlap[i] = (v_now, 1 if 0 < ahead.get(i, 1e9) < v_now / 3.6 * 1.0 else 0)
@@ -1301,6 +1338,13 @@ class Sectors:
         while len(w) > 2 and t1 - w[1][1] >= 0.4:
             w.pop(0)
         a, z = w[0], w[-1]
+        self.vs = None                                     # lyhyt ikkuna (≥0,15 s) mutkan alimpaan nopeuteen, paikka ikkunan keskeltä
+        for q in reversed(w[:-1]):
+            if z[1] - q[1] >= 0.15:
+                vs = ((z[0] + z[2]) - (q[0] + q[2])) * tlm / (z[1] - q[1]) * 3.6
+                if 20 < vs < 420:
+                    self.vs = (vs, ((z[0] + z[2] + q[0] + q[2]) / 2) % 1.0)
+                break
         dt = z[1] - a[1]
         if dt < 0.3:
             return None
@@ -1309,6 +1353,7 @@ class Sectors:
 
     def _lap(self, i, tc, drv, nb, pit_now):
         acc, top = self.vacc.pop(i, {}), self.vlap.pop(i, None)   # 3.17: kierroksen nopeudet (tyhjennetään aina)
+        cmin = self.cmin.pop(i, {})
         cr = self.cross.get(i, {})
         t0 = cr.get(0)
         self.cross[i] = {}
@@ -1334,6 +1379,8 @@ class Sectors:
                 rec["vx"], rec["vn"] = vx, vn
                 if top and top[1]:
                     rec["tow"] = 1
+        if cmin and not pit and len(cmin) >= len(self.cw) * 0.7:
+            rec["vc"] = {k: round(v, 1) for k, v in cmin.items()}   # mutkien alin nopeus (avaimet t1, t2 … radan taulukosta)
         K = self.mk
         if K and all(k in mc for k in range(1, K + 1)):     # minisektorit: maaliviivasta 100 m välein
             ms = [mc[1] - t0] + [mc[k + 1] - mc[k] for k in range(1, K)] + [tc - mc[K]]
@@ -1351,11 +1398,11 @@ class Sectors:
             if bm:
                 self.set_bounds(bm, "auto")
         b = self.bounds()
-        if not b:
+        if not b and not self.cw:
             return None
         w = 40 / self.tl
         meds, per = [], []
-        edges = b + [b[0] + 1]
+        edges = b + [b[0] + 1] if b else []
         for a, c in zip(edges, edges[1:]):
             inside = [x for x in smp if a <= x[0] < c or a <= x[0] + 1 < c]
             if len(inside) < 5:
@@ -1369,7 +1416,20 @@ class Sectors:
                 per.append(round(_median(r), 3))
             else:
                 per.append(None)
-        self.ownb = per if len(meds) >= 3 else None       # 3.17: tasapaino osuuksittain (Coach: Setup → Tasapaino mutkittain)
+        self.ownb = per if len(meds) >= 3 else None       # 3.17: tasapaino osuuksittain (vara, jos radalla ei mutkataulukkoa)
+        if self.cw:                                       # mutkittain: ohjaus / kaarevuus mutkan hitaimman kohdan ympärillä
+            pc = {}
+            for a, z, n in self.cw:
+                inside = [x for x in smp if a <= x[0] < z or a <= x[0] + 1 < z or a <= x[0] - 1 < z]
+                if len(inside) < 3:
+                    continue
+                pm = min(inside, key=lambda x: x[1])[0]
+                near = [x for x in smp if min(abs(x[0] - pm), 1 - abs(x[0] - pm)) < w and x[1] > 5]
+                r = [abs(st) / max(abs(yw) / x, 1e-3) for _, x, st, yw in near if abs(yw) > 0.02]
+                if len(r) >= 3:
+                    pc["t%d" % n] = round(_median(r), 3)
+            if len(pc) >= 3:
+                self.ownb = pc
         return round(_median(meds), 2) if len(meds) >= 3 else None
 
 

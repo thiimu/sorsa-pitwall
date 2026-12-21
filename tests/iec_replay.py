@@ -252,6 +252,8 @@ for num, L in sec3.items():
     if len(vs) >= 20:
         vmx.setdefault(cls_of.get(num), []).append(statistics.median(vs))
 cv = {c: round(statistics.median(v), 1) for c, v in vmx.items() if c}
+vcn = [len(x["vc"]) for L in sec3.values() for x in L.values() if isinstance(x, dict) and x.get("vc")]
+check(len(vcn) > 5000 and statistics.median(vcn) >= 12, "mutkanopeudet ratataulukon mutkista kaikille autoille (vc)", f"{len(vcn)} kierrosta, mutkia mediaani {statistics.median(vcn) if vcn else 0}")
 check(len(sum(vmx.values(), [])) >= 40 and 290 < cv.get("HY", 0) < 320 and 262 < cv.get("P2", 0) < 285 and 245 < cv.get("GT3", 0) < 270,
       "nopeudet kaikille autoille (Vmax luokittain)", f"{len(sum(vmx.values(), []))} autoa, {cv}")
 hrs = max(1e-6, (T[0] - T0s[0]) / 3600)

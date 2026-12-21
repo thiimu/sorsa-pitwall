@@ -95,6 +95,8 @@ for num, L in DB["sec"][sn].items():
         if not isinstance(x, dict):
             continue
         x = dict(x)
+        if x.get("vc"):
+            x.pop("vn", None)                        # mutkanopeudet korvaavat osuuksien pohjat (demon koko)
         m = x.get("m")
         if m and abs(sum(m) - (x.get("lt") or 0)) < 1.0:
             if not x.get("s"):

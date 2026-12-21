@@ -145,6 +145,9 @@ kun autot tai lähettäjä vaihtuvat), kartan sijainnit ja Bridgejen pittitila o
 niitä tarvitsevat lataavat. Nopeudet kaikille autoille: osuuksien huippu ja pohja sekä imu kierroksen
 huipussa (Coach: Nopeudet ja aero), kentän Vmax (Pitwall). Lokiin muiden autojen vaihde, kierrokset ja
 ohjaus; Bridge kertoo kerran sessiossa, monelleko autolle iRacing ne antaa.
+Mutkanopeudet ja oman auton tasapaino mitataan mutkittain radan mutkataulukosta (core/tracks/{rata}.json, mukana
+exessä): numerot pysyvät samoina kisasta toiseen. Taulukko on Barcelonalle, Nürburgring Combinedille ja Okayamalle;
+uuden radan taulukko tehdään IBT:stä (tools/track_corners.py).
 Päivitä kaikki saman tiimin Bridget 3.17:ään (vanha ja uusi toimivat yhdessä, mutta kaistasäästö tulee vasta
 kun kenttää lähettävä Bridge on 3.17).
 
