@@ -369,7 +369,7 @@ PLAYER = ["DriverMarker", "SessionTime", "SessionNum", "SessionState", "SessionF
           "CamCarIdx", "FuelLevel", "FuelUsePerHour", "Lap", "LapCompleted", "LapDistPct", "OnPitRoad", "PlayerCarInPitStall",
           "PlayerCarTeamIncidentCount", "PitSvFuel", "PitSvFlags", "IsOnTrack", "IsSpectator", "AirTemp", "TrackTempCrew", "TrackWetness",
           "Precipitation", "WeatherDeclaredWet", "PitstopActive", "PitRepairLeft", "PitOptRepairLeft", "PlayerCarPitSvStatus",
-          "FastRepairUsed", "FastRepairAvailable", "PlayerCarDriverIncidentCount", "PlayerTrackSurface",
+          "FastRepairUsed", "FastRepairAvailable", "PlayerCarDriverIncidentCount", "PlayerTrackSurface", "PitsOpen",
           "LFwearM", "RFwearM", "LRwearM", "RRwearM", "LFTiresUsed", "RFTiresUsed", "LRTiresUsed", "RRTiresUsed"]
 
 
@@ -1982,6 +1982,15 @@ class Pusher:
                                                  "wet": src.get("TrackWetness"), "rain": src.get("Precipitation"), "ts": now})
         ses_ = (info.get("SessionInfo") or {}).get("Sessions") or []
         scur = ses_[sn] if 0 <= sn < len(ses_) else {}
+        # 3.18: turva-auto tai iRacingin varikon tila muuttui: session heti (muuten 10 s välein)
+        sck = (bool(int(src.get("SessionFlags", 0) or 0) & CAUTION), src.get("PitsOpen"))
+        if sck != getattr(self, "sc_key", None):
+            if sck[0] and not (getattr(self, "sc_key", None) or (False,))[0]:
+                self.sc_t0 = wall()                      # turva-auton alku (Pitwall: tätä vanhempi pit open -merkintä ei koske tätä turva-autoa)
+            elif not sck[0]:
+                self.sc_t0 = None
+            self.sc_key = sck
+            self.last.pop("session", None)
         if self.leader and self.due("session", 10):
             remain = src.get("SessionTimeRemain")
             self.put("session", {"ts": now, "remain": remain if isinstance(remain, (int, float)) and 0 <= remain < 604000 else None,
@@ -1993,6 +2002,8 @@ class Pusher:
                                  "tid": wk.get("TrackID"), "sub": wk.get("SubSessionID"),   # sessiolukko (3.16)
                                  "len": num(scur.get("SessionTime")),          # session pituus sekunteina iRacingista (None = rajaton)
                                  "flags": src.get("SessionFlags"),             # turva-auto (caution) ja liput Pitwallin päätöstukeen
+                                 "pitsOpen": src.get("PitsOpen") if isinstance(src.get("PitsOpen"), bool) else None,   # iRacingin oma varikon tila (3.18)
+                                 "scT": getattr(self, "sc_t0", None),
                                  "state": src.get("SessionState"),             # 4 = kisa käynnissä (ennen sitä Pitwall suunnittelee kisan alusta)
                                  "lapsTotal": num(scur.get("SessionLaps"))})
         # oma auto vain ajavalta koneelta: katsoja tai crew ei näe bensaa, joten se ei saa ylikirjoittaa rigin dataa
@@ -2212,6 +2223,7 @@ class WheelButton:
 
     def __init__(self, pusher, cfg):
         self.p, self.cfg, self.btn = pusher, cfg, cfg.get("ratin_nappi")
+        self.btnp = cfg.get("ratin_nappi_varikko")       # 3.18: toinen nappi merkitsee järjestäjän varikon auki/kiinni (Driver tekee merkinnän)
 
     @staticmethod
     def joy():
@@ -2246,8 +2258,8 @@ class WheelButton:
             return out
         return poll
 
-    def match(self, dev, k):
-        b = self.btn or {}
+    def match(self, dev, k, b=None):
+        b = (self.btn if b is None else b) or {}
         if "dev" in b:
             return b["dev"] == dev and b.get("btn") == k
         return dev == f"mm{b.get('joy')}" and b.get("btn") == k        # 3.13:n tallennus (winmm)
@@ -2270,8 +2282,11 @@ class WheelButton:
         while True:
             car = getattr(self.p, "mycar", None)
             # Driver voi seurata autoa (ui/{auto}) tai tätä konetta (ui/m-{kone}): toimii myös harjoitusautolla, jota ei ole Asetuksissa
-            ls = [x for x in (self.p.fetch(f"ui/{car}/learn", 2) if car else None, self.p.fetch(f"ui/{mk}/learn", 2)) if isinstance(x, (int, float))]
-            learn = max(ls) if ls else None
+            # opetuspyyntö: aikaleima (sivunappi) tai {"ts", "k": "pit"} (3.18: varikkonappi)
+            lt = lambda x: x.get("ts") if isinstance(x, dict) else x
+            ls = [x for x in (self.p.fetch(f"ui/{car}/learn", 2) if car else None, self.p.fetch(f"ui/{mk}/learn", 2)) if isinstance(lt(x), (int, float))]
+            L = max(ls, key=lt) if ls else None
+            learn, kind = lt(L), (L.get("k") if isinstance(L, dict) else None) or "page"
             chans = [c for c in (car, mk) if c]
             learning = isinstance(learn, (int, float)) and wall() - learn < 60 and learn != seen
             if learning and not waiting:
@@ -2285,16 +2300,24 @@ class WheelButton:
                 continue
             for dev, k, name in presses:
                 if learning:
-                    self.btn = {"dev": dev, "btn": k, "name": name}
-                    self.cfg["ratin_nappi"] = self.btn
+                    b = {"dev": dev, "btn": k, "name": name}
+                    if kind == "pit":
+                        self.btnp = b
+                        self.cfg["ratin_nappi_varikko"] = b
+                    else:
+                        self.btn = b
+                        self.cfg["ratin_nappi"] = b
                     save_config(self.cfg)
                     seen, learning, waiting = learn, False, False
                     for c in chans:
-                        self.p.put(f"ui/{c}/btn", {"btn": k + 1, "name": name, "machine": self.p.machine, "ts": wall()})
-                    log(f"Ratin nappi {k + 1} ({name}) vaihtaa nyt Sorsa Driverin sivua.")
+                        self.p.put(f"ui/{c}/{'btnPit' if kind == 'pit' else 'btn'}", {"btn": k + 1, "name": name, "machine": self.p.machine, "ts": wall()})
+                    log(f"Ratin nappi {k + 1} ({name}) " + ("merkitsee nyt järjestäjän varikon auki/kiinni (Sorsa Driver)." if kind == "pit" else "vaihtaa nyt Sorsa Driverin sivua."))
                 elif self.match(dev, k):
                     for c in chans:
                         self.p.put(f"ui/{c}/page", {"ts": wall(), "m": self.p.machine})
+                elif self.btnp and self.match(dev, k, self.btnp):
+                    for c in chans:
+                        self.p.put(f"ui/{c}/pit", {"ts": wall(), "m": self.p.machine})
             time.sleep(0.03)
 
 

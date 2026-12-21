@@ -63,7 +63,7 @@ header.top.alert{flex-wrap:nowrap}header.top.alert .sp{display:none}
 header.top.alert{background:var(--warn);color:#111;border-color:var(--warn)}
 header.top.alert .hmsg{display:inline-block}
 header.top.alert .brand,header.top.alert .brand b,header.top.alert .rname,header.top.alert .drv,header.top.alert .stat span,header.top.alert .clock,header.top.alert .live{color:#111}
-header.top.alert select,header.top.alert #modeBtn,header.top.alert #clsBtn,header.top.alert #wheelBtn{background:rgba(0,0,0,.08);color:#111;border-color:rgba(0,0,0,.25)}
+header.top.alert select,header.top.alert #modeBtn,header.top.alert #clsBtn,header.top.alert #wheelBtn,header.top.alert #wheelPitBtn{background:rgba(0,0,0,.08);color:#111;border-color:rgba(0,0,0,.25)}
 header.top.flash{animation:fl 1s ease-in-out 5}
 body.field .msg{font-size:2.2em;top:12vh}
 /* 8 s jälkeen viesti pienenee alareunan palkiksi, joka ei peitä tietoja */
@@ -89,7 +89,12 @@ body.field .msg{font-size:2.2em;top:12vh}
 .fcw{margin:.3em 0;padding:.35em .7em;border:2px solid var(--warn);border-radius:8px;color:var(--warn);font-weight:700;font-size:1.05em}
 .nextdrv{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;background:var(--panel,#1b1f24);border:3px solid var(--warn);border-radius:14px;padding:14px 18px;box-shadow:0 8px 30px #000a;display:flex;flex-direction:column;gap:10px;align-items:center;max-width:94vw}
 .nextdrv b{font-size:1.5em}.nextdrv #ndBtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.nextdrv button{font:700 1.25em Barlow,sans-serif;padding:.55em 1.1em;min-height:56px;border-radius:10px;border:2px solid var(--line,#444);background:none;color:inherit;cursor:pointer}.nextdrv button.cur{border-style:double;border-width:4px}
-.scinfo{font-weight:800;padding:.2em .6em;border:2px solid var(--warn);border-radius:8px;color:var(--warn);letter-spacing:.03em}.scinfo.closed{background:var(--warn);color:#111}
+.scinfo{font-weight:800;padding:.2em .6em;border-radius:8px;background:#111;color:#fff;letter-spacing:.03em}.scinfo.closed{background:#111;color:#fff;outline:3px solid #111;outline-offset:2px}
+/* turva-auto / varikko: koko levyinen palkki näkymän yläreunassa (ei pelkkä väri: teksti ja symboli) ja merkintänappi */
+.scban{display:flex;align-items:center;gap:1em;flex-wrap:wrap;margin:.6vw 1.2em 0;padding:.5em 1em;border-radius:10px;border:3px solid var(--warn);background:var(--panel);font:700 1.6em/1.2 "Barlow Condensed",sans-serif}
+.scban.closed{background:var(--warn);color:#111;border-color:var(--warn)}.scban small{font:500 .6em Barlow,sans-serif;opacity:.85}
+.scban button{margin-left:auto;font:700 .75em Barlow,sans-serif;padding:.5em 1.2em;border-radius:8px;border:2px solid currentColor;background:transparent;color:inherit;cursor:pointer;min-height:44px}
+.scban button.arm{background:#111;color:#fff;border-color:#111}
 </style>
 </head>
 <body>
@@ -102,6 +107,7 @@ body.field .msg{font-size:2.2em;top:12vh}
   <button class="ghost" id="modeBtn" type="button" title="Vaihda näkymää (muistetaan tällä koneella)">Kenttä</button>
   <button class="ghost" id="clsBtn" type="button" title="Kenttä: oma luokka tai kaikki luokat (muistetaan tällä koneella)">Kaikki luokat</button>
   <button class="ghost" id="wheelBtn" type="button" title="Opeta ratin nappi, joka vaihtaa sivua (Bridge lukee ohjaimen)">Ratin nappi</button>
+  <button class="ghost" id="wheelPitBtn" type="button" title="Opeta ratin nappi, joka merkitsee järjestäjän varikon auki tai kiinni (pit open / pit closed). Merkintä näkyy kaikille tiimeille.">Varikkonappi</button>
   <select id="wheelSrc" hidden title="Valitun auton Bridgeä ei löydy (esim. oma harjoitusauto): valitse kone, jonka ratin nappia seurataan"></select>
   <span class="sp"></span>
   <div class="stat"><span>Aikaa jäljellä</span><strong class="clock" id="remain" style="font-size:1.8em">--:--:--</strong></div>
@@ -109,6 +115,7 @@ body.field .msg{font-size:2.2em;top:12vh}
   <nav class="snav" id="snav" aria-label="Sorsa-näkymät"></nav>
 </header>
 <div class="demo" id="demoBar" hidden>Demo: IEC Round1, Barcelona 6 h 19.12.2026 (#125 HAVU). Avaa Sorsa Driver Pitwallin linkistä oikeaa kisaa varten.</div>
+<div class="scban" id="scBan" hidden role="status" aria-live="polite"></div>
 <main id="main"></main>
 <div class="nextdrv" id="nextDrv" hidden role="dialog" aria-labelledby="ndTitle"><b id="ndTitle">Kuka ajaa seuraavaksi?</b><div id="ndBtns"></div><span class="mute" id="ndNote"></span></div>
 <footer class="fbbar" id="fbBar" hidden><span>Palaute tiimille:</span></footer>
@@ -137,7 +144,19 @@ function swaps(num){return (S.drivers?.[num]?.swaps||[]).filter(Boolean).slice()
 function gapSec(d){return !d?null:d.l!=null?null:d.t}
 
 function scInfo(){const PS=Sorsa.pitState?Sorsa.pitState(S):{},el=$('scInfo');if(!el)return;el.hidden=!PS.sc;
-  el.textContent=PS.sc?('TURVA-AUTO · '+(PS.closed?'VARIKKO KIINNI':'varikko auki')):'';el.classList.toggle('closed',!!PS.closed)}
+  el.textContent=PS.sc?('TURVA-AUTO · '+(PS.closed?'⛔ VARIKKO KIINNI':'✓ varikko auki')):'';el.classList.toggle('closed',!!PS.closed);
+  /* palkki ja järjestäjän pit open -merkintä: näkyy turva-auton aikana ja aina kun varikko on merkitty kiinni */
+  const b=$('scBan');if(!b)return;const show=isRace()&&(PS.sc||PS.closed);b.hidden=!show;if(!show)return;
+  el.hidden=true;   // palkki kertoo saman isommin; otsikkorivi jää tiimin viestille (ei katoa turva-auton aikana)
+  const why={iracing:'iRacing sulki varikon',merkitty:'merkitty kiinni',oletus:'odotetaan järjestäjän pit openia'}[PS.why]||'';
+  const t=PS.at?new Date(PS.at*1000).toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'}):'',arm=PLARM>Date.now();
+  const h=`<span>${PS.sc?'TURVA-AUTO · ':''}${PS.closed?'⛔ VARIKKO KIINNI':'✓ VARIKKO AUKI'}${why?` <small>(${why})</small>`:''}</span>${PS.mark!=null&&t?`<small>merkintä ${PS.mark?'auki':'kiinni'} ${t}${PS.by?' · '+esc(PS.by):''}</small>`:''}${PS.ir!=null?`<small>iRacing: ${PS.ir?'auki':'kiinni'}</small>`:''}<button type="button" id="plMark" class="${arm?'arm':''}">${arm?'Vahvista: ':''}${PS.closed?'Merkitse varikko AUKI':'Merkitse varikko KIINNI'}</button>`;
+  if(b.dataset.h!==h){b.innerHTML=h;b.dataset.h=h}b.classList.toggle('closed',!!PS.closed)}
+/* merkintä: napautus kahdesti (vahvistus 5 s sisällä) tai ratin varikkonappi kerran; tila näkyy kaikille saman kisan tiimeille */
+let PLARM=0;
+function plMark(src,w){const PS=Sorsa.pitState(S),nm=($('drv').textContent||'').trim(),by=(nm||'Driver')+(car?' #'+car:'')+(src?' ('+src+')':'');
+  Sorsa.setPitlane(S,PS.closed,by,w).catch(()=>{});PLARM=0;scInfo()}   // w = ratin painalluksen aika: sama painallus kirjataan vain kerran, vaikka Driver olisi auki kahdella näytöllä
+document.addEventListener('click',e=>{if(!e.target.closest('#plMark'))return;if(PLARM>Date.now())plMark('');else{PLARM=Date.now()+5000;scInfo();setTimeout(scInfo,5100)}});
 /* LAN (esim. RT24h): kuski vaihtuu rigillä samalla iRacing-tilillä, joten iRacing ei näe vaihtoa. Kun auto on varikolla, kysytään seuraava kuski
    ja kirjataan vaihto (sama tieto kuin Pitwallin Kuskinvaihto-napista). Yksi kysymys pittiä kohden; Pitwallista voi aina korjata. */
 let ND_DONE='';
@@ -288,22 +307,25 @@ const FB=['Auto puskee','Perä karkaa','Renkaat loppu','Vaurio','Liikenne vaikea
 if(Sorsa.KEY){$('fbBar').hidden=false;$('fbBar').insertAdjacentHTML('beforeend',FB.map(t=>`<button type="button" data-fb="${esc(t)}">${esc(t)}</button>`).join(''))}
 $('fbBar').onclick=async e=>{const b=e.target.closest('[data-fb]');if(!b||!car)return;b.classList.add('sent');setTimeout(()=>b.classList.remove('sent'),3000);
   try{await Sorsa.put(`fb/${car}/k${Date.now()}`,{t:b.dataset.fb,ts:Sorsa.now()})}catch(x){b.classList.remove('sent')}};
-$('car').onchange=e=>{car=e.target.value;PGTS=null;try{localStorage.setItem('sorsa-kuski-auto',car)}catch(x){}render()};
+$('car').onchange=e=>{car=e.target.value;PGTS=null;PITTS=null;try{localStorage.setItem('sorsa-kuski-auto',car)}catch(x){}render()};
 const toggleMode=()=>{FIELD=!FIELD;AUTOSW=null;try{localStorage.setItem('sorsa-kuski-nakyma',FIELD?'kentta':'kojelauta')}catch(x){}modeUI();render()};
 modeUI();$('modeBtn').onclick=toggleMode;
 $('clsBtn').onclick=()=>{ALLC=!ALLC;try{localStorage.setItem('sorsa-kuski-luokat',ALLC?'kaikki':'oma')}catch(x){}modeUI();render()};
 /* ratin nappi: Bridge kirjoittaa painalluksen ui/{auto}/page ja ui/m-{kone}/page; sivu vaihtuu vain uusista painalluksista.
    Jos valitulla autolla ei ole Bridgeä (oma harjoitusauto, jota ei ole Asetuksissa), seurataan valittua konetta. */
-let PGTS=null,LEARN=0,WMK=null;try{WMK=localStorage.getItem('sorsa-kuski-kone')}catch(e){}
+let PGTS=null,LEARN=0,LEARNP=0,PITTS=null,WMK=null;try{WMK=localStorage.getItem('sorsa-kuski-kone')}catch(e){}
 function freshBr(){const now=Sorsa.now();return Object.entries(S.bridges||{}).filter(([k,b])=>b&&now-(b.ts||0)<60)}
 function wchan(){const fb=freshBr(),mine=fb.some(([k,b])=>String(b.car)===String(car));const sel=$('wheelSrc');
   if(sel){sel.hidden=!Sorsa.KEY||mine||!fb.length;if(!sel.hidden){const h='<option value="">Seuraa konetta…</option>'+fb.map(([k,b])=>`<option value="${esc(k)}"${k===WMK?' selected':''}>${esc(b.machine||k)}${b.car?' · #'+esc(b.car):''}${b.user?' · '+esc(b.user):''}</option>`).join('');if(sel.dataset.h!==h&&document.activeElement!==sel){sel.innerHTML=h;sel.dataset.h=h}}}
   return !mine&&WMK?'m-'+WMK:car}
 function wheelUI(){const ch=wchan(),u=S.ui?.[ch]||{},b=$('wheelBtn');if(!b)return;b.hidden=!Sorsa.KEY||!ch;
   if(LEARN&&!(u.btn&&u.btn.ts>LEARN)&&Sorsa.now()-LEARN<60)b.textContent='Paina ratin nappia…';else{LEARN=0;b.textContent=u.btn?`Ratin nappi ${u.btn.btn}`:'Ratin nappi'}
-  const pg=u.page;if(pg&&pg.ts){if(PGTS===null)PGTS=pg.ts;else if(pg.ts>PGTS){PGTS=pg.ts;toggleMode()}}else if(PGTS===null)PGTS=0}
+  const pg=u.page;if(pg&&pg.ts){if(PGTS===null)PGTS=pg.ts;else if(pg.ts>PGTS){PGTS=pg.ts;toggleMode()}}else if(PGTS===null)PGTS=0;
+  const bp=$('wheelPitBtn');if(bp){bp.hidden=!Sorsa.KEY||!ch;if(LEARNP&&!(u.btnPit&&u.btnPit.ts>LEARNP)&&Sorsa.now()-LEARNP<60)bp.textContent='Paina varikkonappia…';else{LEARNP=0;bp.textContent=u.btnPit?`Varikkonappi ${u.btnPit.btn}`:'Varikkonappi'}}
+  const pp=u.pit;if(pp&&pp.ts){if(PITTS===null)PITTS=pp.ts;else if(pp.ts>PITTS){PITTS=pp.ts;if(S.pitlane?.w!==pp.ts)plMark('ratin nappi',pp.ts)}}else if(PITTS===null)PITTS=0}
+$('wheelPitBtn').onclick=async()=>{const ch=wchan();if(!ch||!Sorsa.KEY)return;LEARNP=Sorsa.now();wheelUI();try{await Sorsa.put(`ui/${ch}/learn`,{ts:LEARNP,k:'pit'})}catch(x){LEARNP=0;wheelUI()}};
 $('wheelBtn').onclick=async()=>{const ch=wchan();if(!ch||!Sorsa.KEY)return;LEARN=Sorsa.now();wheelUI();try{await Sorsa.put(`ui/${ch}/learn`,LEARN)}catch(x){LEARN=0;wheelUI()}};
-$('wheelSrc').onchange=e=>{WMK=e.target.value||null;PGTS=null;try{WMK?localStorage.setItem('sorsa-kuski-kone',WMK):localStorage.removeItem('sorsa-kuski-kone')}catch(x){}wheelUI()};
+$('wheelSrc').onchange=e=>{WMK=e.target.value||null;PGTS=null;PITTS=null;try{WMK?localStorage.setItem('sorsa-kuski-kone',WMK):localStorage.removeItem('sorsa-kuski-kone')}catch(x){}wheelUI()};
 setInterval(wheelUI,500);
 addEventListener('resize',()=>{if(FIELD)render()});
 /* tila: palvelinyhteys + Bridgen data (Sorsa.liveState); lyhyet tekstit, koska kenttä on kapea ja kiinteän levyinen */

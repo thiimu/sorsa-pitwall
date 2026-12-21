@@ -424,10 +424,10 @@ async def main():
         await pw.evaluate("()=>document.getElementById('carHist').close()")
         check(nph > 0 and ch[0] and ('Pit lane' in ch[1] or 'Ei vielä pittejä' in ch[1]), 'T pittihistoria kortissa ja auton historia kenttälistasta', f'{nph} riviä, {ch[1][:60]!r}')
         req('PATCH', f'/e/{K2}/d/session', {'flags': 0x4000, 'ts': time.time()}); await pw.wait_for_timeout(1200)
-        a1 = await pw.inner_text('#alerts'); b1 = await pw.inner_text('#plBtn')
-        await pw.click('#plBtn'); await pw.wait_for_timeout(1200)
-        a2 = await pw.inner_text('#alerts'); b2 = await pw.inner_text('#plBtn')
-        check('Varikko kiinni' in a1 and 'KIINNI' in b1 and 'Varikko kiinni' not in a2 and 'auki' in b2, 'T turva-auto: varikko oletetaan kiinni, Varikko auki -painike', f'{b1}/{b2}')
+        a1 = await pw.inner_text('#alerts'); b1 = await pw.inner_text('#plState')
+        await pw.click('#plBtn'); await pw.wait_for_timeout(300); await pw.click('#plBtn'); await pw.wait_for_timeout(1200)   # 3.18: vahvistus
+        a2 = await pw.inner_text('#alerts'); b2 = await pw.inner_text('#plState')
+        check('Varikko kiinni' in a1 and 'KIINNI' in b1 and 'Varikko kiinni' not in a2 and 'auki' in b2, 'T turva-auto: varikko oletetaan kiinni, Merkitse varikko auki -painike', f'{b1}/{b2}')
         req('PATCH', f'/e/{K2}/d/session', {'flags': 0, 'ts': time.time()})
         # Driver Kenttä: oletuksena vain oma luokka, kaikki valittavissa; nopeamman luokan auto takana varoituksena
         dv = await b.new_page(viewport={'width': 1600, 'height': 900}); e8 = []
@@ -517,6 +517,42 @@ async def main():
         check(dots >= 3 and live and not left, 'V 3.17: kartan sijainnit p/pos vain karttanäkymiin', f'karttamerkkejä {dots}, p/pos-striimit {len(live)} → vain Driver auki: {len(left)}')
         check(not errs, 'V 3.17: ei JS-virheitä', '; '.join(errs[:2]))
         await pages['drv'][0].close()
+        # W 3.18: turva-auto ja järjestäjän varikon tila. Kuski merkitsee varikon auki Driverista (kaksi napautusta) ja
+        # ratin varikkonapilla (Bridge kirjoittaa ui/{auto}/pit); tila näkyy Pitwallissa, kuka merkitsi; iRacingin tila erikseen
+        K5 = 'e2e-sc-' + str(int(time.time()))
+        race(K5, 'vapaa', {'cars': {'7': {'drivers': ['Aino Ajaja', 'Bea B'], 'tank': 100}}})
+        now = time.time()
+        req('PATCH', f'/e/{K5}/d', {'session': {'type': 'Race', 'ts': now, 'sn': 0, 'flags': 0x4000, 'pitsOpen': True},
+                                    'field': {'ts': now, 'rows': [{'num': '7', 'pos': 1, 'cls': 'GT3', 'team': 'T7', 'driver': 'Aino Ajaja', 'laps': 10, 'prog': 10.5}]},
+                                    'cars': {'7': {'ts': now, 'num': '7', 'laps': 10, 'fuel': 50}}})
+        dv = await b.new_page(viewport={'width': 1400, 'height': 900}); ev5 = []
+        dv.on('pageerror', lambda e: ev5.append(str(e)[:200]))
+        await dv.goto(SITE + '/driver/?auto=7#k=' + K5); await dv.wait_for_timeout(2500)
+        ban = await dv.evaluate("()=>{const b=document.getElementById('scBan');return b.hidden?'':b.innerText}")
+        check('TURVA-AUTO' in ban and 'KIINNI' in ban and 'odotetaan' in ban, 'W 3.18: Driver näyttää turva-auton ja varikon kiinni (odotetaan pit openia)', ban.replace('\n', ' '))
+        await dv.click('#plMark'); await dv.wait_for_timeout(300)
+        armed = await dv.evaluate("()=>document.getElementById('plMark').textContent")
+        await dv.click('#plMark'); await dv.wait_for_timeout(1500)
+        pl = json.loads(urllib.request.urlopen(DB + f'/e/{K5}/d/pitlane.json').read() or b'null') or {}
+        check('Vahvista' in armed and pl.get('open') is True and '#7' in (pl.get('by') or ''), 'W 3.18: kuski merkitsee varikon auki (vahvistus) ja merkintä tallentuu kenen tekemänä', f'{armed} → {pl}')
+        pw5 = await b.new_page(viewport={'width': 1400, 'height': 900})
+        await pw5.goto(SITE + '/#k=' + K5); await pw5.wait_for_timeout(2500)
+        st5 = await pw5.evaluate("()=>document.getElementById('plState').textContent+' | '+document.getElementById('scTxt').textContent")
+        check('✓ Varikko auki' in st5 and 'Aino' in st5 and 'iRacing: varikko auki' in st5, 'W 3.18: Pitwall näyttää merkinnän (kuka) ja iRacingin oman tilan erikseen', st5)
+        # ratin varikkonappi: Bridge kirjoittaa ui/7/pit → Driver merkitsee kiinni kerran
+        req('PUT', f'/e/{K5}/d/ui/7/pit', {'ts': time.time() + 1, 'm': 'RIG1'})
+        await dv.wait_for_timeout(2500)
+        pl2 = json.loads(urllib.request.urlopen(DB + f'/e/{K5}/d/pitlane.json').read() or b'null') or {}
+        st6 = await pw5.evaluate("()=>document.getElementById('plState').textContent")
+        check(pl2.get('open') is False and 'ratin nappi' in (pl2.get('by') or '') and 'KIINNI' in st6, 'W 3.18: ratin varikkonappi merkitsee varikon kiinni', f'{pl2} | {st6}')
+        # iRacing sulkee varikon: kiinni riippumatta merkinnästä
+        req('PATCH', f'/e/{K5}/d/session', {'pitsOpen': False, 'ts': time.time()})
+        req('PUT', f'/e/{K5}/d/pitlane', {'open': True, 'ts': time.time() + 2, 'by': 'testi'})
+        await pw5.wait_for_timeout(2000)
+        st7 = await pw5.evaluate("()=>document.getElementById('plState').textContent")
+        check('KIINNI' in st7 and 'iRacing' in st7, 'W 3.18: iRacingin sulkema varikko näkyy kiinni, vaikka merkintä olisi auki', st7)
+        check(not ev5, 'W 3.18: ei JS-virheitä', '; '.join(ev5[:2]))
+        await dv.close(); await pw5.close()
         check(not e3, 'E Pitwall: ei JS-virheitä', '; '.join(e3[:2]))
         await b.close()
     print(f'\n{len(FAILS)} virhettä' if FAILS else '\nKaikki e2e-testit OK')

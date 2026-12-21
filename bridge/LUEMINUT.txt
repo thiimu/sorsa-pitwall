@@ -139,7 +139,10 @@ v3.9: Viestin kuittaus ratin napilla. Sido iRacingin ohjainasetuksissa "Mark Eve
 (oletuksena M-näppäin) ratin nappiin. Kun kuski painaa sitä, kuskinäkymän viesti poistuu ja
 Pitwall näyttää viestin kuitatuksi.
 
-v3.18: Pit loss jätetään laskematta, jos turva-auto oli radalla pitin aikana tai sitä edeltävillä
+v3.18: Turva-auto ja järjestäjän pit open: Bridge lähettää iRacingin oman varikon tilan (PitsOpen) ja turva-auton
+alun heti niiden muuttuessa. Toinen ratin nappi (Driver: Varikkonappi) merkitsee järjestäjän varikon auki/kiinni
+kaikille saman kisan tiimeille (Driverin täytyy olla auki rigillä).
+Pit loss jätetään laskematta, jos turva-auto oli radalla pitin aikana tai sitä edeltävillä
 vertailukierroksilla (merkintä sc), ja turva-auton kierroksia ei käytetä vertailukierroksina. IEC-kisassa
 turva-auton aikaisten pittien "pit loss" oli 150–180 s, mikä sotki keskiarvot ja arviot.
 
