@@ -37,16 +37,20 @@
   const now = () => Date.now() / 1000 - SKEW, Sorsa_now = now;
   /* Firebase-striimi: pitää yllä objektia polun alla ja kutsuu cb(state, event) jokaisen muutoksen jälkeen. */
   function apply(obj, type, path, data) {
+    /* patch: avaimet voivat olla polkuja (Firebasen monipolkupäivitys, esim. rows/3/prog; Bridge 3.17 lähettää kentän muutoksina) */
+    const setIn = (base, key, v) => { const ks = String(key).split('/').filter(Boolean); let o = base;
+      for (let i = 0; i < ks.length - 1; i++) { if (!o[ks[i]] || typeof o[ks[i]] !== 'object') o[ks[i]] = {}; o = o[ks[i]] }
+      const kk = ks[ks.length - 1]; if (v === null) { if (Array.isArray(o) && /^\d+$/.test(kk)) o[kk] = undefined; else delete o[kk] } else o[kk] = v };
     const parts = path.split('/').filter(Boolean);
     if (!parts.length) {
-      if (type === 'patch') { obj = obj && typeof obj === 'object' ? obj : {}; for (const [k, v] of Object.entries(data || {})) { if (v === null) delete obj[k]; else obj[k] = v } return obj }
+      if (type === 'patch') { obj = obj && typeof obj === 'object' ? obj : {}; for (const [k, v] of Object.entries(data || {})) setIn(obj, k, v); return obj }
       return data;
     }
     obj = obj && typeof obj === 'object' ? obj : {};
     let o = obj;
     for (let i = 0; i < parts.length - 1; i++) { if (!o[parts[i]] || typeof o[parts[i]] !== 'object') o[parts[i]] = {}; o = o[parts[i]] }
     const k = parts[parts.length - 1];
-    if (type === 'patch') { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; for (const [kk, v] of Object.entries(data || {})) { if (v === null) delete o[k][kk]; else o[k][kk] = v } }
+    if (type === 'patch') { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; for (const [kk, v] of Object.entries(data || {})) setIn(o[k], kk, v) }
     else if (data === null) delete o[k]; else o[k] = data;
     return obj;
   }
@@ -60,7 +64,7 @@
     SW = false;
     try {
       if (!window.SharedWorker || !CORE_DIR || /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !/sorsa\.test/.test(location.host)) return SW;
-      const w = new SharedWorker(CORE_DIR + 'sorsa-stream-worker.js?v=2', { name: 'sorsa-stream-2' });
+      const w = new SharedWorker(CORE_DIR + 'sorsa-stream-worker.js?v=3', { name: 'sorsa-stream-3' });
       w.port.onmessage = e => { const m = e.data || {}; if (m.hello) { SWOK = true; return }
         for (const sub of swSubs[m.url] || []) { if (m.status !== undefined) sub.status(m.status, m.txt); else sub.apply(m) } };
       w.port.start(); SW = w;
@@ -73,12 +77,48 @@
     } catch (e) { SW = false }
     return SW;
   }
+  /* Sivuille annetaan näkymä tilasta: kenttä, kuskit, pitit ja pysähdykset kopioina, jotta sivujen normalisointi
+     (keepField, fixSwaps, mergeStops) ei muuta striimin omaa tilaa. 3.17: kenttä tulee muutoksina riveihin (rows/3/prog),
+     joten tilan rivit on pidettävä täsmälleen palvelimen järjestyksessä. Korjaa samalla 3.16:n vian, jossa uusi
+     avaimella kirjattu kuskinvaihto ei näkynyt ennen sivun uudelleenlatausta (lista oli jo muutettu taulukoksi). */
+  const VIEWK = ['field', 'drivers', 'pits', 'stops'];
+  const clone = o => typeof structuredClone === 'function' ? structuredClone(o) : JSON.parse(JSON.stringify(o));
+  function view(st) {
+    if (!st || typeof st !== 'object' || Array.isArray(st)) return st;
+    const v = { ...st };
+    for (const k of VIEWK) if (st[k] && typeof st[k] === 'object') v[k] = clone(st[k]);
+    return fieldRows(v);
+  }
+  /* Bridge 3.17: kenttä autoittain (field.cars.n125) → rows sijaintijärjestyksessä, kuten 3.16:n taulukko */
+  function fieldRows(st) {
+    const f = st && st.field;
+    if (f && f.cars && typeof f.cars === 'object' && !Array.isArray(f.rows)) {
+      const rows = Object.values(f.cars).filter(r => r && r.num != null).sort((a, b) => (a.pos || 999) - (b.pos || 999));
+      st.field = { ...f, rows };
+      delete st.field.cars;
+    }
+    return st;
+  }
+  /* 3.17: ratakartan sijainnit (2 s välein) ovat omassa polussaan p/pos, ja niitä ladataan vain, kun kartta näkyy.
+     Vanhempi Bridge kirjoittaa d/pos, joka tulee päästriimin mukana: käytetään tuoreinta. */
+  let POSV = null, POSES = null, POSLAST = 0;
+  function posFeed(visible, onUpd) {
+    if (!KEY) return;
+    const tick = () => {
+      if (document.visibilityState !== 'hidden' && visible()) {
+        POSLAST = Date.now();
+        if (!POSES) POSES = stream('p:pos', st => { POSV = st; onUpd && onUpd() });
+      } else if (POSES && Date.now() - POSLAST > 20000) { try { POSES.close() } catch (e) {} POSES = null; POSV = null }
+    };
+    tick(); setInterval(tick, 2000);
+  }
+  function livePos(st) { const a = POSV, b = st && st.pos; return a && a.ts && (!b || !b.ts || a.ts >= b.ts) ? a : (b || a) }
   function stream(path, cb, onStatus, key) {
     const u = url(path, key), w = sharedWorker();
     if (w) {
       let state = null, closed = false, direct = null;
       const sub = {
-        apply: m => { if (closed) return; learn(m.path, m.data); state = apply(state, m.type, m.path, m.data); cb(state, { type: m.type, path: m.path }) },
+        apply: m => { if (closed) return; learn(m.path, m.data); state = apply(state, m.type, m.path, m.data); cb(view(state), { type: m.type, path: m.path }) },
         status: (ok, txt) => { if (!closed && onStatus) onStatus(ok, txt) }
       };
       (swSubs[u] = swSubs[u] || []).push(sub);
@@ -92,7 +132,7 @@
   function directStream(u, cb, onStatus) {
     let state = null;
     const es = new EventSource(u);
-    const on = type => e => { const m = JSON.parse(e.data); if (!m) return; learn(m.path, m.data); state = apply(state, type, m.path, m.data); onStatus && onStatus(true, 'Yhteys päällä'); cb(state, { type, path: m.path }) };
+    const on = type => e => { const m = JSON.parse(e.data); if (!m) return; learn(m.path, m.data); state = apply(state, type, m.path, m.data); onStatus && onStatus(true, 'Yhteys päällä'); cb(view(state), { type, path: m.path }) };
     es.addEventListener('put', on('put'));
     es.addEventListener('patch', on('patch'));
     es.addEventListener('auth_revoked', () => onStatus && onStatus(false, 'Avain ei kelpaa'));
@@ -183,7 +223,7 @@
     keepField(st); mergeStops(st); fixSwaps(st);
     return st;
   }
-  const BRIDGE_VERSION = '3.16';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
+  const BRIDGE_VERSION = '3.17';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
   const vnum = v => String(v || '0').split('.').map(Number).reduce((a, x, i) => a + (x || 0) / Math.pow(100, i), 0);
   const isOnline = cfg => !!(cfg && cfg.type === 'online');
 
@@ -485,5 +525,5 @@
     if (dot) { dot.classList.toggle('on', s.k === 'on'); dot.classList.toggle('warn', s.k === 'warn' || s.k === 'wait'); dot.classList.toggle('off', s.k === 'off') }
     if (el) { el.textContent = short ? s.short || s.txt : s.txt; el.title = s.tip || '' }
   }
-  window.Sorsa = { now, pitState, fixSwaps, mergeStops, keepField, classColor, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
+  window.Sorsa = { now, posFeed, livePos, fieldRows, pitState, fixSwaps, mergeStops, keepField, classColor, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
 })();

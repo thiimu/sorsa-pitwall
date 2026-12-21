@@ -5,16 +5,20 @@
 const S = {};   // url -> { es, state, ports: Map(port -> viimeisin elonmerkki), ok, txt }
 
 function apply(obj, type, path, data) {
+  /* patch: avaimet voivat olla polkuja (Firebasen monipolkupäivitys, esim. rows/3/prog; Bridge 3.17 lähettää kentän muutoksina) */
+  const setIn = (base, key, v) => { const ks = String(key).split('/').filter(Boolean); let o = base;
+    for (let i = 0; i < ks.length - 1; i++) { if (!o[ks[i]] || typeof o[ks[i]] !== 'object') o[ks[i]] = {}; o = o[ks[i]] }
+    const kk = ks[ks.length - 1]; if (v === null) { if (Array.isArray(o) && /^\d+$/.test(kk)) o[kk] = undefined; else delete o[kk] } else o[kk] = v };
   const parts = path.split('/').filter(Boolean);
   if (!parts.length) {
-    if (type === 'patch') { obj = obj && typeof obj === 'object' ? obj : {}; for (const [k, v] of Object.entries(data || {})) { if (v === null) delete obj[k]; else obj[k] = v } return obj }
+    if (type === 'patch') { obj = obj && typeof obj === 'object' ? obj : {}; for (const [k, v] of Object.entries(data || {})) setIn(obj, k, v); return obj }
     return data;
   }
   obj = obj && typeof obj === 'object' ? obj : {};
   let o = obj;
   for (let i = 0; i < parts.length - 1; i++) { if (!o[parts[i]] || typeof o[parts[i]] !== 'object') o[parts[i]] = {}; o = o[parts[i]] }
   const k = parts[parts.length - 1];
-  if (type === 'patch') { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; for (const [kk, v] of Object.entries(data || {})) { if (v === null) delete o[k][kk]; else o[k][kk] = v } }
+  if (type === 'patch') { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; for (const [kk, v] of Object.entries(data || {})) setIn(o[k], kk, v) }
   else if (data === null) delete o[k]; else o[k] = data;
   return obj;
 }

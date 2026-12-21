@@ -479,6 +479,44 @@ async def main():
         req('PATCH', f'/e/{K3}/d/field', {'ts': time.time(), 'rows': [{'num': '7', 'pos': 1, 'cls': 'Pro', 'laps': 20, 'onPit': True, 'driver': 'Aino Ajaja'}]}); await dv.wait_for_timeout(1000)
         check(await dv.evaluate("()=>!document.getElementById('nextDrv').hidden"), 'U RT24h: seuraavassa pitissä kysytään uudestaan')
         await dv.close()
+        # V Bridge 3.17: kenttä autoittain ja muutoksina (PATCH cars/n7/laps), kartan sijainnit p/pos; sivuilla sama näkymä kuin taulukolla
+        K4 = 'e2e-patch-' + str(int(time.time()))
+        race(K4, 'vapaa', {'cars': {'7': {'drivers': ['Aino Ajaja'], 'tank': 100}}})
+        now = time.time()
+        rows = [{'num': '7', 'pos': 1, 'cls': 'GT3', 'team': 'Tiimi Seitsemän', 'driver': 'Aino Ajaja', 'laps': 10, 'prog': 10.5, 'last': 100.1, 'best': 99.5, 'pits': 1, 'stint': 4},
+                {'num': '22', 'pos': 2, 'cls': 'GT3', 'team': 'Kaksikymmentäkaksi', 'driver': 'Bertta B', 'laps': 10, 'prog': 10.2, 'last': 101.0, 'best': 100.0, 'pits': 1, 'stint': 4},
+                {'num': '5', 'pos': 3, 'cls': 'GT3', 'team': 'Viitonen', 'driver': 'Cecilia C', 'laps': 9, 'prog': 9.9, 'last': 102.0, 'best': 101.0, 'pits': 2, 'stint': 2}]
+        req('PATCH', f'/e/{K4}/d', {'session': {'type': 'Race', 'ts': now, 'sn': 0, 'tid': 166}, 'field': {'ts': now, 'w': 'RIG1', 'cars': {'n' + r['num']: r for r in rows}}})
+        pages = {}
+        for nm, path in [('pw', '/'), ('drv', '/driver/?auto=7&nakyma=kentta'), ('st', '/standings/')]:
+            pg = await b.new_page(viewport={'width': 1500, 'height': 1000}); ev = []
+            pg.on('pageerror', lambda e, ev=ev: ev.append(str(e)[:200]))
+            sep = '&' if '?' in path else '?'
+            await pg.goto(SITE + path + ('#k=' + K4)); pages[nm] = (pg, ev)
+        await pages['pw'][0].wait_for_timeout(2500)
+        txt = lambda pg: pg.evaluate("()=>document.body.innerText")
+        t0 = {nm: await txt(pg) for nm, (pg, ev) in pages.items()}
+        check(all('Kaksikymmentäkaksi' in t and 'Viitonen' in t for t in t0.values()), 'V 3.17: kenttä autoittain näkyy Pitwallissa, Driverissa ja Standingsissa', str({k: len(v) for k, v in t0.items()}))
+        # ohitus ja kierros muutoksina: #22 ohittaa #7, #5 kierros 10
+        req('PATCH', f'/e/{K4}/d/field', {'ts': time.time(), 'w': 'RIG1', 'cars/n22/pos': 1, 'cars/n22/prog': 10.6, 'cars/n7/pos': 2, 'cars/n5/laps': 10, 'cars/n5/last': 98.765, 'cars/n5/pits': None})
+        await pages['pw'][0].wait_for_timeout(1500)
+        pw = pages['pw'][0]
+        order = await pw.evaluate("()=>[...document.querySelectorAll('#field tr')].map(r=>r.getAttribute('data-hist'))")
+        st_ord = await pages['st'][0].evaluate("()=>[...document.body.innerText.matchAll(/Kaksikymmentäkaksi|Tiimi Seitsemän/g)].map(m=>m[0])")
+        t1 = await txt(pw)
+        check(order[:3] == ['22', '7', '5'] and '1:38.765' in t1 and st_ord[:2] == ['Kaksikymmentäkaksi', 'Tiimi Seitsemän'], 'V 3.17: muutokset (ohitus, uusi kierros, poistettu arvo) päivittyvät oikeille autoille', f'{order} {st_ord[:2]} {"1:38.765" in t1}')
+        # kartta: p/pos ladataan, kun kartta näkyy; Driver ei avaa sijaintistriimiä
+        req('PUT', f'/e/{K4}/p/pos', {'ts': time.time(), 'cars': [['22', 0.61, 0], ['7', 0.6, 0], ['5', 0.9, 1]]})
+        await pw.wait_for_timeout(2500)
+        dots = await pw.evaluate("()=>document.querySelectorAll('#map circle').length")
+        streams = lambda: [x for x in json.loads(urllib.request.urlopen(DB + '/__streams').read() or b'[]') if x.endswith(K4 + '/p/pos')]
+        live = streams()
+        errs = [e for _, (pg, ev) in pages.items() for e in ev]
+        await pages['pw'][0].close(); await pages['st'][0].close(); await pages['drv'][0].wait_for_timeout(9000)   # fakedb huomaa suljetun striimin elonmerkistä (2 s)
+        left = streams()
+        check(dots >= 3 and live and not left, 'V 3.17: kartan sijainnit p/pos vain karttanäkymiin', f'karttamerkkejä {dots}, p/pos-striimit {len(live)} → vain Driver auki: {len(left)}')
+        check(not errs, 'V 3.17: ei JS-virheitä', '; '.join(errs[:2]))
+        await pages['drv'][0].close()
         check(not e3, 'E Pitwall: ei JS-virheitä', '; '.join(e3[:2]))
         await b.close()
     print(f'\n{len(FAILS)} virhettä' if FAILS else '\nKaikki e2e-testit OK')

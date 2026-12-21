@@ -6,8 +6,8 @@
 <title>Sorsa Standings</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.16.1">
-<script src="../core/sorsa-core.js?v=3.16.1"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.17">
+<script src="../core/sorsa-core.js?v=3.17"></script>
 <style>
 /* TV-näkymä: luettava 3 metristä, ei hiirtä tarvita */
 html,body{height:100%}
@@ -168,7 +168,7 @@ function renderMap(){
   const M=Sorsa.trackMap(S,render);if(!M){$('map').innerHTML=`<text x="500" y="500" text-anchor="middle" font-size="40" fill="var(--mute)" font-family="Barlow, sans-serif">Ratakartta puuttuu</text>`;return}
   const rows=S.field?.rows||[],info={};rows.forEach(r=>info[r.num]=r);const o=own();
   const d='M'+M.pts.map(p=>p.join(',')).join(' L')+' Z';
-  const cars=(S.pos?.cars||rows.map(r=>[r.num,r.prog%1,r.onPit?1:0]));
+  const cars=((Sorsa.livePos?Sorsa.livePos(S):S.pos)?.cars||rows.map(r=>[r.num,r.prog%1,r.onPit?1:0]));
   const dot=([num,pct,pit])=>{const r=info[num]||{},P=M.pts[Math.min(999,Math.max(0,Math.floor(pct*1000)))],me=o.has(String(num)),dim=cls!=='Kaikki'&&r.cls!==cls&&!me;
     return`<g opacity="${pit?.4:dim?.35:1}"><circle cx="${P[0]}" cy="${P[1]}" r="${me?22:13}" fill="${clsColor(r.cls)}" stroke="${me?'var(--ink)':'#0009'}" stroke-width="${me?6:3}"/>${me?`<text x="${P[0]+28}" y="${P[1]+12}" font-size="40" font-weight="700" fill="var(--ink)" font-family="Barlow Condensed, sans-serif" paint-order="stroke" stroke="var(--panel)" stroke-width="8">#${esc(num)}</text>`:''}</g>`};
   const sorted=cars.slice().sort((a,b)=>o.has(String(a[0]))-o.has(String(b[0])));
@@ -203,7 +203,7 @@ function status(ok,txt){live=ok;CONN.ok=ok;CONN.txt=txt;if(ok)CONN.seen=true;liv
 function liveUpd(){Sorsa.liveUI($('ldot'),$('ltxt'),CONN.fixed||Sorsa.liveState(S,CONN))}
 setInterval(liveUpd,2000);
 
-if(Sorsa.KEY){let t=0,rem=0;Sorsa.stream('',st=>{S=st||{};if(Sorsa.keepField)Sorsa.keepField(S);if(Sorsa.mergeStops)Sorsa.mergeStops(S);if(Sorsa.fixSwaps)Sorsa.fixSwaps(S);if(!rem&&S.config?.name){Sorsa.remember(S.config.name);rem=1}clearTimeout(t);t=setTimeout(render,150)},(ok,txt)=>status(ok,txt))}
+if(Sorsa.KEY){let t=0,rem=0;if(Sorsa.posFeed)Sorsa.posFeed(()=>{const e=$('map');return !!e&&e.getClientRects().length>0},()=>{if(S)renderMap()});Sorsa.stream('',st=>{S=st||{};if(Sorsa.keepField)Sorsa.keepField(S);if(Sorsa.mergeStops)Sorsa.mergeStops(S);if(Sorsa.fixSwaps)Sorsa.fixSwaps(S);if(!rem&&S.config?.name){Sorsa.remember(S.config.name);rem=1}clearTimeout(t);t=setTimeout(render,150)},(ok,txt)=>status(ok,txt))}
 else{
   $('demoBar').hidden=false;CONN.fixed={k:'on',txt:'Demo',tip:'Demodata, ei oikea kisa'};liveUpd();
   Sorsa.demoState().then(st=>{S=st;render()}).catch(()=>{CONN.fixed={k:'off',txt:'Demon lataus epäonnistui'};liveUpd()});

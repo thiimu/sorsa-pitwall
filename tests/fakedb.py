@@ -22,11 +22,19 @@ def set_at(parts, v):
     global ROOT
     if not parts: ROOT = v if isinstance(v, dict) else {}; return
     o = ROOT
+    idx = lambda o, k: isinstance(o, list) and k.isdigit() and int(k) < len(o)   # Firebasen taulukko = numeroavaimet
     for k in parts[:-1]:
-        if not isinstance(o.get(k), dict): o[k] = {}
+        if idx(o, k):
+            if not isinstance(o[int(k)], (dict, list)): o[int(k)] = {}
+            o = o[int(k)]; continue
+        if isinstance(o, list): break
+        if not isinstance(o.get(k), (dict, list)): o[k] = {}
         o = o[k]
-    if v is None: o.pop(parts[-1], None)
-    else: o[parts[-1]] = v
+    k = parts[-1]
+    if idx(o, k): o[int(k)] = v
+    elif isinstance(o, dict):
+        if v is None: o.pop(k, None)
+        else: o[k] = v
     prune(ROOT)
 def notify(parts, typ, data):
     for lp, q in list(LISTENERS):
@@ -50,6 +58,8 @@ class H(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         if u.path == '/__dump':
             with LOCK: return self.body(200, ROOT)
+        if u.path == '/__streams':
+            with LOCK: return self.body(200, ['/'.join(lp) for lp, _ in LISTENERS])
         if u.path == '/__reset':
             with LOCK: set_at([], {}); return self.body(200, {})
         parts, qs = self.path_parts()
@@ -60,7 +70,7 @@ class H(BaseHTTPRequestHandler):
             try:
                 self.wfile.write(('event: put\ndata: ' + json.dumps({'path': '/', 'data': init}) + '\n\n').encode()); self.wfile.flush()
                 while True:
-                    try: typ, path, data = q.get(timeout=10)
+                    try: typ, path, data = q.get(timeout=2)
                     except queue.Empty: self.wfile.write(b'event: keep-alive\ndata: null\n\n'); self.wfile.flush(); continue
                     self.wfile.write(('event: %s\ndata: %s\n\n' % (typ, json.dumps({'path': path, 'data': data}))).encode()); self.wfile.flush()
             except Exception: pass

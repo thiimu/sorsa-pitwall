@@ -637,7 +637,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.16"
+VERSION = "3.17"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -1291,6 +1291,8 @@ class Pusher:
         self.rules, self.machine = {}, (os.environ.get("COMPUTERNAME") or socket.gethostname() or "kone")[:40]
         self.field_s, self.pos_s = max(3, float(field_s)), max(1, float(pos_s))
         self.q, self.lock, self.last = {}, threading.Lock(), {}
+        self.pq = {}                              # 3.17: PATCH-jono (vain muuttuneet arvot), yhdistetään polkukohtaisesti
+        self.fbase, self.ffull, self.resync = None, 0.0, True   # kentän viimeksi jonoon pantu tila: muutokset tätä vastaan
         self.ok, self.fail = 0, 0
         self.stall, self.stint, self.pit_entries = False, None, {}     # oman auton pittihistoria
         self.sent_lap = None                     # oman auton kierrokset kuskitilastoihin
@@ -1407,9 +1409,47 @@ class Pusher:
     def put(self, path, data):
         with self.lock:
             self.q[path] = data       # uusin korvaa vanhan, jos verkko on hidas
+            self.pq.pop(path, None)   # koko arvo korvaa odottavat muutokset
             pub = getattr(self, "pub", None)
             if pub and path.split("/")[0] in self.PUBLIC:
                 self.q["pub:" + path] = data   # vain ajanotto, ei tiimin bensaa, renkaita, suunnitelmia eikä viestejä
+                self.pq.pop("pub:" + path, None)
+
+    def patch(self, path, upd):
+        """3.17: muuttuneet arvot (Firebasen monipolkupäivitys, avaimet kuten rows/3/prog). Lähtee PUT-jonon jälkeen."""
+        with self.lock:
+            self.pq.setdefault(path, {}).update(upd)
+            if getattr(self, "pub", None) and path.split("/")[0] in self.PUBLIC:
+                self.pq.setdefault("pub:" + path, {}).update(upd)
+
+    FIELD_FULL_S = 300   # koko kenttä varmuuden vuoksi 5 min välein (ja aina kun autot/lähettäjä vaihtuu tai lähetys epäonnistui)
+
+    def put_field(self, rows, now):
+        """3.17: kenttä on avaimilla autoittain (field/cars/n{numero}) ja lähetetään muutoksina edelliseen nähden: noin 14 %
+        koko taulukosta. Avaimet autoittain (ei rivinumeroittain), jotta kaksi hetkellisesti yhtä aikaa lähettävää Bridgeä ei
+        sotke rivejä keskenään, eikä ohitus lähetä rivejä uudelleen (vain pos muuttuu). Sivut tekevät tästä sijaintijärjestetyn
+        rows-listan (core: view), joten näkyvä data on sama kuin ennen."""
+        cur = {"n" + str(r.get("num")): r for r in json.loads(json.dumps(rows, default=str))}
+        base = self.fbase
+        w = self.fetch("field/w", 10)                  # kirjoittiko toinen Bridge välissä? Silloin koko kenttä (ei muutoksia vieraan päälle)
+        if isinstance(w, str) and w != self.machine and base is not None and now - self.ffull > 15:
+            self.resync = True
+        if base is None or self.resync or set(base) != set(cur) or now - self.ffull >= self.FIELD_FULL_S:
+            self.resync = False
+            self.put("field", {"ts": now, "w": self.machine, "cars": cur})
+            self.ffull = now
+        else:
+            upd = {"ts": now, "w": self.machine}
+            for key, r in cur.items():
+                o = base[key]
+                for k, v in r.items():
+                    if o.get(k) != v:
+                        upd[f"cars/{key}/{k}"] = v
+                for k in o:
+                    if k not in r:
+                        upd[f"cars/{key}/{k}"] = None
+            self.patch("field", upd)
+        self.fbase = cur
 
     SPLIT = ("sec", "secu", "secsess", "secmeta", "track")
 
@@ -1488,6 +1528,8 @@ class Pusher:
             log(f"Kuskinvaihto #{num}: {name} (kierros {lap})")
 
     def url(self, path):
+        if path.startswith("p:"):                    # 3.17: polut, joita Pitwallin päästriimi ei lataa (kartta, Bridgejen tila)
+            return f"{self.pbase}/{path[2:]}.json"
         if path.startswith("pub:"):                  # järjestäjän julkinen kisa (eri avain)
             return f"{DB_URL}/e/{self.pub}/d/{path[4:]}.json"
         if path.startswith("live/"):                 # Sorsa Plannerin live-data: p/{auto}
@@ -1563,11 +1605,14 @@ class Pusher:
         while True:
             with self.lock:
                 items, self.q = list(self.q.items()), {}
+                pitems, self.pq = list(self.pq.items()), {}
             failed = False
+            n_put = len(items)
+            items = items + pitems                       # PATCHit vasta koko arvojen jälkeen (perustuvat niihin)
             for k, (path, data) in enumerate(items):
                 try:
                     req = urllib.request.Request(self.url(path), data=json.dumps(data, default=str).encode(),
-                                                 method="PUT", headers={"Content-Type": "application/json"})
+                                                 method="PUT" if k < n_put else "PATCH", headers={"Content-Type": "application/json"})
                     urllib.request.urlopen(req, timeout=8).read()
                     if self.fail:
                         log(f"Pitwall-yhteys palasi. Jonossa olleet tiedot lähetetty.")
@@ -1578,8 +1623,9 @@ class Pusher:
                         log(f"Pitwall-lähetys epäonnistui ({e}). Tiedot odottavat jonossa ja lähtevät, kun yhteys palaa.")
                     # epäonnistunut ja lähettämättömät takaisin jonoon, ellei samaan polkuun ole jo tullut uudempaa arvoa
                     with self.lock:
-                        for p_, d_ in items[k:]:
+                        for p_, d_ in items[k:n_put]:
                             self.q.setdefault(p_, d_)
+                        self.resync = True               # muutokset jäivät lähtemättä: seuraava kenttä kokonaisena
                     failed = True
                     break
             time.sleep(3 if failed else 0.5)
@@ -1701,12 +1747,14 @@ class Pusher:
         resp = {r.get("CarIdx"): r for r in (((ses_l[sn] if isinstance(sn, int) and 0 <= sn < len(ses_l) else {}) or {}).get("ResultsPositions") or []) if isinstance(r, dict)}
         stime = src.get("SessionTime")
         nums = {d.get("CarIdx"): str(d.get("CarNumber")) for d in drivers}
-        fst = self.fetch("fstate", 30)                     # toisten Bridgejen pittimäärät (3.16)
+        fst = self.fetch("p:fstate", 30)                   # toisten Bridgejen pittimäärät (3.16; 3.17 p/: sivut eivät lataa)
+        if fst is None:
+            fst = self.fetch("fstate", 30)                 # 3.16-Bridget kirjoittavat vielä d/fstate
         if isinstance(fst, dict) and fst is not getattr(self, "fst_seen", None):
             self.fst_seen = fst
             field.merge(fst, {v: k for k, v in nums.items()})
         if self.leader and self.due("fstate", 30):
-            self.put("fstate", field.export(nums))
+            self.put("p:fstate", field.export(nums))
         rows = []
         lastrow = self.__dict__.setdefault("lastrow", {})
         for d in drivers:
@@ -1734,15 +1782,20 @@ class Pusher:
         rows.sort(key=lambda r: -r["prog"])
         for k, r in enumerate(rows):
             r["pos"] = k + 1
+        if not self.leader:
+            self.fbase = None                            # lähettäjäksi palatessa ensin koko kenttä
         if rows and self.leader and self.due("field", self.field_s):
-            self.put("field", {"ts": now, "rows": rows})
+            self.put_field(rows, now)
         if field.stops:                                  # 3.16: kaikki tiimin Bridget kirjaavat (sama avain), ei aukkoja
             for sp in field.stops:
                 if sp["idx"] in nums:
                     self.put(f"stops/{nums[sp['idx']]}/l{sp['lap']}", {**{k: v for k, v in sp.items() if k != "idx"}, "tod": src.get("SessionTimeOfDay"), "ts": now})
             field.stops = []
         if rows and self.leader and self.due("pos", self.pos_s):      # ratakartta
-            self.put("pos", {"ts": now, "cars": [[r["num"], round(r["prog"] % 1, 4), 1 if r["onPit"] else 0] for r in rows]})
+            pos = {"ts": now, "cars": [[r["num"], round(r["prog"] % 1, 4), 1 if r["onPit"] else 0] for r in rows]}
+            self.put("p:pos", pos)                       # 3.17: vain karttaa näyttävät sivut lataavat (p/pos)
+            if getattr(self, "pub", None):
+                self.put("pub:pos", pos)
         st_ = src.get("SessionTime") or 0
         if self.leader and self.due("temps", 60):           # lämpötilahistoria minuutin välein
             self.put(f"temps/m{int(st_ // 60)}", {"tod": src.get("SessionTimeOfDay"), "track": src.get("TrackTempCrew"), "air": src.get("AirTemp"),

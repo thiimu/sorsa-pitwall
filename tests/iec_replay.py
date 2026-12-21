@@ -55,10 +55,65 @@ def dput(path, data):
         cur[ks[-1]] = json.loads(json.dumps(data, default=str))
 
 
+def dset(path, v):
+    """Kuten Firebase: taulukon indeksi (rows/3/prog) käy polusta."""
+    ks = [x for x in path.split("/") if x]
+    cur = DB
+    for k in ks[:-1]:
+        if isinstance(cur, list) and k.isdigit() and int(k) < len(cur):
+            cur = cur[int(k)]
+            continue
+        if not isinstance(cur.get(k), (dict, list)):
+            cur[k] = {}
+        cur = cur[k]
+    k = ks[-1]
+    if isinstance(cur, list) and k.isdigit() and int(k) < len(cur):
+        cur[int(k)] = v
+    elif v is None:
+        cur.pop(k, None)
+    else:
+        cur[k] = json.loads(json.dumps(v, default=str))
+
+
+T0s = []
+BW = {"d": 0, "p": 0, "s": 0, "full": 0, "fieldmismatch": 0, "fieldchecks": 0}   # kaista: mitä kuuntelija lataa (3.17)
+SPLIT = ("sec", "secu", "secsess", "secmeta", "track")
+
+
+def bw(path, data):
+    n = len(json.dumps(data, default=str, separators=(",", ":"))) + 45      # + SSE-kehys
+    if path.startswith("pub:") or path.startswith("live/"):
+        return
+    BW["p" if path.startswith("p:") else "s" if path.split("/")[0] in SPLIT else "d"] += n
+
+
 class P(sb.Pusher):
     def put(self, path, data):
+        bw(path, data)
         if not path.startswith("pub:") and not path.startswith("live/"):
             dput(path, data)
+
+    def patch(self, path, upd):     # 3.17: kenttä muutoksina
+        bw(path, upd)
+        if not path.startswith("pub:"):
+            for k, v in upd.items():
+                dset(path + "/" + k, v)
+
+    def put_field(self, rows, now):  # tarkistus: muutoksista koottu kenttä = Bridgen koko kenttä (kun sama Bridge kirjoitti edellisen)
+        super().put_field(rows, now)
+        if BW.get("lastw") not in (None, self.machine):
+            BW["lastw"] = self.machine
+            return
+        BW["lastw"] = self.machine
+        BW["fieldchecks"] += 1
+        nn = lambda rs: sorted(({k: v for k, v in (r or {}).items() if v is not None} for r in (rs or {}).values()), key=lambda r: r.get("pos") or 999)
+        got, want = nn((dget("field") or {}).get("cars")), nn(self.fbase)
+        if got != want:
+            BW["fieldmismatch"] += 1
+            if BW["fieldmismatch"] <= 3:
+                G = {r.get("num"): r for r in got}; Wn = {r.get("num"): r for r in want}
+                bad = [(n, {k: (G[n].get(k), Wn[n].get(k)) for k in set(G[n]) | set(Wn[n]) if G[n].get(k) != Wn[n].get(k)}) for n in Wn if n in G and G[n] != Wn[n]][:3]
+                print("  kenttäero:", self.machine, len(got), len(want), bad)
 
     def fetch(self, path, every):
         v = dget(path)
@@ -129,6 +184,8 @@ t0 = _time.time()
 STOP = int(os.environ.get("SORSA_STOP_LAP") or 0)
 for k, (t, i, X) in enumerate(ev):
     T[0] = t
+    if not T0s:
+        T0s.append(t)
     r = X["rows"][i]
     while X["si"] < len(X["sess"]) and X["sess"][X["si"]][0] + X["shift"] <= t:
         X["stype"] = X["sess"][X["si"]][1]
@@ -185,7 +242,10 @@ print("  113/169:", {k: {kk: pits[k].get(kk) for kk in ("stintStart", "stintLaps
 print("  pittiloki:", [(t, m) for t, m in LOG if "Pitti kirjattu" in m][:20])
 print("  pitit:", {k: (pits["l%d" % k].get("stintLaps"), fuel[k]) for k in sorted(fuel)})
 check(sum(1 for v in fuel.values() if v is not None) >= 7, "tankkaus tiedossa myös kuskinvaihdoissa", str(fuel))
-fst = (dget("fstate") or {}).get("125", {})
+hrs = max(1e-6, (T[0] - T0s[0]) / 3600)
+check(BW["d"] / 1e6 / hrs < 4.0, "kaista: Pitwallin päästriimi alle 4 Mt/h (3.16: 8,9 Mt/h)", f'{BW["d"] / 1e6 / hrs:.2f} Mt/h, kartta p/ {BW["p"] / 1e6 / hrs:.2f} Mt/h, Coach s/ {BW["s"] / 1e6 / hrs:.2f} Mt/h')
+check(BW["fieldchecks"] > 100 and BW["fieldmismatch"] == 0, "kenttä muutoksina = sama kenttä kuin kokonaisena", f'{BW["fieldchecks"]} tarkistusta, {BW["fieldmismatch"]} eroa')
+fst = (DB.get("p:fstate") or dget("fstate") or {}).get("125", {})   # 3.17: p/fstate (sivut eivät lataa)
 check(fst.get("pits", 0) >= 8, "kentän pittimäärä #125", str(fst))
 pas = [m for t, m in LOG if "Ei lähetetä" in m and "odotetaan" not in m]
 check(pas, "Offline Testing: Bridge lakkasi lähettämästä", pas[:1])

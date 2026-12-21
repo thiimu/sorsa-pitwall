@@ -6,10 +6,10 @@
 <title>Sorsa Pitwall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="core/sorsa.css?v=3.16.1">
-<script src="core/sorsa-core.js?v=3.16.1"></script>
-<script src="core/sorsa-models.js?v=3.16.1"></script>
-<script src="core/sorsa-plan.js?v=3.16.1"></script>
+<link rel="stylesheet" href="core/sorsa.css?v=3.17">
+<script src="core/sorsa-core.js?v=3.17"></script>
+<script src="core/sorsa-models.js?v=3.17"></script>
+<script src="core/sorsa-plan.js?v=3.17"></script>
 </head>
 <body>
 
@@ -523,7 +523,7 @@ function startLine(M){const a=M.pts[995],b=M.pts[5],p=M.pts[0],dx=b[0]-a[0],dy=b
 function renderMap(){
   const own=new Set(Object.keys(S.config?.cars||{})), rows=S.field?.rows||[], info={};
   rows.forEach(r=>info[r.num]=r);
-  const cars=(S.pos?.cars||rows.map(r=>[r.num,r.prog%1,r.onPit?1:0]));
+  const cars=((Sorsa.livePos?Sorsa.livePos(S):S.pos)?.cars||rows.map(r=>[r.num,r.prog%1,r.onPit?1:0]));
   const M=curMap();if(!M){$('mapSub').textContent=S.session?.track_name||'';$('map').innerHTML=`<text x="500" y="500" text-anchor="middle" font-size="34" fill="var(--mute)" font-family="Barlow, sans-serif">${S.session?'Ratakartta valmistuu, kun ajava Bridge on ajanut puhtaan kierroksen.':'Ei kisaa auki.'}</text>`;$('mapLeg').innerHTML='';return}
   const trackD=pathOf(M.pts)+' Z',pitD=(M.pit||[]).length?pathOf(M.pit):'';
   $('mapSub').textContent=[S.session?.track_name||M.name||'',Sorsa.trackDir(M)].filter(Boolean).join(', ');
@@ -1263,6 +1263,7 @@ if(KEY){
   /* vain Pitwallin tarvitsemat osat: osuusajat (sec) ovat Coachin ja voivat olla megatavuja */
   /* yksi striimi koko Pitwallin datalle; osuusajat ovat erillään (s), joten ne eivät kuormita Pitwallia */
   let remembered=false;
+  if(Sorsa.posFeed)Sorsa.posFeed(()=>vis('map')&&$('map').getClientRects().length>0,()=>{if(S&&vis('map'))renderMap()});   // 3.17: sijainnit vain kartan näkyessä
   Sorsa.stream('',(st,ev)=>{S=st;norm();if(!remembered&&S.config?.name){Sorsa.remember(S.config.name);remembered=true}upd(ev.path);if(ev.path==='/'&&!S.config)CONN.fixed={k:'off',txt:'Kisaa ei löytynyt tällä avaimella'};liveUpd()},setLive);
 }else if(location.hash==='#demo'){
   demoOn=true;$('demoBar').hidden=false;norm();liveUpd();
