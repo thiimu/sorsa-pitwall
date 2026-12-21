@@ -1151,6 +1151,7 @@ class Sectors:
         self.own, self.ownu = [], []
         self.fetched = 0
         self.mcross, self.mini = {}, set()               # minisektorit (100 m) valituille autoille: tiimi ja oma luokka
+        self.vwin, self.vacc, self.vlap = {}, {}, {}      # 3.17: nopeudet kaikille autoille (ikkuna, osuuksien huiput/pohjat, kierroksen huippu)
         self.mw = MINI_M / tl if tl else None
         self.mk = int((tl - 1) // MINI_M) if tl else 0     # minisektorirajoja maaliviivan jälkeen (viimeinen osuus voi olla lyhyempi)
 
@@ -1175,6 +1176,13 @@ class Sectors:
         names = {d.get("CarIdx"): d for d in drivers}
         live = [(i, p) for i, p in enumerate(pct) if i in names and isinstance(p, (int, float)) and p >= 0]
         tlm = self.tl or 0
+        ahead = {}                                         # 3.17: lähin auto edellä (m) imun tunnistukseen
+        if tlm and len(live) > 1:
+            onr = [(p, i) for i, p in live if not (i < len(onpit) and onpit[i])]
+            onr.sort()
+            for k, (p, i) in enumerate(onr):
+                q = onr[(k + 1) % len(onr)][0]
+                ahead[i] = ((q - p) % 1.0) * tlm
         for i, p1 in live:
             if i < len(onpit) and onpit[i]:
                 self.pit[i] = True
@@ -1193,7 +1201,9 @@ class Sectors:
             p1u = p1 + 1 if p1 - p0 < -0.5 else p1
             if p1u < p0 or p1u - p0 > 0.5:                 # hinaus tai hyppy
                 self.cross.pop(i, None)
+                self.vwin.pop(i, None)
                 continue
+            v_now = self._speed(i, p0, p1u, t0, t1, tlm, bool(i < len(onpit) and onpit[i]))
             for j, x in enumerate(marks):
                 for xx in (x, x + 1):
                     if p0 < xx <= p1u:
@@ -1201,6 +1211,20 @@ class Sectors:
                         if j == 0:
                             self._lap(i, tc, names[i], len(marks) - 1, bool(i < len(onpit) and onpit[i]))
                         self.cross.setdefault(i, {})[j] = tc
+            if v_now is not None and b:                    # osuuden huippu ja pohja (km/h), kierroksen huippu ja imu
+                pp = p1 % 1.0
+                sk = len(b) - 1
+                for j in range(len(b) - 1):
+                    if b[j] <= pp < b[j + 1]:
+                        sk = j
+                        break
+                acc = self.vacc.setdefault(i, {})
+                hi, lo = acc.get(("x", sk)), acc.get(("n", sk))
+                acc[("x", sk)] = v_now if hi is None else max(hi, v_now)
+                acc[("n", sk)] = v_now if lo is None else min(lo, v_now)
+                top = self.vlap.get(i)
+                if top is None or v_now > top[0]:
+                    self.vlap[i] = (v_now, 1 if 0 < ahead.get(i, 1e9) < v_now / 3.6 * 1.0 else 0)
             if self.mw and i in names and str(names[i].get("CarNumber")) in self.mini:
                 w, K = self.mw, self.mk
                 for base in (0.0, 1.0):
@@ -1228,7 +1252,27 @@ class Sectors:
             self.out.append((str(names[i].get("CarNumber")) if i in names else None, rec, i == me))
         self.pending = keep
 
+    def _speed(self, i, p0, p1u, t0, t1, tlm, onpit):
+        """3.17: nopeus noin 0,4 s ikkunasta (km/h) radan sijainnista; ei varikolla eikä epäuskottavia arvoja."""
+        if not tlm or onpit:
+            self.vwin.pop(i, None)
+            return None
+        w = self.vwin.setdefault(i, [])
+        off = w[-1][2] if w else 0.0
+        if w and p1u >= 1.0 and p0 < 1.0:
+            off += 1.0                                     # maaliviiva: matka jatkuu
+        w.append((p1u - (1.0 if p1u >= 1.0 else 0.0), t1, off))
+        while len(w) > 2 and t1 - w[1][1] >= 0.4:
+            w.pop(0)
+        a, z = w[0], w[-1]
+        dt = z[1] - a[1]
+        if dt < 0.3:
+            return None
+        v = ((z[0] + z[2]) - (a[0] + a[2])) * tlm / dt * 3.6
+        return v if 20 < v < 420 else None
+
     def _lap(self, i, tc, drv, nb, pit_now):
+        acc, top = self.vacc.pop(i, {}), self.vlap.pop(i, None)   # 3.17: kierroksen nopeudet (tyhjennetään aina)
         cr = self.cross.get(i, {})
         t0 = cr.get(0)
         self.cross[i] = {}
@@ -1247,6 +1291,13 @@ class Sectors:
                 seg = None
         rec = {"_i": i, "_ts": time.time(), "te": round(tc, 2), "lt": round(lt, 3), "s": seg, "pit": bool(pit),
                "tr": round(tr / tk, 2) if tk else 0, "d": drv.get("UserName")}
+        if nb and acc and not pit:                          # 3.17: nopeudet osuuksittain (huippu, pohja) ja imu kierroksen huipussa
+            vx = [round(acc[("x", k)], 1) if ("x", k) in acc else None for k in range(nb)]
+            vn = [round(acc[("n", k)], 1) if ("n", k) in acc else None for k in range(nb)]
+            if sum(v is not None for v in vx) >= nb - 1:
+                rec["vx"], rec["vn"] = vx, vn
+                if top and top[1]:
+                    rec["tow"] = 1
         K = self.mk
         if K and all(k in mc for k in range(1, K + 1)):     # minisektorit: maaliviivasta 100 m välein
             ms = [mc[1] - t0] + [mc[k + 1] - mc[k] for k in range(1, K)] + [tc - mc[K]]
@@ -1299,6 +1350,7 @@ class Pusher:
         self.sess = None                         # uusi sessio tyhjentää oman auton historian
         self.fuph = None                         # tasoitettu FuelUsePerHour ennen ensimmäisiä kierroksia
         self.sec, self.secsess = Sectors(), None  # osuusajat kaikille autoille (Sorsa Coach)
+        self.vmh, self.vmx = {}, {}               # 3.17: autojen Vmax-historia ja mediaani kenttään
         self.cache, self.bgq = {}, queue.Queue()   # Firebase-haut taustalla: lukusilmukka ei koskaan odota verkkoa
         self.leader = True                        # kirjoittaako tämä Bridge kentän (vain yksi kerrallaan)
         threading.Thread(target=self.loop, daemon=True).start()
@@ -1554,6 +1606,7 @@ class Pusher:
         if sess != self.secsess:
             self.secsess = sess
             self.sec.reset(tid, tl * 1000 if tl else None)
+            self.vmh, self.vmx = {}, {}
             meta = {"sub": wk.get("SubSessionID"), "sid": wk.get("SessionID")}
 
             def clear_if_new(meta=meta):
@@ -1590,6 +1643,16 @@ class Pusher:
         for carnum, rec, own in s.out:
             if not carnum:
                 continue
+            if rec.get("vx") and not rec.get("pit"):           # 3.17: kentän Vmax (viimeisten kierrosten mediaani, imukierrokset pois)
+                h = self.vmh.setdefault(carnum, [])
+                h.append((max(v for v in rec["vx"] if v is not None), rec.get("tow", 0), rec.get("lt") or 0))
+                del h[:-8]
+                lim = _median([lt for _, _, lt in h]) * 1.1       # turva-auto- ja keltaisen lipun kierrokset pois
+                ok = [(v, tw) for v, tw, lt in h if lt <= lim]
+                clean = [v for v, tw in ok if not tw]
+                use = clean if len(clean) >= 3 else [v for v, _ in ok]
+                if len(use) >= 3:
+                    self.vmx[carnum] = round(_median(use), 1)
             if self.leader or own:
                 self.put(f"sec/{sn}/{carnum}/l{rec['n']}", rec)
             if own and driving:
@@ -1777,7 +1840,8 @@ class Pusher:
                          "pits": field.pits.get(i, 0), "onPit": bool(field.inpit.get(i)),
                          "stint": laps[i] - field.exit_lap.get(i, 0), "prevStint": field.prev_stint.get(i),
                          "wet": (comp[i] in wetidx) if wetidx and i < len(comp) and isinstance(comp[i], int) and comp[i] >= 0 else None,
-                         "pitsMin": not field.full.get(i, True)})       # True: alkua ei nähty, pittejä vähintään tämä määrä
+                         "pitsMin": not field.full.get(i, True),        # True: alkua ei nähty, pittejä vähintään tämä määrä
+                         "vmax": self.vmx.get(str(d.get("CarNumber")))})  # 3.17: huippunopeus km/h (viim. kierrosten mediaani)
             lastrow[rows[-1]["num"]] = rows[-1]
         rows.sort(key=lambda r: -r["prog"])
         for k, r in enumerate(rows):

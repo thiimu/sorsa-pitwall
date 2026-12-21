@@ -178,6 +178,7 @@ for X, m in ((H, "DARKGLASS"), (V, "VILLE")):
     X["src"], X["tr"], X["field"], X["k"], X["ni"], X["si"], X["cur_names"], X["stype"] = Src(), sb.Tracker(), sb.Field(), 0, 0, 0, dict(X["first"]), None
 
 dput("config/cars", {"125": {"crew": "HAVU"}})
+dput("track/349", json.load(open(os.path.join(ROOT, "coach", "barcelona_demo.json"), encoding="utf-8"))["s"]["track"]["349"])   # osuusrajat (kisassa ajava Bridge tunnisti ne)
 dput("config/type", "online")
 ev = sorted([(r["_t"] + X["shift"], i, X) for X in (H, V) for i, r in enumerate(X["rows"])], key=lambda e: e[0])
 t0 = _time.time()
@@ -242,6 +243,17 @@ print("  113/169:", {k: {kk: pits[k].get(kk) for kk in ("stintStart", "stintLaps
 print("  pittiloki:", [(t, m) for t, m in LOG if "Pitti kirjattu" in m][:20])
 print("  pitit:", {k: (pits["l%d" % k].get("stintLaps"), fuel[k]) for k in sorted(fuel)})
 check(sum(1 for v in fuel.values() if v is not None) >= 7, "tankkaus tiedossa myös kuskinvaihdoissa", str(fuel))
+# 3.17: nopeudet kaikille autoille (vx/vn) ja luokkien huiput järkeviä (1 Hz lokista karkeita)
+sec3 = (DB.get("sec") or {}).get("3") or {}
+cls_of = {str(d["CarNumber"]): d.get("CarClassShortName") for d in H["race"]["DriverInfo"]["Drivers"]}
+vmx = {}
+for num, L in sec3.items():
+    vs = [max(v for v in x["vx"] if v is not None) for x in L.values() if isinstance(x, dict) and x.get("vx") and not x.get("pit")]
+    if len(vs) >= 20:
+        vmx.setdefault(cls_of.get(num), []).append(statistics.median(vs))
+cv = {c: round(statistics.median(v), 1) for c, v in vmx.items() if c}
+check(len(sum(vmx.values(), [])) >= 40 and 290 < cv.get("HY", 0) < 320 and 262 < cv.get("P2", 0) < 285 and 245 < cv.get("GT3", 0) < 270,
+      "nopeudet kaikille autoille (Vmax luokittain)", f"{len(sum(vmx.values(), []))} autoa, {cv}")
 hrs = max(1e-6, (T[0] - T0s[0]) / 3600)
 check(BW["d"] / 1e6 / hrs < 4.0, "kaista: Pitwallin päästriimi alle 4 Mt/h (3.16: 8,9 Mt/h)", f'{BW["d"] / 1e6 / hrs:.2f} Mt/h, kartta p/ {BW["p"] / 1e6 / hrs:.2f} Mt/h, Coach s/ {BW["s"] / 1e6 / hrs:.2f} Mt/h')
 check(BW["fieldchecks"] > 100 and BW["fieldmismatch"] == 0, "kenttä muutoksina = sama kenttä kuin kokonaisena", f'{BW["fieldchecks"]} tarkistusta, {BW["fieldmismatch"]} eroa')

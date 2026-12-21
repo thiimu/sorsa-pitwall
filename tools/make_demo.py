@@ -7,7 +7,8 @@ Tuottaa:
   demo/iec-barcelona.json     Pitwall, Driver ja Standings (Sorsa.demoState); aikaleimat suhteessa tilannehetkeen
   coach/iec_race_demo.json    Coach: kaikkien autojen kierrokset ja minisektorit kisan alusta tilannehetkeen
 
-Lokit eivät ole repossa. Osuusajat lasketaan minisektoreista (loki on 1 Hz), joten ne ovat demossa likimääräisiä."""
+Lokit eivät ole repossa. Loki on 1 Hz, joten osuusajat ja nopeudet (Bridge 3.17: vx, vn, Vmax) ovat demossa likimääräisiä:
+Vmax noin 2 km/h todellista pienempi, autojen järjestys pitää. Livenä Bridge laskee ne 10 Hz:n datasta (ero IBT:hen ~0,4 km/h)."""
 import json, os, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -39,6 +40,8 @@ tpl = json.load(open(os.path.join(ROOT, "templates", "iec-barcelona.json"), enco
 own = dict(tpl["cars"][OWN], drivers=["Henry Salmén", "Ville Iivanainen"])
 keep = ["bridges", "temps", "session", "laps", "field", "pos", "cars", "stops", "pits", "pitsx", "pitsfuel", "pitin", "fstate", "drivers", "events"]
 d = {k: rel(DB[k]) for k in keep if k in DB}
+if isinstance(d.get("field"), dict) and isinstance(d["field"].get("cars"), dict):   # 3.17: autoittain → rows (demon muoto pysyy samana)
+    d["field"] = {"ts": d["field"].get("ts"), "rows": sorted(d["field"]["cars"].values(), key=lambda r: r.get("pos") or 999)}
 pf = DB.get("pitsfuel", {}).get(OWN, {})
 fuel = lambda v: v.get("fuelAdded") if v.get("fuelAdded") is not None else (pf.get(f"l{v['lap']}") or {}).get("fuelAdded")
 splash = min((v for v in DB.get("pits", {}).get(OWN, {}).values() if v.get("lap", 0) > 150 and (fuel(v) or 99) < 15), key=fuel, default=None)
@@ -87,11 +90,11 @@ for num, L in DB["sec"][sn].items():
         x = dict(x)
         m = x.get("m")
         if m and abs(sum(m) - (x.get("lt") or 0)) < 1.0:
-            x["s"] = splits(m)
+            if not x.get("s"):
+                x["s"] = splits(m)
             x["m"] = [round(v, 2) for v in m]
         else:
             x.pop("m", None)
-            x["s"] = None
         o[k] = x
     sec[num] = o
 cfg = {"name": "Demo: IEC Round1, Barcelona 6 h", "type": "online", "raceLen": tpl["raceLen"], "rules": tpl["rules"], "cars": {OWN: own}}

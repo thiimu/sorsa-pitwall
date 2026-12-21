@@ -220,7 +220,7 @@
     st.config = { name: 'Demo: ' + (info.name || 'IEC Round1'), type: tpl.type || 'online', raceLen: tpl.raceLen, rules: tpl.rules || {}, pitcal: tpl.pitcal, cars: info.cars || {} };
     st.demo = { name: info.name, situation: info.situation, own: info.own || Object.keys(st.config.cars)[0] };
     delete st._demo;
-    keepField(st); mergeStops(st); fixSwaps(st);
+    fieldRows(st); keepField(st); mergeStops(st); fixSwaps(st);
     return st;
   }
   const BRIDGE_VERSION = '3.17';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
