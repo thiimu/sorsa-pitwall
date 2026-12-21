@@ -25,8 +25,11 @@ class FakeTime:
     def time(self):
         return T[0]
 
+    monotonic = time
+
 
 sb.time = FakeTime()
+sb.MONO0 = 0.0
 sb.DB_URL = "http://127.0.0.1:9"
 sb.log = lambda m: LOG.append((round(T[0]), m))
 LOG = []
@@ -116,12 +119,15 @@ class P(sb.Pusher):
                 print("  kenttäero:", self.machine, len(got), len(want), bad)
 
     def fetch(self, path, every):
-        v = dget(path)
-        self.cache[path] = v
-        return v
+        if self.due("f:" + path, every):     # sama väli kuin oikeassa Bridgessä ja kopio, ei sama olio (3.20: vanhan session tila voi tulla haussa)
+            v = dget(path)
+            self.cache[path] = None if v is None else json.loads(json.dumps(v))
+        return self.cache.get(path)
 
     def get(self, path):
         return dget(path)
+
+    read = get
 
     def bg(self, fn):
         fn()
@@ -260,7 +266,10 @@ hrs = max(1e-6, (T[0] - T0s[0]) / 3600)
 check(BW["d"] / 1e6 / hrs < 4.0, "kaista: Pitwallin päästriimi alle 4 Mt/h (3.16: 8,9 Mt/h)", f'{BW["d"] / 1e6 / hrs:.2f} Mt/h, kartta p/ {BW["p"] / 1e6 / hrs:.2f} Mt/h, Coach s/ {BW["s"] / 1e6 / hrs:.2f} Mt/h')
 check(BW["fieldchecks"] > 100 and BW["fieldmismatch"] == 0, "kenttä muutoksina = sama kenttä kuin kokonaisena", f'{BW["fieldchecks"]} tarkistusta, {BW["fieldmismatch"]} eroa')
 fst = (DB.get("p:fstate") or dget("fstate") or {}).get("125", {})   # 3.17: p/fstate (sivut eivät lataa)
-check(fst.get("pits", 0) >= 8, "kentän pittimäärä #125", str(fst))
+FR = {str(r.get("num")): r for r in ((dget("field") or {}).get("cars") or {}).values()}
+want = {"125": 9, "130": 11, "178": 11, "274": 11, "288": 7}   # laskettu suoraan kisan session lokista yhdellä kenttäseurannalla
+gotp = {n: (FR.get(n) or {}).get("pits") for n in want}
+check(gotp == want and fst.get("pits") == 9, "kentän pittimäärä (harjoituksen pitit eivät siirry kisaan)", f"{gotp}")
 # 3.18: pit loss ei saa olla mahdoton (turva-auto: IEC:n pitit kierroksilla ~30 ja ~161 tehtiin turva-auton aikana)
 ST = [x for so in (dget("stops") or {}).values() for x in (so or {}).values() if isinstance(x, dict)]
 bad = [x for x in ST if x.get("loss") is not None and x.get("pitroad") and x.get("stall") is not None and x["loss"] > x["pitroad"] - x["stall"] + 15]

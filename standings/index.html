@@ -6,8 +6,8 @@
 <title>Sorsa Standings</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.19">
-<script src="../core/sorsa-core.js?v=3.19"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.20">
+<script src="../core/sorsa-core.js?v=3.20"></script>
 <style>
 /* TV-näkymä: luettava 3 metristä, ei hiirtä tarvita */
 html,body{height:100%}
@@ -97,7 +97,7 @@ const CYCLE=+(P.get('kierto')||15)*1000;      // luokan vaihto TV:llä, ?kierto=
 let SCR=P.get('rullaus')||(()=>{try{return localStorage.getItem('st-rullaus')}catch(e){}})()||'sivut',PG=0,PAGES=1;
 if(P.get('tiivis')==='1'||(()=>{try{return localStorage.getItem('st-tiivis')==='1'}catch(e){}})())document.body.classList.add('compact');
 /* puhelimella luokka ei vaihdu itsestään (sivu hyppisi lukiessa) ja oletuksena on tiimin oma luokka */
-const PHONE=matchMedia('(max-width:700px)').matches&&!P.get('tv');
+const PHONE=matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)').matches&&!P.get('tv');   // myös puhelin vaakasuunnassa
 let S={}, cls=P.get('luokka')||null, locked=!!P.get('luokka')||CYCLE===0||PHONE, cycAt=Date.now(), live=false, OWNC=false;
 document.body.classList.toggle('free',SCR==='vapaa');
 const R=()=>Sorsa.rulesOf(S.config);
@@ -183,7 +183,7 @@ function renderWx(){const s=S.session||{},f=v=>v!=null?Sorsa.dec(v,1)+' °C':'�
   const wet=['–','Dry','Mostly Dry','Very Lightly Wet','Lightly Wet','Moderately Wet','Very Wet','Extremely Wet'][s.wet]||'–';
   $('wx').innerHTML=`<div><span>Rata</span><b>${f(s.track)}</b></div><div><span>Ilma</span><b>${f(s.air)}</b></div><div><span>Radan pinta</span><b>${wet}</b></div><div><span>Taivas</span><b>${esc(s.sky||'–')}</b></div>`}
 
-document.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){cls=b.dataset.c;cycAt=Date.now();render();return}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){cls=b.dataset.c;OWNC=true;cycAt=Date.now();render();return}
   if(e.target.closest('#lockBtn')){locked=!locked;cycAt=Date.now();render()}
   if(e.target.closest('#scrBtn')){SCR=SCR==='vapaa'?'sivut':'vapaa';PG=0;try{localStorage.setItem('st-rullaus',SCR)}catch(x){}document.body.classList.toggle('free',SCR==='vapaa');render()}
   if(e.target.closest('#shBtn')){share();return}

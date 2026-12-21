@@ -37,11 +37,79 @@ else:
 # Koneen kellon korjaus palvelimen kelloon: kaikki Pitwalliin menevät aikaleimat ovat samassa ajassa,
 # vaikka rigin Windows-kello olisi pielessä (muuten kaksi Bridgeä luulee toisiaan hiljenneiksi ja data hyppii).
 CLOCK = {"off": 0.0, "ok": False}
+MONO0 = time.time() - time.monotonic()
+
+
+def tick():
+    """Koneen aika (s), joka ei hyppää, vaikka Windowsin kelloa siirretään kesken ajon (3.20). Kaikki välit lasketaan tästä."""
+    return MONO0 + time.monotonic()
 
 
 def wall():
     """Palvelimen aika (s), kun kello on synkronoitu; muuten koneen oma kello."""
-    return time.time() + CLOCK["off"]
+    return tick() + CLOCK["off"]
+
+
+BADKEY = re.compile(r"[.$#\[\]/\x00-\x1f\x7f]")
+
+
+def fbsafe(o, top=False):
+    """Firebase ei hyväksy avaimessa merkkejä . $ # [ ] / eikä arvoa NaN: ne korvataan ennen lähetystä (kuskin nimi, esim.
+    "Lucas U. Müller", avaimena esti ennen koko jonon lähtemisen). top: PATCHin ylimmän tason avaimissa / on polku."""
+    if isinstance(o, dict):
+        return {("/".join(BADKEY.sub("_", x) or "_" for x in str(k).split("/")) if top else BADKEY.sub("_", str(k)) or "_"): fbsafe(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [fbsafe(v) for v in o]
+    if isinstance(o, float) and not math.isfinite(o):
+        return None
+    return o
+
+
+class HttpError(Exception):
+    def __init__(self, code, body=b""):
+        super().__init__(f"HTTP {code} {body[:120].decode('utf-8', 'replace')}")
+        self.code = code
+
+
+_HTTP = threading.local()
+
+
+def http(method, url, body=None, timeout=8):
+    """Pyyntö Firebaseen samalla avoimella yhteydellä (säiettä kohden). Ennen jokainen pyyntö avasi uuden TLS-yhteyden
+    (noin 3,5 kt latausta), mikä oli kolmella Bridgellä yli 1 Gt vuorokaudessa ilmaisen tason 10 Gt:n kuukausirajasta."""
+    import http.client, urllib.request
+    from urllib.parse import urlsplit, quote
+    u = urlsplit(url)
+    path = quote(u.path, safe="/:%") + ("?" + u.query if u.query else "")
+    hdr = {"Content-Type": "application/json"} if body is not None else {}
+    if urllib.request.getproxies().get(u.scheme):              # välityspalvelin: urllib osaa sen
+        req = urllib.request.Request(f"{u.scheme}://{u.netloc}{path}", data=body, method=method, headers=hdr)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            raise HttpError(e.code, e.read() or b"")
+    for attempt in (0, 1):
+        c = getattr(_HTTP, "c", None)
+        fresh = c is None or _HTTP.host != (u.scheme, u.netloc)
+        if fresh:
+            if c is not None:
+                c.close()
+            c = (http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection)(u.netloc, timeout=timeout)
+            _HTTP.c, _HTTP.host = c, (u.scheme, u.netloc)
+        try:
+            c.request(method, path, body=body, headers=hdr)
+            r = c.getresponse()
+            data = r.read()
+        except (http.client.HTTPException, OSError):
+            c.close()
+            _HTTP.c = None
+            if fresh or attempt:
+                raise
+            continue                                           # palvelin oli sulkenut joutilaan yhteyden: uusi yhteys
+        if r.status >= 300:
+            raise HttpError(r.status, data)
+        return data
 
 
 DB_URL = os.environ.get("SORSA_DB", "https://sorsa-pitwall-default-rtdb.europe-west1.firebasedatabase.app")   # SORSA_DB vain testaukseen
@@ -412,6 +480,8 @@ class Field:
         # 3.18: turva-auto. Pitin aikahäviötä ei lasketa, jos turva-auto oli radalla pitin aikana tai sitä edeltävillä
         # vertailukierroksilla, eikä turva-auton kierroksia käytetä vertailuun (muuten pit loss ~150 s).
         cau = bool(int(src.get("SessionFlags", 0) or 0) & CAUTION)
+        if self.cau_t is not None and st < self.cau_t:
+            self.cau_t = None                              # sessio käynnistyi alusta: vanha turva-auto ei koske uutta
         if cau:
             self.cau_t = st
         for i in range(min(len(onpit), len(laps))):
@@ -649,7 +719,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.19"
+VERSION = "3.20"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -910,10 +980,10 @@ class Logger:
             self.events.step(src, info)
         except Exception as e:
             log(f"Tapahtumalokin virhe: {e}")
-        now = time.time()
-        if now - self.last < 1.0:
+        mono = tick()
+        if mono - self.last < 1.0:
             return
-        self.last = now
+        self.last, now = mono, time.time()
         upd = getattr(getattr(src, "ir", None), "_header", None)
         upd = upd.session_info_update if upd is not None else id(info)
         # Sessiotiedot: yksi tiedosto per sessio (SessionNum), päivitetään enintään minuutin välein.
@@ -1382,7 +1452,7 @@ class Sectors:
                     self.trc = []
         elif not driving:
             self.trc, self.trp = [], None
-        now = time.time()
+        now = tick()
         keep = []
         for rec in self.pending:                           # LapCompleted päivittyy hetken viiveellä
             if now - rec["_ts"] < 0.6:
@@ -1442,7 +1512,7 @@ class Sectors:
             seg = [round(cr[k + 2] - cr[k + 1], 3) for k in range(nb - 1)] + [round(tc - cr[nb] + cr[1] - t0, 3)]
             if any(x <= 0 for x in seg):
                 seg = None
-        rec = {"_i": i, "_ts": time.time(), "te": round(tc, 2), "lt": round(lt, 3), "s": seg, "pit": bool(pit),
+        rec = {"_i": i, "_ts": tick(), "te": round(tc, 2), "lt": round(lt, 3), "s": seg, "pit": bool(pit),
                "tr": round(tr / tk, 2) if tk else 0, "d": drv.get("UserName")}
         if nb and acc and not pit:                          # 3.17: nopeudet osuuksittain (huippu, pohja) ja imu kierroksen huipussa
             vx = [round(acc[("x", k)], 1) if ("x", k) in acc else None for k in range(nb)]
@@ -1510,6 +1580,7 @@ class Pusher:
 
     def __init__(self, key, field_s=10, pos_s=2):
         self.base = f"{DB_URL}/e/{key}/d"       # Pitwallin data
+        self.tel_best = {}                      # (sessio, auto, kuski) -> paras lähetetty kierros telemetriana
         self.sbase = f"{DB_URL}/e/{key}/s"      # osuusajat (Coach), erillään jotta Pitwall ei lataa niitä
         self.pbase = f"{DB_URL}/e/{key}/p"      # ajavan auton koko live-data Sorsa Plannerille
         self.rules, self.machine = {}, (os.environ.get("COMPUTERNAME") or socket.gethostname() or "kone")[:40]
@@ -1544,17 +1615,14 @@ class Pusher:
 
     def clock_loop(self):
         """Mittaa koneen kellon eron Firebasen palvelinaikaan (paras kolmesta, kierrosviive puolitettuna) 5 min välein."""
-        import urllib.request
         me = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in self.machine)
         while True:
             best = None
             for _ in range(3):
                 try:
-                    t0 = time.time()
-                    req = urllib.request.Request(self.url(f"clk/{me}"), data=b'{".sv":"timestamp"}', method="PUT", headers={"Content-Type": "application/json"})
-                    with urllib.request.urlopen(req, timeout=8) as r:
-                        srv = float(json.loads(r.read())) / 1000
-                    t1 = time.time()
+                    t0 = tick()
+                    srv = float(json.loads(http("PUT", self.url(f"clk/{me}"), b'{".sv":"timestamp"}'))) / 1000
+                    t1 = tick()
                     if best is None or t1 - t0 < best[0]:
                         best = (t1 - t0, srv - (t0 + t1) / 2)
                 except Exception:
@@ -1568,8 +1636,13 @@ class Pusher:
 
     def fetch(self, path, every):
         """Viimeisin taustalla haettu arvo; uusi haku käynnistyy every sekunnin välein. Ei odota."""
+        def load(p=path):
+            try:
+                self.cache[p] = self.read(p)
+            except Exception:
+                self.cache.setdefault(p, None)       # hakuvirhe ei korvaa aiemmin haettua arvoa (3.20)
         if self.due("f:" + path, every):
-            self.bg(lambda p=path: self.cache.__setitem__(p, self.get(p)))
+            self.bg(load)
         return self.cache.get(path)
 
     def heartbeat(self, src=None, drv=None, drivers=(), passive=None, sub=None, ir=True):
@@ -1623,7 +1696,7 @@ class Pusher:
         self.leader = not live or min(live)[1] == me or me not in [k for _, k in live]
 
     def due(self, name, every):
-        now = time.time()
+        now = tick()
         if now - self.last.get(name, 0) >= every:
             self.last[name] = now
             return True
@@ -1708,8 +1781,15 @@ class Pusher:
             if prev and isinstance(old, dict):
                 self.put(f"drivershist/{old.get('sn')}/{num0}", prev)
             # harjoituksen/aika-ajon pitit, kierrokset ja kuskinvaihdot eivät sekoitu kisaan
-            for path in (f"pits/{num0}", f"laps/{num0}", f"drivers/{num0}", f"events/{num0}", f"fb/{num0}", "stops"):
+            for path in (f"pits/{num0}", f"laps/{num0}", f"drivers/{num0}", f"events/{num0}", f"fb/{num0}",
+                         f"pitsx/{num0}", f"pitsfuel/{num0}", f"pitin/{num0}", f"pitnote/{num0}"):
                 self.put(path, None)
+            # 3.20: koko kentän yhteiset tiedot tyhjentää vain session ensimmäinen Bridge: myöhemmin mukaan tuleva
+            # auto (useita tiimejä samassa kisassa) ei saa pyyhkiä muiden jo kertynyttä pittihistoriaa
+            if self.get("stopssess") != mark:
+                for path in ("stops", "pitlane", "sc"):
+                    self.put(path, None)
+                self.put("stopssess", mark)
             log("Uusi sessio: oman auton pittihistoria, kierrokset ja kuskinvaihdot nollattiin Pitwallissa.")
         self.put(f"carsess/{num0}", mark)
 
@@ -1761,11 +1841,13 @@ class Pusher:
             return f"{self.pbase}/{path[5:]}.json"
         return f"{self.sbase if path.split('/')[0] in self.SPLIT else self.base}/{path}.json"
 
+    def read(self, path):
+        """Arvo kannasta; verkkovirhe nostaa poikkeuksen (tyhjä arvo = None)."""
+        return json.loads(http("GET", self.url(path)) or b"null")
+
     def get(self, path):
-        import urllib.request
         try:
-            with urllib.request.urlopen(self.url(path), timeout=8) as r:
-                return json.loads(r.read() or b"null")
+            return self.read(path)
         except Exception:
             return None
 
@@ -1783,10 +1865,8 @@ class Pusher:
             meta = {"sub": wk.get("SubSessionID"), "sid": wk.get("SessionID")}
 
             def clear_if_new(meta=meta):
-                import urllib.request
                 try:                              # haun virhe ei saa tyhjentää dataa (ennen None = "uusi tapahtuma")
-                    with urllib.request.urlopen(self.url("secmeta"), timeout=8) as r:
-                        old = json.loads(r.read() or b"null")
+                    old = self.read("secmeta")
                 except Exception:
                     return
                 if old != meta:   # uusi tapahtuma: tyhjennä vain kerran, myöhemmin käynnistyvä Bridge ei poista dataa
@@ -1794,11 +1874,15 @@ class Pusher:
                     self.put("secu", None)
                     self.put("secb", None)
                     self.put("secsess", None)
+                    self.put("p:tel", None)       # kierrostelemetria: edellisen tapahtuman kierrokset pois (sama sessionumero)
+                    self.put("p:telx", None)
                     self.put("secmeta", meta)
-            self.bg(clear_if_new)
+                    self.put(f"secsess/{sn}", stype)      # tyhjennyksen jälkeen uudelleen (tyhjennys ajetaan taustalla)
             ses = (info.get("SessionInfo") or {}).get("Sessions") or []
             cur = ses[sn] if 0 <= sn < len(ses) else {}
-            self.put(f"secsess/{sn}", {"type": cur.get("SessionType"), "name": cur.get("SessionName")})
+            stype = {"type": cur.get("SessionType"), "name": cur.get("SessionName")}
+            self.put(f"secsess/{sn}", stype)
+            self.bg(clear_if_new)
             if self.sec.bm:
                 self.put(f"track/{tid}", {"b": self.sec.bm, "src": "preset", "tl": self.sec.tl})
         s = self.sec
@@ -1841,58 +1925,89 @@ class Pusher:
         if s.bm and not had and s.src == "auto":
             self.put(f"track/{tid}", {"b": s.bm, "src": "auto", "tl": s.tl})
 
+    def real_driver(self, num, lap, fallback):
+        """Kuka ajoi kierroksen: tiimin kirjatut kuskinvaihdot (Driver, Pitwall tai automaattinen), muuten iRacingin nimi.
+        LAN-kisassa (RT24h) kuskit ajavat samalla iRacing-tunnuksella, joten pelkkä iRacingin nimi sekoittaisi kuskit."""
+        sw = self.fetch(f"drivers/{num}/swaps", 30)
+        L = [x for x in (sw.values() if isinstance(sw, dict) else sw or []) if isinstance(x, dict) and x.get("name")]
+        L = [x for x in L if (x.get("lap") or 0) <= lap]
+        return max(L, key=lambda x: (x.get("lap") or 0, x.get("ts") or 0))["name"] if L else fallback
+
     def put_trace(self, sn, carnum, rec):
-        """3.19: kuskin viimeisin ja paras kierros telemetriana (p/tel, ei Pitwallin eikä Coachin jatkuvaa striimiä:
-        Coach hakee pyydettäessä). Noin 10 kt kierrosta kohden."""
+        """3.19: kuskin viimeisin ja paras kierros telemetriana (p/tel, noin 10 kt kierrosta kohden). Ei jatkuvissa striimeissä:
+        Coach lukee hakemiston p/telx (kierrosaika, kierros, kuski, aikaleima) ja hakee vain valitut kierrokset."""
         s = self.sec
         smp, s.trd = s.trd, None
         if rec.get("pit") or not smp or not rec.get("lt"):
             return
         tr = lap_trace(smp, s.tl)
-        if not tr:
+        if not tr or abs(tr["t"][-1] - rec["lt"]) > 1.5:         # näytteet eri kierrokselta kuin kierrosaika: hylätään
             return
-        d = rec.get("d") or "?"
-        tr.update({"n": rec["n"], "lt": rec["lt"], "d": d, "ts": wall()})
+        d = self.real_driver(carnum, rec["n"], rec.get("d")) or "?"
+        meta = {"n": rec["n"], "lt": rec["lt"], "d": d, "ts": round(wall(), 1)}
+        tr.update(meta)
         key = re.sub(r"[^A-Za-z0-9]+", "_", d).strip("_")[:40] or "x"
-        base = f"p:tel/{sn}/{carnum}/{key}"
-        self.put(base + "/last", tr)
-        bt = getattr(self, "tel_best", {})
-        self.tel_best = bt
-        k = (sn, carnum, key)
-        if k not in bt:
-            got = self.get(base + "/best/lt") if self.base else None     # kerran kuskia kohden: Bridgen uudelleenkäynnistys ei korvaa parempaa
-            bt[k] = got if isinstance(got, (int, float)) else None
-        if rec.get("tr", 0) < 0.2 and (bt[k] is None or rec["lt"] < bt[k]):
-            bt[k] = rec["lt"]
-            self.put(base + "/best", tr)
+        k, clean = (sn, carnum, key), rec.get("tr", 0) < 0.2
+
+        def send(best):
+            for kind in (["last", "best"] if best else ["last"]):
+                self.put(f"p:tel/{sn}/{carnum}/{key}/{kind}", tr)
+                self.put(f"p:telx/{sn}/{carnum}/{key}/{kind}", meta)
+
+        if k in self.tel_best:
+            best = clean and rec["lt"] < self.tel_best[k]
+            if best:
+                self.tel_best[k] = rec["lt"]
+            send(best)
+            return
+
+        def first():                                      # kuskin ensimmäinen kierros tässä ajossa: aiempi paras kannasta (taustalla, ei pysäytä telemetriaa)
+            try:
+                got = self.read(f"p:telx/{sn}/{carnum}/{key}/best")
+            except Exception:                             # haku ei onnistunut: ei korvata kannan parasta, yritetään seuraavalla kierroksella
+                send(False)
+                return
+            old = got.get("lt") if isinstance(got, dict) else None
+            old = min(old if isinstance(old, (int, float)) else 1e9, self.tel_best.get(k, 1e9))
+            best = clean and rec["lt"] < old
+            self.tel_best[k] = rec["lt"] if best else old
+            send(best)
+        self.bg(first)
 
     def loop(self):
-        import urllib.request
         while True:
             with self.lock:
                 items, self.q = list(self.q.items()), {}
                 pitems, self.pq = list(self.pq.items()), {}
-            failed = False
+            failed = None
             n_put = len(items)
             items = items + pitems                       # PATCHit vasta koko arvojen jälkeen (perustuvat niihin)
             for k, (path, data) in enumerate(items):
                 try:
-                    req = urllib.request.Request(self.url(path), data=json.dumps(data, default=str).encode(),
-                                                 method="PUT" if k < n_put else "PATCH", headers={"Content-Type": "application/json"})
-                    urllib.request.urlopen(req, timeout=8).read()
+                    put = k < n_put
+                    # print=silent: Firebase ei palauta lähetettyä dataa takaisin (säästää latausta)
+                    http("PUT" if put else "PATCH", self.url(path) + "?print=silent", json.dumps(fbsafe(data, not put), default=str).encode())
                     if self.fail:
                         log(f"Pitwall-yhteys palasi. Jonossa olleet tiedot lähetetty.")
                     self.ok, self.fail = self.ok + 1, 0
+                except HttpError as e:
+                    if e.code in (400, 413):         # Firebase ei hyväksy tätä arvoa koskaan: pudotetaan, muu jono jatkaa
+                        self.bad = getattr(self, "bad", 0) + 1
+                        if self.bad <= 5 or self.bad % 100 == 0:
+                            log(f"Pitwall hylkäsi tiedon {path} ({e}): jätettiin väliin.")
+                        continue
+                    failed = e
                 except Exception as e:
+                    failed = e
+                if failed:
+                    e = failed
                     self.fail += 1
                     if self.fail in (1, 10) or self.fail % 100 == 0:
                         log(f"Pitwall-lähetys epäonnistui ({e}). Tiedot odottavat jonossa ja lähtevät, kun yhteys palaa.")
                     # epäonnistunut ja lähettämättömät takaisin jonoon, ellei samaan polkuun ole jo tullut uudempaa arvoa
                     with self.lock:
-                        for p_, d_ in items[k:n_put]:
-                            self.q.setdefault(p_, d_)
+                        self.q = {**dict(items[k:n_put]), **self.q}   # vanhat ensin: vanha tyhjennys ei pyyhi uudempaa tietoa
                         self.resync = True               # muutokset jäivät lähtemättä: seuraava kenttä kokonaisena
-                    failed = True
                     break
             time.sleep(3 if failed else 0.5)
 
@@ -1974,7 +2089,9 @@ class Pusher:
             self.rules = got
         self.etype = self.fetch("config/type", 60) or "lan"
         pub = self.fetch("config/pub", 60)                 # järjestäjän julkinen kisa (Pitwallin Jaa kisa -ikkunasta)
-        self.pub = pub if isinstance(pub, str) and re.match(r"^[a-z0-9-]{3,40}-[a-z0-9]{10}$", pub) else None
+        pub = pub if isinstance(pub, str) and re.match(r"^[a-z0-9-]{3,40}-[a-z0-9]{10}$", pub) else None
+        if pub != getattr(self, "pub", None):
+            self.pub, self.resync = pub, True              # julkinen näyttö kytkettiin: sinne heti koko kenttä, ei vain muutoksia
         cars = self.fetch("config/cars", 60)
         self.team = set(cars.keys()) if isinstance(cars, dict) else getattr(self, "team", set())
         ses0 = (info.get("SessionInfo") or {}).get("Sessions") or []
@@ -2014,13 +2131,13 @@ class Pusher:
         stime = src.get("SessionTime")
         nums = {d.get("CarIdx"): str(d.get("CarNumber")) for d in drivers}
         fst = self.fetch("p:fstate", 30)                   # toisten Bridgejen pittimäärät (3.16; 3.17 p/: sivut eivät lataa)
-        if fst is None:
-            fst = self.fetch("fstate", 30)                 # 3.16-Bridget kirjoittavat vielä d/fstate
+        fsid = f"{wk.get('SubSessionID')}_{sn}"            # 3.20: vain saman session pitit (harjoituksen ja aika-ajon pitit eivät siirry kisaan)
         if isinstance(fst, dict) and fst is not getattr(self, "fst_seen", None):
             self.fst_seen = fst
-            field.merge(fst, {v: k for k, v in nums.items()})
+            if fst.get("_s") == fsid:
+                field.merge(fst, {v: k for k, v in nums.items()})
         if self.leader and self.due("fstate", 30):
-            self.put("p:fstate", field.export(nums))
+            self.put("p:fstate", {**field.export(nums), "_s": fsid})
         rows = []
         lastrow = self.__dict__.setdefault("lastrow", {})
         for d in drivers:

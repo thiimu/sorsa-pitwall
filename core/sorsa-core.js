@@ -204,9 +204,9 @@
   function pitIn(st, r) {
     if (r.onPit) return 0;
     const c = st && st.cars && st.cars[r.num], own = st && st.config && st.config.cars && st.config.cars[r.num];
-    if (own && c && c.fuel != null && c.fpl) return Math.max(0, Math.floor(c.fuel / c.fpl));
+    if (own && c && c.fuel != null && c.fpl) return Math.max(0, Math.floor(lapFrac(c) + c.fuel / c.fpl));
     const p = rivalPit(st, r);
-    return p ? p.in : null;
+    return p && !p.fin ? p.in : null;
   }
   /* Yksi demo kaikkiin näkymiin: IEC Round1, Barcelona 6 h 19.12.2026 (HY/LMP2/GT3, #125 HAVU), tilanne n. 5 h kohdalla.
      Data on tuotettu ajamalla kisan kahden Bridgen lokit Bridge 3.16:n läpi (tools/make_demo.py), joten se on sitä, mitä Bridge lähettää:
@@ -224,7 +224,7 @@
     fieldRows(st); keepField(st); mergeStops(st); fixSwaps(st);
     return st;
   }
-  const BRIDGE_VERSION = '3.19';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
+  const BRIDGE_VERSION = '3.20';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
   const vnum = v => String(v || '0').split('.').map(Number).reduce((a, x, i) => a + (x || 0) / Math.pow(100, i), 0);
   const isOnline = cfg => !!(cfg && cfg.type === 'online');
 
@@ -332,12 +332,21 @@
     return s[i] + (s[Math.min(s.length - 1, i + 1)] - s[i]) * (q - i);
   }
   /* Pitti-ikkuna: aikaisin kierros, jolla pitti ei lisää pysähdyksiä, ja viimeisin, johon bensa (yläraja) ja kuskin ajoraja riittävät. */
+  const lapFrac = c => c && c.pct != null ? Math.min(0.999, Math.max(0, c.pct)) : 0;   // meneillään olevasta kierroksesta ajettu osa
+  /* Montako kierrosta meneillään olevan kierroksen alusta bensa riittää (1 = pitti tämän kierroksen lopussa). null = riittää maaliin tai ei tietoa. */
+  function fuelCall(st, c, fpl) {
+    if (!c || c.fuel == null || !(fpl > 0)) return null;
+    const p = lapFrac(c), lf = c.fuel / fpl, ss = (st && st.session) || {}, lt = c.avg3 || c.avg5 || c.estLap;
+    if (ss.state >= 6) return null;
+    if (ss.remain != null && lt > 0 && (!ss.type || /race/i.test(ss.type))) { const rem = Math.max(0, ss.remain - Math.max(0, Sorsa_now() - (ss.ts || Sorsa_now()))); if (lf >= Math.ceil(p + rem / lt) - p) return null }
+    return Math.floor(p + lf - 0.05);
+  }
   function pitWindow(st, num, o) {
     const c = (st.cars && st.cars[num]) || {}, fpl = fuelPerLap(st, num, o.fpl);
     if (c.fuel == null || !fpl || !(o.lt > 0) || !(o.remain > 0)) return null;
-    const hi = Math.max(fpl, fuelHi(st, num) || fpl * 1.03), laps = c.laps || 0;
-    const fuelLaps = Math.floor(c.fuel / hi), tank = c.tank || o.tank, stintLen = tank ? Math.max(1, Math.floor(tank / hi)) : null;
-    const fin = v => typeof v === 'number' && isFinite(v), Lr = o.remain / o.lt, drv = Math.min(fin(o.consLeft) ? o.consLeft : 1e9, fin(o.totLeft) ? o.totLeft : 1e9);
+    const hi = Math.max(fpl, fuelHi(st, num) || fpl * 1.03), laps = c.laps || 0, p = lapFrac(c);   // kaikki kierrokset lasketaan meneillään olevan kierroksen alusta
+    const fuelLaps = Math.floor(p + c.fuel / hi), tank = c.tank || o.tank, stintLen = tank ? Math.max(1, Math.floor(tank / hi)) : null;
+    const fin = v => typeof v === 'number' && isFinite(v), Lr = p + o.remain / o.lt, drv = Math.min(fin(o.consLeft) ? o.consLeft : 1e9, fin(o.totLeft) ? o.totLeft : 1e9);
     if (Lr <= fuelLaps && Lr <= drv) return { finish: true, fuelLaps };
     const latest = laps + Math.max(0, Math.min(fuelLaps, drv));
     const N = stintLen ? Math.max(1, Math.ceil((Lr - fuelLaps) / stintLen)) : 1;
@@ -361,7 +370,10 @@
     /* lyhyet stintit (splash, rangaistus, turva-auton pitti) eivät kerro täyden stintin pituutta */
     const top = Math.max(...ls); if (ls.length > 1) ls = ls.filter(l => l >= 0.5 * top);
     const done = r.stint || 0, m = med(ls), f = v => Math.max(0, Math.round(v - done));
-    return { in: f(m), lo: f(Math.min(...ls)), hi: f(Math.max(...ls)), n: ls.length, same };
+    /* fin: kisa loppuu ennen ennustettua pittiä → auto ei enää pittaa */
+    const ss = (st && st.session) || {}, lt = r.avg3 || r.last; let fin = ss.state >= 5;
+    if (!fin && ss.remain != null && lt > 0 && ss.type && /race/i.test(ss.type)) { const rem = Math.max(0, ss.remain - Math.max(0, Sorsa_now() - (ss.ts || Sorsa_now()))); fin = (r.laps || 0) + f(m) >= Math.ceil((r.prog || r.laps || 0) + rem / lt) }
+    return { in: f(m), lo: f(Math.min(...ls)), hi: f(Math.max(...ls)), n: ls.length, same, fin };
   }
   /* Pitin kesto kilpailijalle: sen omien pysähdysten mediaani (pit lane + seisonta). */
   function pitDur(st, num) {
@@ -379,8 +391,8 @@
     const out = [], now = Sorsa_now(), R = rulesOf(st && st.config), rows = (st && st.field && st.field.rows) || [];
     Object.keys((st && st.config && st.config.cars) || {}).filter(n => !onlyCar || n === String(onlyCar)).forEach(num => {
       const c = (st.cars && st.cars[num]) || {}, me = rows.find(r => String(r.num) === num), fpl = c.fpl || c.fplEst;
-      const lf = c.fuel != null && fpl ? c.fuel / fpl : null;
-      if (lf != null && !c.onPit) { if (lf < 1.5) out.push({ lv: 3, car: num, t: 'Pittiin tällä kierroksella', k: 'fuel' }); else if (lf < 2.5) out.push({ lv: 2, car: num, t: 'Pitti seuraavalla kierroksella', k: 'fuel' }) }
+      const fc = fuelCall(st, c, fpl);
+      if (fc != null && !c.onPit) { if (fc <= 1) out.push({ lv: 3, car: num, t: 'Pittiin tällä kierroksella', k: 'fuel' }); else if (fc === 2) out.push({ lv: 2, car: num, t: 'Pitti seuraavalla kierroksella', k: 'fuel' }) }
       /* incident-raja: iRacingin palvelimen raja, jos siellä on raja; "unlimited" (0) ei ohita Asetusten rajaa (esim. sarjan sääntö). Varoitus vain kisassa */ const ss0 = (st && st.session) || {}, lim = ss0.incLim > 0 ? ss0.incLim : R.incidentLimit; if (lim > 0 && c.inc != null && (!ss0.type || /race/i.test(ss0.type))) { if (c.inc >= lim) out.push({ lv: 3, car: num, t: `Incident-raja täynnä (${c.inc}/${lim})`, k: 'inc' }); else if (c.inc >= lim * 0.8) out.push({ lv: 2, car: num, t: `Incidentit ${c.inc}/${lim}`, k: 'inc' }) }
       const sw = ((st.drivers && st.drivers[num] && st.drivers[num].swaps) || []).filter(Boolean).slice().sort((a, b) => a.lap - b.lap), cur = sw[sw.length - 1];
       const nD = ((st.config.cars[num] || {}).drivers || []).length || 1, L = driverLimits(R, nD, c.avg3 || c.avg5 || 120, (st.session && st.session.len > 0 && st.session.len < 604800 ? st.session.len : (st.config && st.config.raceLen) || 0)), laps = c.laps != null ? c.laps : me ? me.laps : 0;
@@ -515,8 +527,15 @@
       const k = R.findIndex(r => r && String(r.num) === String(num)), r = R[k];
       if (!r || r.laps == null) continue;
       let r2 = r, c2 = c;
-      if (c.laps > r.laps) r2 = { ...r, laps: c.laps, stint: c.stint != null ? c.stint : r.stint, prog: Math.max(r.prog || 0, c.laps + (c.pct || 0)) };
-      else if (r.laps > c.laps) c2 = { ...c, laps: r.laps, stint: r.stint != null ? r.stint : c.stint };
+      if (c.laps > r.laps) r2 = { ...r, laps: c.laps, stint: c.stint != null ? c.stint : r.stint };   // prog jää kentän arvoksi: erot radalla lasketaan kaikille autoille samasta hetkestä
+      else if (r.laps > c.laps) {
+        /* auton oma rivi on vanhempi kuin kenttä (linjan ylitys tai Bridge pudonnut): sijainti kentästä ja bensa arvioituna siihen asti.
+           Jos auto on käynyt pitissä lukeman jälkeen, bensa arvioidaan täydestä tankista. fuelEst = arvio (yli kierroksen vanha lukema). */
+        const frac = r.prog != null ? Math.min(0.999, Math.max(0, r.prog - r.laps)) : 0, pos0 = c.laps + lapFrac(c), d = r.laps + frac - pos0, fpl = c.fpl || c.fplEst;
+        c2 = { ...c, laps: r.laps, pct: frac, onPit: d > 1 ? !!r.onPit : c.onPit, stint: r.stint != null ? r.stint : c.stint };
+        if (c.fuel != null && fpl > 0) { const pitted = d > 1 && r.stint != null && r.stint + 0.5 < d;
+          c2.fuel = pitted ? (c.tank ? Math.max(0, c.tank - (r.stint + frac) * fpl) : c.fuel) : Math.max(0, c.fuel - d * fpl); if (d > 1) c2.fuelEst = true }
+      }
       const n = Math.max(r.pits || 0, c.pits || 0);
       if ((r2.pits || 0) !== n) r2 = { ...r2, pits: n };
       if ((c2.pits || 0) !== n) c2 = { ...c2, pits: n };
@@ -574,5 +593,5 @@
     if (dot) { dot.classList.toggle('on', s.k === 'on'); dot.classList.toggle('warn', s.k === 'warn' || s.k === 'wait'); dot.classList.toggle('off', s.k === 'off') }
     if (el) { el.textContent = short ? s.short || s.txt : s.txt; el.title = s.tip || '' }
   }
-  window.Sorsa = { now, setPitlane, reconcile, lossOk, posFeed, livePos, fieldRows, pitState, fixSwaps, mergeStops, keepField, classColor, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
+  window.Sorsa = { now, fuelCall, lapFrac, setPitlane, reconcile, lossOk, posFeed, livePos, fieldRows, pitState, fixSwaps, mergeStops, keepField, classColor, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
 })();

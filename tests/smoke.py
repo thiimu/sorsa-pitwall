@@ -4,7 +4,7 @@ Käynnistää paikallisen palvelimen repon juuressa ja avaa jokaisen näkymän d
 Tarkistaa, ettei sivulla ole JavaScript-virheitä ja että keskeiset osat piirtyvät.
 Ajo: python tests/smoke.py   (vaatii: pip install playwright && python -m playwright install chromium)
 """
-import asyncio, functools, http.server, os, py_compile, sys, threading
+import asyncio, functools, http.server, json, os, py_compile, sys, threading
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = 8911
@@ -57,6 +57,62 @@ async def main():
     tr = _sb.lap_trace(smp, 4000)
     check(tr is not None and len(tr["v"]) == 401 and abs(tr["t"][-1] - 80.0) < 0.05 and tr["t"][0] < 0.05 and tr["v"][200] == 180.0 and tr["th"][5] == 100,
           "Bridge: kierrostelemetria (10 m välein, aika maaliviivasta)", str(tr and (tr["t"][0], tr["t"][-1], len(tr["v"]))))
+    # 3.20: telemetria päästä päähän: näytteet → Sectors → put_trace. Kuskit ajavat samalla iRacing-tunnuksella (LAN), vaihto kirjattu kierrokselle 3:
+    # kierrokset menevät oikealle kuskille; hakemisto p/telx vastaa käyriä; huonompi kierros ei korvaa parasta
+    class _Fake:
+        def __init__(self): self.db, self.sec, self.tel_best = {}, _sb.Sectors(), {}
+        def put(self, p, d): self.db[p] = d
+        def get(self, p): return self.db.get(p)
+        read = get
+        def bg(self, fn): fn()
+        def fetch(self, p, every): return {"a": {"lap": 0, "name": "Aino A"}, "b": {"lap": 3, "name": "Bea B"}} if "swaps" in p else None
+        real_driver = _sb.Pusher.real_driver
+        put_trace = _sb.Pusher.put_trace
+    fk, tl = _Fake(), 4000.0
+    fk.sec.reset(None, tl); clock = [1000.0]; real_time = _sb.tick; _sb.tick = lambda: clock[0]
+    try:
+        x, t, laps_v = 3800.0, 0.0, {0: 50, 1: 50, 2: 40, 3: 52, 4: 45, 5: 45}
+        while x < 5.2 * tl:
+            v = laps_v[int(x // tl)]; x += v * 0.1; t += 0.1; clock[0] += 0.1
+            n = int(x // tl)
+            src = {"SessionTime": t, "CarIdxLapDistPct": [x / tl % 1], "CarIdxOnPitRoad": [False], "CarIdxLapCompleted": [n], "Speed": float(v),
+                   "SteeringWheelAngle": 0.1, "YawRate": 0.1, "Throttle": 1.0, "Brake": 0.0, "Gear": 5}
+            fk.sec.step(src, [{"CarIdx": 0, "CarNumber": "7", "UserName": "Rigi 1"}], 0, True)
+            for num_, rec, own in fk.sec.out:
+                fk.put_trace(3, num_, rec)
+            fk.sec.out = []
+    finally:
+        _sb.tick = real_time
+    ix = {k[len("p:telx/3/7/"):]: v for k, v in fk.db.items() if k.startswith("p:telx/")}
+    ok = set(ix) == {"Aino_A/last", "Aino_A/best", "Bea_B/last", "Bea_B/best"} and all(abs(fk.db["p:tel/3/7/" + k]["t"][-1] - v["lt"]) < 0.3 and fk.db["p:tel/3/7/" + k]["lt"] == v["lt"] for k, v in ix.items())
+    check(ok and ix["Bea_B/best"]["lt"] < ix["Bea_B/last"]["lt"], "Bridge: telemetria oikealle kuskille (sama iRacing-tunnus), paras ja viimeisin, hakemisto", str({k: (v["n"], v["lt"]) for k, v in ix.items()}))
+    # 3.20: Firebasen kieltämä merkki kuskin nimessä (avaimena) ja hylätty arvo eivät saa pysäyttää lähetysjonoa
+    sent = []
+    def _http(m, url, body=None, timeout=8):
+        path = url.split("/e/")[1].split(".json")[0]
+        if path.endswith("rikki"): raise _sb.HttpError(400, b"Invalid data")
+        sent.append((m, path, json.loads(body)))
+    class _Q(_sb.Pusher):
+        def __init__(self):
+            self.base = self.sbase = self.pbase = "http://x/e/k/d"; self.q, self.pq, self.lock = {}, {}, _th.Lock(); self.ok = self.fail = 0; self.resync = False
+    import threading as _th
+    q = _Q(); q.put("cars/7", {"times": {"Lucas U. Müller": 1.0, "A/B": float("nan")}}); q.put("rikki", 1); q.put("session", {"a": 1}); q.patch("field", {"cars/n7/pos": 1})
+    class _Stop(BaseException): pass
+    def _sl(s): raise _Stop()
+    rh, rs = _sb.http, _sb.time.sleep; _sb.http, _sb.time.sleep = _http, _sl
+    try: q.loop()
+    except _Stop: pass
+    finally: _sb.http, _sb.time.sleep = rh, rs
+    check([x[1] for x in sent] == ["k/d/cars/7", "k/d/session", "k/d/field"] and sent[0][2] == {"times": {"Lucas U_ Müller": 1.0, "A_B": None}} and sent[2][2] == {"cars/n7/pos": 1} and not q.q,
+          "Bridge: kielletty merkki nimessä ei pysäytä lähetystä, hylätty arvo ohitetaan", str(sent)[:160])
+    # 3.20: myöhemmin mukaan tuleva auto ei tyhjennä koko kentän pysähdyksiä, session ensimmäinen tyhjentää
+    class _N:
+        def __init__(self, db): self.db = db
+        def get(self, p): return self.db.get(p)
+        def put(self, p, d): self.db[p] = d
+    n1 = _N({"carsess/14": {"sub": 1, "sn": 0}, "stopssess": {"sub": 1, "sn": 2}, "stops": {"12": 1}, "pitsx/14": 1}); _sb.Pusher.new_session(n1, "14", (1, 2), True)
+    n2 = _N({"carsess/12": {"sub": 1, "sn": 0}, "stopssess": {"sub": 1, "sn": 0}, "stops": {"12": 1}, "pitlane": 1}); _sb.Pusher.new_session(n2, "12", (1, 2), True)
+    check(n1.db["stops"] and n1.db["pitsx/14"] is None and n2.db["stops"] is None and n2.db["pitlane"] is None and n2.db["stopssess"] == {"sub": 1, "sn": 2}, "Bridge: usean tiimin kisassa pysähdykset tyhjennetään vain kerran sessiossa")
     serve()
     async with async_playwright() as p:
         b = await p.chromium.launch()
@@ -112,7 +168,7 @@ async def main():
         check(f"pitti krs {lapw}" in txt and "PITTIIN" in txt.upper(), "Driver: Pittiin-laskuri samalla pittikierroksella kuin Pitwallissa", lapw)
         r = await pg.evaluate("""()=>{localStorage.setItem('sorsa-kuski-nakyma','kentta');FIELD=true;modeUI();const real=DPL.nextPit;
           DPL.nextPit=()=>({lap:300,inLaps:2,min:3,fuel:40,finish:false,tyres:[],d:'A',next:'B',change:true,turn:{laps:2,min:3}});render();const a=document.body.classList.contains('field');
-          DPL.nextPit=()=>({lap:300,inLaps:0,min:0,fuel:40,finish:false,tyres:[],d:'A',next:'B',change:true,turn:{laps:0,min:0}});S.cars[car].laps=301;(S.field.rows.find(x=>String(x.num)===car)||{}).onPit=false;render();
+          DPL.nextPit=()=>({lap:330,inLaps:29,min:45,fuel:40,finish:false,tyres:[],d:'B',next:'A',change:true,turn:{laps:29,min:45}});S.cars[car].laps=301;(S.field.rows.find(x=>String(x.num)===car)||{}).onPit=false;render();
           const b=document.body.classList.contains('field');DPL.nextPit=real;return [a,b]}""")
         check(r == [False, True], "Driver: Kenttä → Kojelauta 2 krs ennen pittiä ja takaisin pitin jälkeen", str(r))
         r = await pg.evaluate("""()=>{FIELD=false;modeUI();const rows=S.field.rows,me=rows.find(r=>r.num=='125'),h=rows.find(r=>r.cls==='HY'&&!r.onPit);h.prog=me.prog-0.02;render();

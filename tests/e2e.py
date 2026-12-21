@@ -10,7 +10,7 @@ Avaa Pitwallin Stint plan -näkymän, jossa laskuri on Taktiikka-paneelina, kute
   E. kisan aikana (29.11. Okayaman data): pitit yhdistyvät pysähdyksiin, tankkausnopeus mitataan, ei 1–2 kierroksen stinttejä
 Ajo: python tests/e2e.py   (vaatii: pip install playwright && python -m playwright install chromium)
 """
-import asyncio, functools, http.server, json, os, sys, threading, time, urllib.request
+import asyncio, functools, http.server, json, os, re, sys, threading, time, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tests'))
@@ -545,6 +545,19 @@ async def main():
         pl2 = json.loads(urllib.request.urlopen(DB + f'/e/{K5}/d/pitlane.json').read() or b'null') or {}
         st6 = await pw5.evaluate("()=>document.getElementById('plState').textContent")
         check(pl2.get('open') is False and 'ratin nappi' in (pl2.get('by') or '') and 'KIINNI' in st6, 'W 3.18: ratin varikkonappi merkitsee varikon kiinni', f'{pl2} | {st6}')
+        # 3.20: kaksi ihmistä merkitsee saman tilan yhtä aikaa: toinen vahvistus ei käännä sitä takaisin
+        await dv.click('#plMark'); await pw5.click('#plBtn'); await dv.wait_for_timeout(300)
+        await dv.click('#plMark'); await dv.wait_for_timeout(1200); await pw5.click('#plBtn'); await pw5.wait_for_timeout(800)
+        pl3 = json.loads(urllib.request.urlopen(DB + f'/e/{K5}/d/pitlane.json').read() or b'null') or {}
+        check(pl3.get('open') is True and 'Aino' in (pl3.get('by') or ''), 'W 3.20: samanaikainen varikkomerkintä ei kumoa itseään', str(pl3))
+        # 3.20: pittikierros ja tankkaus pysyvät samoina koko kierroksen ajan
+        npl = []
+        for pc, fu in ((0.05, 24.5), (0.5, 20.0), (0.95, 15.5)):
+            req('PATCH', f'/e/{K5}/d', {'cars/7': {'ts': time.time(), 'num': '7', 'laps': 10, 'fuel': fu, 'pct': pc, 'fpl': 10, 'nFpl': 5, 'tank': 100, 'last': 100, 'avg3': 100, 'estLap': 100}, 'session/remain': 5000 - pc * 100, 'session/ts': time.time(), 'session/len': 6000})
+            await pw5.wait_for_timeout(1500)
+            npl.append(await pw5.evaluate("()=>(document.querySelector('#cars .np')||{}).innerText||''"))
+        lp = [re.search(r'Pitti krs\s+(\d+)', x, re.I) for x in npl]; fu3 = [re.search(r'~(\d+) l', x) for x in npl]
+        check(all(lp) and len({m.group(1) for m in lp}) == 1 and all(fu3) and len({m.group(1) for m in fu3}) == 1, 'W 3.20: seuraava pitti ei vaihdu kesken kierroksen', str([(a and a.group(1), f and f.group(1)) for a, f in zip(lp, fu3)]))
         # iRacing sulkee varikon: kiinni riippumatta merkinnästä
         req('PATCH', f'/e/{K5}/d/session', {'pitsOpen': False, 'ts': time.time()})
         req('PUT', f'/e/{K5}/d/pitlane', {'open': True, 'ts': time.time() + 2, 'by': 'testi'})
@@ -553,6 +566,24 @@ async def main():
         check('KIINNI' in st7 and 'iRacing' in st7, 'W 3.18: iRacingin sulkema varikko näkyy kiinni, vaikka merkintä olisi auki', st7)
         check(not ev5, 'W 3.18: ei JS-virheitä', '; '.join(ev5[:2]))
         await dv.close(); await pw5.close()
+        # X 3.20: Coach lukee telemetrian hakemiston ja hakee vain valitut kierrokset, kukin kerran (kaista)
+        K6 = 'e2e-tel-' + str(int(time.time()))
+        race(K6, 'vapaa', {'cars': {'125': {'drivers': ['Henry Salmén', 'Ville Iivanainen'], 'tank': 75}}})
+        J = json.load(open(os.path.join(ROOT, 'coach/iec_race_demo.json'), encoding='utf-8'))
+        sn6 = str(J['d']['session']['sn'])
+        tel6 = J['tel'][sn6]['125']
+        for k6 in tel6:
+            for kd in tel6[k6]: tel6[k6][kd]['ts'] = 1000 + len(kd)
+        req('PATCH', f'/e/{K6}/d', {'session': {**J['d']['session'], 'ts': time.time()}, 'field': {'ts': time.time(), 'rows': J['d']['field']['rows'] if isinstance(J['d']['field'].get('rows'), list) else []}})
+        req('PUT', f'/e/{K6}/s', {'sec': {sn6: {c: J['s']['sec'][sn6][c] for c in ('125', '101')}}, 'track': J['s']['track']})
+        req('PUT', f'/e/{K6}/p', {'tel': {sn6: {'125': tel6}}, 'telx': {sn6: {'125': {k: {kd: {q: v[q] for q in ('n', 'lt', 'd', 'ts')} for kd, v in o.items()} for k, o in tel6.items()}}}})
+        co = await b.new_page(viewport={'width': 1400, 'height': 900}); ec = []; gets = []
+        co.on('pageerror', lambda e: ec.append(str(e)[:200])); co.on('request', lambda r: gets.append(r.url) if '/p/tel' in r.url else None)
+        await co.goto(SITE + '/coach/#k=' + K6 + '&v=ana'); await co.wait_for_timeout(6000)
+        tx = await co.evaluate("()=>[document.getElementById('telsum').textContent,document.querySelectorAll('#telfig path').length]")
+        n0 = len(gets); req('PATCH', f'/e/{K6}/d/session', {'ts': time.time()}); await co.wait_for_timeout(2500)
+        check('hitaampi' in tx[0] and tx[1] >= 11 and len(gets) == n0 <= 4 and not ec, 'X 3.20: Coach hakee telemetrian hakemiston ja vain valitut kierrokset kerran', f"{tx[0][:60]} | {[u.split('/p/')[1][:50] for u in gets]} {ec[:2]}")
+        await co.close()
         check(not e3, 'E Pitwall: ei JS-virheitä', '; '.join(e3[:2]))
         await b.close()
     print(f'\n{len(FAILS)} virhettä' if FAILS else '\nKaikki e2e-testit OK')
