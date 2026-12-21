@@ -8,7 +8,8 @@ Sorsa Pitwallin erillinen työkalu, selaimessa Rengas Turku 24h 2027 -kisan auto
 - Tarkistaa jokaisesta tiedostosta radan, tehon ja lisäpainon (telemetriasta) sekä lähtötankin BoP-taulukkoa vasten
 - Kaikki kierrokset mukana, myös offit; vain varikon sisään- ja ulostulokierrokset sekä resetit jätetään pois
 - Testiohjeet, referenssikeli ja BoP 2027 samalla sivulla
-- Telemetria luetaan selaimessa eikä sitä lähetetä minnekään
+- Telemetria luetaan selaimessa; raakatelemetriaa ei lähetetä minnekään
+- Jaettu vertailu: `?k=rt24h-2027-xxxxxxxxxx`-linkillä kuka tahansa linkin avannut näkee tulokset ja voi ladata omia tiedostojaan. Lasketut kierrokset tallentuvat Sorsan Firebaseen polkuun `av/<avain>` (poisto-oikeus vain lataajalla, `avo/<avain>`).
 
 ## Käyttö
 

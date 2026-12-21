@@ -20,7 +20,7 @@ def make(path, driver, car, base, laps=9, tick=60, pw=0.0, wt=0.0, fp=0.98, tod=
   WeatherTemp: 21.11 C
   RelativeHumidity: 50 %
   TimeOfDay: {tod}
-  Date: 2026-06-21
+  Date: 2027-06-21
 SessionInfo:
  Sessions:
  - SessionNum: 0

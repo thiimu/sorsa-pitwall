@@ -42,6 +42,31 @@
           ".write": "root.child('e').child($k).child('c').exists()"
         }
       }
+    },
+    "av": {
+      "$k": {
+        ".read": "$k.matches(/^[a-z0-9-]{3,40}-[a-z0-9]{10}$/)",
+        "r": {
+          "$id": {
+            ".write": "!data.exists() && $k.matches(/^[a-z0-9-]{3,40}-[a-z0-9]{10}$/) && $id.matches(/^[A-Za-z0-9_-]{6,80}$/)",
+            ".validate": "newData.hasChildren(['j', 't']) && newData.child('j').isString() && newData.child('j').val().length <= 60000 && newData.child('t').isNumber()"
+          }
+        },
+        "h": {
+          "$id": {
+            ".write": "!data.exists() && root.child('avo').child($k).child($id).exists()",
+            ".validate": "newData.isString() && newData.val() === root.child('avo').child($k).child($id).val()"
+          }
+        }
+      }
+    },
+    "avo": {
+      "$k": {
+        "$id": {
+          ".write": "!data.exists() && root.child('av').child($k).child('r').child($id).exists()",
+          ".validate": "newData.isString() && newData.val().length >= 16 && newData.val().length <= 64"
+        }
+      }
     }
   }
 }

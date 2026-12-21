@@ -85,8 +85,20 @@ nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}nav a{color:var(--i
   <h2>Tiedostot</h2>
   <p class="mut small">Ajo tunnistetaan hotlapiksi, jos tankissa on lähtiessä alle puolet BoP-tankista; muuten se on stintti. Tyypin voi vaihtaa. Jokaisesta tiedostosta tarkistetaan rata, keli, teho ja lisäpaino sekä se, ettei tankissa ole lähtiessä enempää kuin BoP sallii. Poista ruksi, jos haluat jättää ajon pois vertailusta.</p>
   <div class="scroll"><table id="files" class="stack"></table></div>
-  <details style="margin-top:20px"><summary style="cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center">Jaa tulokset tiimille (vienti ja tuonti)</summary>
-    <p class="small mut">Data on vain tässä selaimessa. Kopioi tulokset ja liitä ne tiimikaverin sivulle, niin vertailu kattaa kaikkien stintit. Mukana ovat vain lasketut kierrokset, ei raakatelemetriaa.</p>
+  <div id="share" class="card" style="margin-top:20px">
+    <h3>Jaettu vertailu</h3>
+    <div id="shareOff">
+      <p class="small">Luo linkki, jolla kuka tahansa voi katsoa tuloksia ja ladata omia .ibt-tiedostojaan samaan vertailuun. Tämän selaimen ajot viedään mukaan.</p>
+      <button id="mkShare" class="pri">Luo jaettu vertailu</button>
+    </div>
+    <div id="shareOn" hidden>
+      <p class="small">Kaikki tälle linkille ladatut ajot näkyvät jokaiselle linkin avanneelle. Jaa linkki vain niille, joiden haluat näkevän tulokset.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><input id="shareUrl" readonly style="flex:1 1 320px" aria-label="Jaettu linkki"><button id="cpShare">Kopioi linkki</button><button id="reShare">Päivitä</button></div>
+    </div>
+    <p id="shareMsg" class="small mut" style="margin-top:8px"></p>
+  </div>
+  <details id="ioBox" style="margin-top:20px"><summary style="cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center">Vienti ja tuonti tekstinä</summary>
+    <p class="small mut">Ilman jaettua linkkiä data on vain tässä selaimessa. Mukana ovat vain lasketut kierrokset, ei raakatelemetriaa.</p>
     <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px"><button id="copy">Kopioi tulokset</button><button id="imp">Tuo liitetyt tulokset</button><button id="clear">Tyhjennä kaikki</button></div>
     <textarea id="io" rows="5" style="width:100%" placeholder="Liitä tähän toiselta kopioidut tulokset ja paina Tuo liitetyt tulokset"></textarea>
     <p id="iomsg" class="small mut"></p>
@@ -143,7 +155,7 @@ nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}nav a{color:var(--i
     <div>Skies</div><div><b>Mostly Cloudy</b></div>
     <div>Tuuli</div><div>SE, 4,8 km/h (3 mph)</div>
     <div>Fog</div><div>0 %</div>
-    <div>Päivämäärä</div><div>21.6.2026</div>
+    <div>Päivämäärä</div><div>21.6.2027</div>
     <div>Kellonaika</div><div>15:00</div>
     <div>Track state</div><div><b>Maximum usage</b>, marbles-siivous päällä, dynaaminen rata</div>
   </div>
@@ -191,7 +203,46 @@ const short = car => { const i = BOP.findIndex(b => b[1].test(car || '')); retur
 let state = { sessions: [], opt: { baseline: '' } };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.sessions)) state = { ...state, ...s, opt: { ...state.opt, ...(s.opt || {}) } }; } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
-const own = () => state.sessions.filter(s => !s.sample);
+const DB = 'https://sorsa-pitwall-default-rtdb.europe-west1.firebasedatabase.app';
+const SK = (new URLSearchParams(location.search).get('k') || '').toLowerCase();
+const SHARED = /^[a-z0-9-]{3,40}-[a-z0-9]{10}$/.test(SK);
+let shared = [];
+state.ov = state.ov || {}; state.tok = state.tok || {};
+const own = () => SHARED ? shared : state.sessions.filter(s => !s.sample);
+const rid = s => String(s.id).replace(/[^A-Za-z0-9_-]/g, '_').slice(-80).padStart(6, '_');
+const rnd = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(x => 'abcdefghijklmnopqrstuvwxyz0123456789'[x % 36]).join(''); };
+async function loadShared() {
+  if (!SHARED) return;
+  try {
+    const res = await fetch(`${DB}/av/${SK}.json`);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const d = (await res.json()) || {}, hid = d.h || {};
+    shared = Object.entries(d.r || {}).filter(([id]) => !hid[id]).map(([id, v]) => {
+      try { const s = JSON.parse(v.j); s.id = id; s.sample = false; s.up = v.t; const o = state.ov[id]; if (o) { if (o.on != null) s.on = o.on; if (o.kind) { s.kind = o.kind; s.kindSet = true; } } return s; } catch (e) { return null; }
+    }).filter(Boolean).sort((a, b) => (a.up || 0) - (b.up || 0));
+    $('shareMsg').textContent = `${shared.length} ajoa jaettuna · haettu ${new Date().toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit' })}`;
+  } catch (e) { $('shareMsg').innerHTML = '<span class="warn">Jaettuja tuloksia ei saatu haettua (' + esc(e.message) + ').</span>'; }
+  render();
+}
+async function upload(r) {
+  const id = rid(r), u = `${DB}/av/${SK}/r/${id}`;
+  const { on, kindSet, ...run } = r;
+  const res = await fetch(u + '.json', { method: 'PUT', body: JSON.stringify({ j: JSON.stringify(run), t: { '.sv': 'timestamp' } }) });
+  if (!res.ok) {
+    const ex = await fetch(u + '/t.json').then(x => x.json()).catch(() => null);
+    if (ex != null) return 'jo jaettu';
+    throw new Error('tallennus epäonnistui (HTTP ' + res.status + ')');
+  }
+  const tok = rnd(24);
+  const o = await fetch(`${DB}/avo/${SK}/${id}.json`, { method: 'PUT', body: JSON.stringify(tok) }).catch(() => null);
+  if (o && o.ok) { state.tok[id] = tok; save(); }
+  return 'jaettu';
+}
+async function unshare(id) {
+  const res = await fetch(`${DB}/av/${SK}/h/${id}.json`, { method: 'PUT', body: JSON.stringify(state.tok[id]) }).catch(() => null);
+  if (!res || !res.ok) { $('shareMsg').innerHTML = '<span class="warn">Poisto epäonnistui.</span>'; return; }
+  delete state.tok[id]; save(); await loadShared();
+}
 function prep(s) {
   const b = bopOf(s.car);
   s.tankEff = s.maxL && b ? +(s.maxL * b[4] / 100).toFixed(1) : s.tankL;
@@ -206,7 +257,7 @@ const data = () => (own().length ? own() : SAMPLE).map(prep);
 $('boptab').innerHTML = '<thead><tr><th>Auto</th><th class="n">Teho %</th><th class="n">Lisäpaino kg</th><th class="n">Tankki %</th></tr></thead><tbody>' +
   BOP.map(b => `<tr><td>${esc(b[0])}</td><td class="n">${nf(b[2], b[2] % 1 ? 2 : 0)}</td><td class="n">${b[3] > 0 ? '+' : b[3] < 0 ? '−' : '±'}${Math.abs(b[3])}</td><td class="n">${b[4]}</td></tr>`).join('') + '</tbody>';
 
-const REF = { type: 'Static', skies: 'Mostly Cloudy', temp: 21.1, hum: 50, wind: 4.8, windDir: 'SE', rubber: 'maximum usage', time: '3:00 pm', date: '2026-06-21' };
+const REF = { type: 'Static', skies: 'Mostly Cloudy', temp: 21.1, hum: 50, wind: 4.8, windDir: 'SE', rubber: 'maximum usage', time: '3:00 pm', date: '2027-06-21' };
 function wxCheck(s) {
   const w = s.wx, out = []; if (!w) return out;
   if (w.type && w.type.toLowerCase() !== REF.type.toLowerCase()) out.push(`Weather ${w.type}`);
@@ -274,7 +325,7 @@ function files() {
   const S = own().length ? own() : SAMPLE;
   $('files').innerHTML = '<thead><tr><th>Mukana</th><th>Kuljettaja</th><th>Auto</th><th>Tyyppi</th><th class="n">Kierrokset</th><th class="n">Rata °C</th><th>Aika</th><th>Tarkistus</th><th></th></tr></thead><tbody>' +
     S.map(s => { const cl = s.laps.filter(l => !l.pit).length, pl = s.laps.length - cl, ck = [...bopCheck(s), ...wxCheck(s)]; const tt = s.laps.map(l => l.temp).filter(v => v != null);
-      return `<tr><td><input type="checkbox" data-on="${esc(s.id)}"${s.on === false ? '' : ' checked'} aria-label="Mukana vertailussa" style="min-height:24px;width:24px"></td><td>${esc(s.driver)}<div class="small mut">${esc(s.fileName)}</div></td><td>${esc(s.car)}</td><td><select data-kind="${esc(s.id)}" aria-label="Ajon tyyppi" style="min-height:36px"><option value="stint"${s.kind !== 'hot' ? ' selected' : ''}>Stintti</option><option value="hot"${s.kind === 'hot' ? ' selected' : ''}>Hotlap</option></select></td><td class="n">${cl} + ${pl} varikko${s.broken ? `<div class="small mut">${s.broken} katkennut</div>` : ''}</td><td class="n">${tt.length ? nf(tt.reduce((a, b) => a + b, 0) / tt.length, 1) : '–'}</td><td class="small">${esc(s.timeOfDay || '–')}${s.weather ? '<br>' + esc(s.weather) : ''}</td><td class="small">${ck.length ? '<span class="warn">' + ck.map(esc).join('<br>') + '</span>' : (/test/i.test(s.eventType || '') ? '<span class="ok">Rata, BoP' + (s.wx ? ' ja keli' : '') + ' OK · test drive</span>' : '<span class="ok">Rata ja BoP OK</span>')}</td><td>${s.sample ? '' : `<button data-del="${esc(s.id)}">Poista</button>`}</td></tr>`; }).join('') + '</tbody>';
+      return `<tr><td><input type="checkbox" data-on="${esc(s.id)}"${s.on === false ? '' : ' checked'} aria-label="Mukana vertailussa" style="min-height:24px;width:24px"></td><td>${esc(s.driver)}<div class="small mut">${esc(s.fileName)}</div></td><td>${esc(s.car)}</td><td><select data-kind="${esc(s.id)}" aria-label="Ajon tyyppi" style="min-height:36px"><option value="stint"${s.kind !== 'hot' ? ' selected' : ''}>Stintti</option><option value="hot"${s.kind === 'hot' ? ' selected' : ''}>Hotlap</option></select></td><td class="n">${cl} + ${pl} varikko${s.broken ? `<div class="small mut">${s.broken} katkennut</div>` : ''}</td><td class="n">${tt.length ? nf(tt.reduce((a, b) => a + b, 0) / tt.length, 1) : '–'}</td><td class="small">${esc(s.timeOfDay || '–')}${s.weather ? '<br>' + esc(s.weather) : ''}</td><td class="small">${ck.length ? '<span class="warn">' + ck.map(esc).join('<br>') + '</span>' : (/test/i.test(s.eventType || '') ? '<span class="ok">Rata, BoP' + (s.wx ? ' ja keli' : '') + ' OK · test drive</span>' : '<span class="ok">Rata ja BoP OK</span>')}</td><td>${s.sample || (SHARED && !state.tok[s.id]) ? '' : `<button data-del="${esc(s.id)}">Poista</button>`}</td></tr>`; }).join('') + '</tbody>';
 }
 
 function svgEl(svg) { const W = svg.clientWidth || 600, H = +svg.getAttribute('height'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); return [W, H]; }
@@ -323,11 +374,12 @@ async function addFiles(list) {
     const f = fs[i];
     try {
       const r = await parseIbt((s, l) => f.slice(s, s + l).arrayBuffer(), f.size, f.name, p => { $('pb' + i).style.width = (p * 100).toFixed(0) + '%'; });
-      r.on = true; state.sessions = state.sessions.filter(s => s.id !== r.id && !s.sample); state.sessions.push(r);
-      $('pt' + i).textContent = `${r.laps.filter(l => !l.pit).length} kierrosta`;
+      const nl = r.laps.filter(l => !l.pit).length;
+      if (SHARED) { $('pt' + i).textContent = 'jaetaan…'; $('pt' + i).textContent = `${nl} kierrosta, ${await upload(r)}`; }
+      else { r.on = true; state.sessions = state.sessions.filter(s => s.id !== r.id && !s.sample); state.sessions.push(r); $('pt' + i).textContent = `${nl} kierrosta`; }
     } catch (e) { $('pt' + i).innerHTML = '<span class="warn">' + esc(e.message || 'virhe') + '</span>'; }
   }
-  save(); render(); location.hash = 'tulokset';
+  save(); if (SHARED) await loadShared(); else render(); $('tulokset').scrollIntoView();
 }
 $('file').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
 const dz = $('drop');
@@ -337,15 +389,37 @@ dz.addEventListener('drop', e => addFiles(e.dataTransfer.files));
 $('baseline').addEventListener('change', e => { state.opt.baseline = e.target.value; save(); render(); });
 $('files').addEventListener('change', e => {
   const k = e.target.closest('[data-kind]'); if (!k) return;
-  const s = (own().length ? state.sessions : SAMPLE).find(s => s.id === k.dataset.kind); if (s) { s.kind = k.value; s.kindSet = true; if (!s.sample) save(); render(); }
+  const s = (own().length ? own() : SAMPLE).find(s => s.id === k.dataset.kind); if (s) { s.kind = k.value; s.kindSet = true; if (SHARED) (state.ov[s.id] = state.ov[s.id] || {}).kind = k.value; if (!s.sample) save(); render(); }
 });
 $('files').addEventListener('click', e => {
-  const d = e.target.closest('[data-del]'); if (d) { state.sessions = state.sessions.filter(s => s.id !== d.dataset.del); save(); render(); return; }
-  const c = e.target.closest('[data-on]'); if (c) { const s = data().find(s => s.id === c.dataset.on); if (s) { s.on = c.checked; if (!s.sample) save(); render(); } }
+  const d = e.target.closest('[data-del]'); if (d) { if (SHARED) { unshare(d.dataset.del); return; } state.sessions = state.sessions.filter(s => s.id !== d.dataset.del); save(); render(); return; }
+  const c = e.target.closest('[data-on]'); if (c) { const s = data().find(s => s.id === c.dataset.on); if (s) { s.on = c.checked; if (SHARED) (state.ov[s.id] = state.ov[s.id] || {}).on = c.checked; if (!s.sample) save(); render(); } }
 });
 $('copy').addEventListener('click', async () => { const t = JSON.stringify(own()); $('io').value = t; try { await navigator.clipboard.writeText(t); $('iomsg').textContent = `Kopioitu ${own().length} stinttiä leikepöydälle.`; } catch (e) { $('io').select(); $('iomsg').textContent = 'Kopioi teksti kentästä.'; } });
 $('imp').addEventListener('click', () => { try { const arr = JSON.parse($('io').value); if (!Array.isArray(arr)) throw 0; let n = 0; for (const s of arr) if (s && s.id && Array.isArray(s.laps) && s.car && s.driver) { state.sessions = state.sessions.filter(x => x.id !== s.id && !x.sample); state.sessions.push({ ...s, sample: false }); n++; } save(); render(); $('iomsg').textContent = `Tuotu ${n} stinttiä.`; } catch (e) { $('iomsg').textContent = 'Tekstiä ei voitu lukea. Liitä Kopioi tulokset -napilla saatu teksti.'; } });
 let clr = 0; $('clear').addEventListener('click', () => { if (!clr) { clr = 1; $('clear').textContent = 'Vahvista tyhjennys'; setTimeout(() => { clr = 0; $('clear').textContent = 'Tyhjennä kaikki'; }, 4000); return; } state.sessions = []; save(); clr = 0; $('clear').textContent = 'Tyhjennä kaikki'; render(); });
+if (SHARED) {
+  $('shareOff').hidden = true; $('shareOn').hidden = false; $('ioBox').hidden = true;
+  $('shareUrl').value = location.origin + location.pathname + '?k=' + SK;
+  $('shareMsg').textContent = 'Haetaan jaettuja tuloksia…';
+  loadShared();
+  setInterval(() => { if (document.visibilityState === 'visible') loadShared(); }, 60000);
+}
+$('cpShare').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('shareUrl').value); $('shareMsg').textContent = 'Linkki kopioitu.'; } catch (e) { $('shareUrl').select(); } });
+$('reShare').addEventListener('click', () => loadShared());
+$('mkShare').addEventListener('click', async () => {
+  const k = 'rt24h-2027-' + rnd(10), mine = state.sessions.filter(s => !s.sample);
+  $('mkShare').disabled = true; $('shareMsg').textContent = mine.length ? `Viedään ${mine.length} ajoa…` : 'Luodaan…';
+  try {
+    for (const s of mine) {
+      const id = rid(s), res = await fetch(`${DB}/av/${k}/r/${id}.json`, { method: 'PUT', body: JSON.stringify({ j: JSON.stringify({ ...s, on: undefined, kindSet: undefined }), t: { '.sv': 'timestamp' } }) });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const tok = rnd(24), o = await fetch(`${DB}/avo/${k}/${id}.json`, { method: 'PUT', body: JSON.stringify(tok) });
+      if (o.ok) state.tok[id] = tok;
+    }
+    save(); location.search = '?k=' + k;
+  } catch (e) { $('mkShare').disabled = false; $('shareMsg').innerHTML = '<span class="warn">Jakaminen epäonnistui (' + esc(e.message) + ').</span>'; }
+});
 render();
 }
 </script>
