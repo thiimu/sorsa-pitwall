@@ -40,7 +40,10 @@
     /* Pitissä vaihdetut renkaat: Bridgen kirjaus + päätelmä seuraavasta pitistä (kuluma parani = vaihdettiin, vaikka vaihtoa ei kirjattu). */
     function changedAt(num, e) {
       const S = St(), ch = new Set(e?.changed || []), L = Object.values(S.pits?.[num] || {}).filter(x => x && x.lap > e.lap && x.wear).sort((a, b) => a.lap - b.lap)[0];
-      if (L && e.wear) CORN.forEach(c => { if (L.wear[c] != null && e.wear[c] != null && L.wear[c] > e.wear[c] + 1) ch.add(c) }); return [...ch];
+      /* päätelmä vain, jos se on mahdollinen: renkaan ikä seuraavassa pitissä sopii vaihtoon tässä pitissä, ja ruutuaika riittää
+         renkaanvaihtoon (splash 5 s ei ole renkaanvaihto; kuskinvaihdon jälkeen tulevan koneen Bridge ei tiedä renkaiden ikää) */
+      const sp = Sorsa.stopOf ? Sorsa.stopOf(S, num, e.lap) : null, quick = sp && sp.stall != null && sp.stall < 8;
+      if (L && e.wear && !quick) CORN.forEach(c => { const a = L.age && L.age[c]; if (a != null && a > L.lap - e.lap + 1) return; if (L.wear[c] != null && e.wear[c] != null && L.wear[c] > e.wear[c] + 1) ch.add(c) }); return [...ch];
     }
     function stintWear(num) {
       const S = St(), E = Object.values(S.pits?.[num] || {}).filter(e => e && e.stintLaps > 0).sort((a, b) => a.lap - b.lap), out = [];
@@ -309,7 +312,7 @@
         ${o.editable && !T0.pre && window.SorsaModels?.dpStints ? `<div style="margin:2px 0"><button class="ghost" data-reopt="${esc(num)}" style="min-height:30px;padding:2px 10px;font-size:13px" title="Korvaa loppukisan stintit optimilla nykytilasta (esim. turva-auton tai ylimääräisen pysähdyksen jälkeen)">Laske loppu uudelleen</button></div>` : ''}
         <div class="mute" style="font-size:13px">Täysi tankki ${Math.round(dur / 60)} min (${sl} krs)${q.quali ? ` · Quali ${chip(q.quali)}` : ''}${T0.pre ? ` · ennen kisaa: alku ${klo(T0.start)}${irl(T0.start) ? ` (irl ${irl(T0.start)})` : ''}${startTod() == null ? ' (aseta kisan alku Asetuksista)' : ''}` : ''}</div>${optLine(num)}
         <div class="mute" style="font-size:13px;margin-top:2px">${q.stints?.length ? `Taktiikka: ${esc((q.src || 'Sorsa Planner').replace(/^Sorsa Planner: /, ''))}, stintit ${q.stints.join(' + ')} krs + loput${o.unplan ? ` <button class="ghost" data-unplan="${esc(num)}" style="min-height:28px;padding:2px 8px;font-size:12px">Poista taktiikka</button>` : ''}` : 'Taktiikka: täydet tankit (valitse taktiikka Taktiikka-paneelissa)'}</div>
-        <div style="margin-top:4px">${roster(num).map(d => `<span style="white-space:nowrap;display:inline-block">${chip(d, isFinite(r.lt) && (tot[d] || 0) > r.lt ? 'bad' : '')}<span class="mute" style="font-size:12px;margin-right:8px">${tot[d] || 0}${isFinite(r.lt) ? '/' + r.lt : ''} krs</span></span>`).join('')}</div>
+        <div style="margin-top:4px">${roster(num).map(d => `<span style="white-space:nowrap;display:inline-block">${chip(d, isFinite(r.lt) && (tot[d] || 0) > r.lt ? 'bad' : '')}<span class="mute" style="font-size:12px;margin-right:8px" title="Ajettu nyt ja ennuste maaliin tämän suunnitelman mukaan">${T0.pre ? '' : `${(r.tot && r.tot[d]) || 0} ajettu → `}${tot[d] || 0}${isFinite(r.lt) ? '/' + r.lt : ''} krs${T0.pre ? '' : ' maaliin'}</span></span>`).join('')}</div>
         ${(q.spotters || []).length ? `<div style="margin-top:2px"><span class="mute" style="font-size:12px">Spot: </span>${q.spotters.map(x => chip(x)).join('')}</div>` : ''}
         ${rota(num, plans[num], chip)}</div>` }).join('');
       const maxN = Math.max(0, ...nums.map(n => plans[n].rows.length ? plans[n].rows[plans[n].rows.length - 1].n : 0));

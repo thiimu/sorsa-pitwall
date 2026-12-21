@@ -223,7 +223,7 @@
     fieldRows(st); keepField(st); mergeStops(st); fixSwaps(st);
     return st;
   }
-  const BRIDGE_VERSION = '3.17';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
+  const BRIDGE_VERSION = '3.18';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
   const vnum = v => String(v || '0').split('.').map(Number).reduce((a, x, i) => a + (x || 0) / Math.pow(100, i), 0);
   const isOnline = cfg => !!(cfg && cfg.type === 'online');
 
@@ -357,6 +357,8 @@
     /* ennen ensimmäistä pittiä: saman automallin muiden autojen stintit (eri autoilla eri tankki ja kulutus) */
     if (!ls.length && r.car) { (((st.field && st.field.rows) || []).filter(x => x && x.car === r.car && String(x.num) !== String(r.num))).forEach(x => { const l = stints(st, x.num).laps; if (l.length) ls.push(...l); else if (x.prevStint > 0) ls.push(x.prevStint) }); same = ls.length > 0 }
     if (!ls.length) return null;
+    /* lyhyet stintit (splash, rangaistus, turva-auton pitti) eivät kerro täyden stintin pituutta */
+    const top = Math.max(...ls); if (ls.length > 1) ls = ls.filter(l => l >= 0.5 * top);
     const done = r.stint || 0, m = med(ls), f = v => Math.max(0, Math.round(v - done));
     return { in: f(m), lo: f(Math.min(...ls)), hi: f(Math.max(...ls)), n: ls.length, same };
   }
@@ -457,7 +459,7 @@
         if (e && !P[k]) { const f = st.pitsfuel && st.pitsfuel[num] && st.pitsfuel[num][k]; st.pits = { ...(st.pits || {}), [num]: { ...P, [k]: { ...e, fuelAdded: e.fuelAdded ?? (f ? f.fuelAdded : null) } } } }
       }
     }
-    if (!st || !st.stops || typeof st.stops !== 'object') return st;
+    if (!st || !st.stops || typeof st.stops !== 'object') return reconcile(st);
     let pitsAll = st.pits, cars = st.cars, field = st.field, rows = field && Array.isArray(field.rows) ? field.rows : null, touched = false;
     for (const [num, so] of Object.entries(st.stops)) {
       const stops = Object.values(so || {}).filter(s => s && s.lap > 1).sort((a, b) => a.lap - b.lap);
@@ -475,6 +477,37 @@
         if (r && (add || (r.pits != null && r.pits < n))) { rows = rows.slice(); rows[k] = { ...r, pits: Math.max(n, r.pits || 0), prevStint: prev != null ? prev : r.prevStint }; touched = true } }
     }
     if (touched) { st.pits = pitsAll; st.cars = cars; if (rows) st.field = { ...field, rows } }
+    return reconcile(st);
+  }
+  /* Yksi totuus kaikille näkymille:
+     - pit loss hylätään, jos se on fysikaalisesti mahdoton (suurempi kuin varikkotien ajoaika + 15 s): sisään- tai ulosajokierros
+       ajettiin turva-auton perässä tai pittiä edeltäneet kierrokset olivat hitaita. Alkuperäinen arvo jää kenttään lossX.
+     - tiimin auton kierrokset, stintti ja pittimäärä: kentän rivi ja auton oma rivi (päivittyy 2 s välein) voivat olla
+       eri hetkestä. Käytetään tuoreempaa (enemmän kierroksia) molemmissa, ettei kortti ja taulukko näytä eri lukuja. */
+  const LOSS_SLACK = 15;
+  function lossOk(s) { return !!s && s.loss != null && s.loss > 0 && !(s.pitroad > 0 && s.stall != null && s.loss > s.pitroad - s.stall + LOSS_SLACK) }
+  function reconcile(st) {
+    if (!st) return st;
+    if (st.stops && typeof st.stops === 'object') for (const so of Object.values(st.stops)) for (const s of Object.values(so || {})) {
+      if (s && s.loss != null && !lossOk(s)) { s.lossX = s.loss; s.loss = null }
+    }
+    const f = st.field, rows = f && Array.isArray(f.rows) ? f.rows : null, cars = st.cars;
+    if (!rows || !cars || typeof cars !== 'object') return st;
+    let R = rows, C = cars, ch = false;
+    for (const [num, c] of Object.entries(cars)) {
+      if (!c || c.laps == null) continue;
+      const k = R.findIndex(r => r && String(r.num) === String(num)), r = R[k];
+      if (!r || r.laps == null) continue;
+      let r2 = r, c2 = c;
+      if (c.laps > r.laps) r2 = { ...r, laps: c.laps, stint: c.stint != null ? c.stint : r.stint, prog: Math.max(r.prog || 0, c.laps + (c.pct || 0)) };
+      else if (r.laps > c.laps) c2 = { ...c, laps: r.laps, stint: r.stint != null ? r.stint : c.stint };
+      const n = Math.max(r.pits || 0, c.pits || 0);
+      if ((r2.pits || 0) !== n) r2 = { ...r2, pits: n };
+      if ((c2.pits || 0) !== n) c2 = { ...c2, pits: n };
+      if (r2 !== r) { if (R === rows) R = rows.slice(); R[k] = r2; ch = true }
+      if (c2 !== c) { if (C === cars) C = { ...cars }; C[num] = c2; ch = true }
+    }
+    if (ch) { st.field = { ...f, rows: R }; st.cars = C }
     return st;
   }
   /* Kentän autot, joissa ei ole kuskia (kuskin vaihto, yhteyskatko): iRacing antaa niille -1-arvot, ja Bridge (3.15 ja
@@ -525,5 +558,5 @@
     if (dot) { dot.classList.toggle('on', s.k === 'on'); dot.classList.toggle('warn', s.k === 'warn' || s.k === 'wait'); dot.classList.toggle('off', s.k === 'off') }
     if (el) { el.textContent = short ? s.short || s.txt : s.txt; el.title = s.tip || '' }
   }
-  window.Sorsa = { now, posFeed, livePos, fieldRows, pitState, fixSwaps, mergeStops, keepField, classColor, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
+  window.Sorsa = { now, reconcile, lossOk, posFeed, livePos, fieldRows, pitState, fixSwaps, mergeStops, keepField, classColor, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
 })();

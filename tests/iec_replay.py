@@ -261,6 +261,11 @@ check(BW["d"] / 1e6 / hrs < 4.0, "kaista: Pitwallin päästriimi alle 4 Mt/h (3.
 check(BW["fieldchecks"] > 100 and BW["fieldmismatch"] == 0, "kenttä muutoksina = sama kenttä kuin kokonaisena", f'{BW["fieldchecks"]} tarkistusta, {BW["fieldmismatch"]} eroa')
 fst = (DB.get("p:fstate") or dget("fstate") or {}).get("125", {})   # 3.17: p/fstate (sivut eivät lataa)
 check(fst.get("pits", 0) >= 8, "kentän pittimäärä #125", str(fst))
+# 3.18: pit loss ei saa olla mahdoton (turva-auto: IEC:n pitit kierroksilla ~30 ja ~161 tehtiin turva-auton aikana)
+ST = [x for so in (dget("stops") or {}).values() for x in (so or {}).values() if isinstance(x, dict)]
+bad = [x for x in ST if x.get("loss") is not None and x.get("pitroad") and x.get("stall") is not None and x["loss"] > x["pitroad"] - x["stall"] + 15]
+nsc = sum(1 for x in ST if x.get("sc"))
+check(len(ST) > 100 and not bad and nsc >= 20, "pit loss: turva-auton aikaiset pitit merkitty eikä mahdottomia arvoja", f"{len(ST)} pysähdystä, {nsc} turva-auton aikana, mahdottomia {len(bad)}")
 pas = [m for t, m in LOG if "Ei lähetetä" in m and "odotetaan" not in m]
 check(pas, "Offline Testing: Bridge lakkasi lähettämästä", pas[:1])
 print("Kaikki IEC-testit OK" if ok else "IEC-testeissä virheitä")

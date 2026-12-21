@@ -1,4 +1,4 @@
-SORSA BRIDGE v3.17 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
+SORSA BRIDGE v3.18 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
 ======================================================================
 
 HELPOIN TAPA: SorsaBridge.exe
@@ -138,6 +138,10 @@ ratakartta). Tiimin bensa, renkaat, suunnitelmat ja viestit eivät mene sinne.
 v3.9: Viestin kuittaus ratin napilla. Sido iRacingin ohjainasetuksissa "Mark Event In Telemetry"
 (oletuksena M-näppäin) ratin nappiin. Kun kuski painaa sitä, kuskinäkymän viesti poistuu ja
 Pitwall näyttää viestin kuitatuksi.
+
+v3.18: Pit loss jätetään laskematta, jos turva-auto oli radalla pitin aikana tai sitä edeltävillä
+vertailukierroksilla (merkintä sc), ja turva-auton kierroksia ei käytetä vertailukierroksina. IEC-kisassa
+turva-auton aikaisten pittien "pit loss" oli 150–180 s, mikä sotki keskiarvot ja arviot.
 
 v3.17: Kaista noin viidennekseen (IEC-kisan toistolla 8,9 → 1,9 Mt/h avointa näyttöä kohden), näkyvä
 data ennallaan: kenttä lähetetään autoittain ja vain muuttuneet arvot (koko kenttä 5 min välein ja aina

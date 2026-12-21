@@ -70,6 +70,24 @@ async def main():
                 ov = await pg.evaluate("()=>document.documentElement.scrollWidth-innerWidth")
                 check(ov <= 2, f"{name} ei vaakavieritystä {sz}", f"{ov}px")
                 await pg.close()
+        # Yksi totuus: sama pittimäärä, kierrokset ja pitin tiedot kortissa, Standingsissa, Pitit-taulukossa ja raportissa
+        pg, e = await page(b, "", 1440, 900)
+        await pg.evaluate("()=>document.getElementById('startDemo')?.click()")
+        await pg.wait_for_timeout(2500)
+        r = await pg.evaluate("""()=>{const card=[...document.querySelectorAll('article.car')].find(a=>a.querySelector('.num')?.textContent==='#125');
+          const kpi=+(card.innerText.match(/pittejä (\\d+)/)||[])[1],sum=+(card.querySelector('details.phist summary').textContent.match(/\\((\\d+)\\)/)||[])[1];
+          const lapsCard=+[...card.querySelectorAll('.grid4 div')].find(d=>/Kierrokset/.test(d.textContent)).querySelector('b').textContent;
+          const fr=document.querySelector('#field tr[data-hist="125"]').children,lapsF=+fr[5].textContent,pitsF=parseInt(fr[12].textContent);
+          const pr=[...document.querySelectorAll('#pitSum tr[data-hist]')].find(t=>t.children[0].textContent==='125'),pitsT=+pr.children[3].textContent;
+          document.getElementById('repBtn').click();const rep=document.getElementById('repBody').innerText,pitsR=+(rep.match(/(\\d+) pittiä/)||[])[1];
+          const row169=[...document.querySelectorAll('#repBody table tr')].find(t=>t.children[0]?.textContent==='169'&&t.children.length===7);
+          const gt=[...document.querySelectorAll('#pitSum tr[data-hist]')].filter(t=>t.children[2].textContent==='GT3').map(t=>parseFloat((t.children[7].textContent||'').replace(',','.'))).filter(x=>!isNaN(x));
+          return {kpi,sum,pitsF,pitsT,pitsR,lapsCard,lapsF,r169:row169?row169.innerText:'',gtMax:gt.length?Math.max(...gt):0}}""")
+        check(len({r["kpi"], r["sum"], r["pitsF"], r["pitsT"], r["pitsR"]}) == 1, "Pitwall: sama pittimäärä kortissa, historiassa, Standingsissa, Pitit-taulukossa ja raportissa", str(r))
+        check(r["lapsCard"] == r["lapsF"], "Pitwall: sama kierrosmäärä kortissa ja Standingsissa", str(r))
+        check("4 rengasta" in r["r169"] and "71,4" in r["r169"], "Raportti: pitti krs 169 omilla tiedoillaan (ei edellisen splashin)", r["r169"])
+        check(r["gtMax"] < 40, "Pit loss: turva-auton aikaiset mahdottomat arvot hylätty", str(r["gtMax"]))
+        await pg.close()
         # Planner: taktiikat ja dynaaminen ohjelmointi laskevat
         pg, e = await page(b, "planner/")
         check(not [x for x in e if "WebSocket" not in x], "Planner latautuu", "; ".join(e))
@@ -104,6 +122,18 @@ async def main():
         await pg.click('#ts'); await pg.wait_for_timeout(800)
         check(await pg.evaluate("()=>!document.getElementById('vset').hidden&&document.querySelectorAll('#spdtab tbody tr[data-fr]').length>=5&&document.querySelectorAll('#aerofig circle').length>=5&&/Nopeusero radan matkalla/.test(document.getElementById('spdcmp').textContent)"), "Coach Setup: nopeudet ja aero (taulukko, aero-kaavio, nopeusero)")
         check(await pg.evaluate("()=>document.querySelectorAll('#baltab tbody tr').length>=5&&/puskee/.test(document.getElementById('baltab').textContent)"), "Coach Setup: tasapaino mutkittain")
+        # Coach: Ero sama Livessä ja Vertailussa, ja osat summautuvat siihen; yksi vertailuauto koko sivulle
+        await pg.select_option('#rival', '101'); await pg.wait_for_timeout(400)
+        await pg.click('#ta'); await pg.wait_for_timeout(600)
+        r = await pg.evaluate("""()=>{const t=document.getElementById('cmpsum').innerText,n=s=>parseFloat(s.replace('−','-').replace('+','').replace(',','.'));
+          const m=t.match(/Ero kierroksella \\d+: ([+−-]?[\\d,]+) s.*?puhtailla kierroksilla ([+−-]?[\\d,]+) s, piteissä ([+−-]?[\\d,]+) s.*?kierroksella 1 ([+−-]?[\\d,]+) s ja muualla ([+−-]?[\\d,]+) s/);
+          return m?{tot:n(m[1]),parts:n(m[2])+n(m[3])+n(m[4])+n(m[5]),txt:t}:{txt:t}}""")
+        check("tot" in r and abs(r["tot"] - r["parts"]) <= 0.3, "Coach Vertailu: Ero = puhtaat kierrokset + pitit + kierros 1 + muut", r.get("txt", "")[:200])
+        await pg.click('#ts'); await pg.wait_for_timeout(600)
+        check(await pg.evaluate("()=>/#125 vs\\. #101/.test(document.getElementById('spdcmp').textContent)"), "Coach Setup: vertailuauto sama kuin yläpalkissa, autot numeroilla")
+        await pg.click('#tl'); await pg.wait_for_timeout(600)
+        live = await pg.evaluate("()=>[...document.querySelectorAll('#rvkp div')].find(d=>/^Ero/.test(d.textContent))?.querySelector('b').textContent")
+        check(live is not None and "tot" in r and abs(float(live.replace('−', '-').replace('+', '').replace(' s', '').replace(',', '.')) - r["tot"]) <= 0.1, "Coach: Ero sama Livessä ja Vertailussa", f"{live} vs {r.get('tot')}")
         await pg.close()
         await b.close()
     print(f"\n{len(FAILS)} virhettä" if FAILS else "\nKaikki testit OK")

@@ -48,6 +48,7 @@ DB_URL = os.environ.get("SORSA_DB", "https://sorsa-pitwall-default-rtdb.europe-w
 CONFIG_FILE = os.path.join(HERE, "sorsa_bridge_asetukset.json")
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 CAUTION = 0x4000 | 0x8000
+LOSS_SLACK = 15     # pit loss voi olla enintään varikkotien ajoaika + 15 s (muuten pitti tehtiin turva-auton aikana)
 CORNERS = ("LF", "RF", "LR", "RR")   # PitSvFlags-bitit 0x01, 0x02, 0x04, 0x08
 
 try:
@@ -382,6 +383,7 @@ class Field:
         self.prev_stint, self.lap_pit, self.pit_laps, self.prev_lc, self.clean = {}, {}, {}, {}, {}
         self.laptimes, self.pit_t0, self.stall_t0, self.stall_s, self.pending, self.stops = {}, {}, {}, {}, {}, []
         self.first_lap, self.full = {}, {}     # ensimmäinen nähty kierros; full = pittihistoria tiedossa kisan alusta
+        self.cau_t = None                      # viimeisin SessionTime, jolloin turva-auto oli radalla
 
     def export(self, nums):
         """Pittimäärät ja stinttien alut Firebaseen (fstate/{numero}): uusi kentän lähettäjä jatkaa niistä (3.16)."""
@@ -407,6 +409,11 @@ class Field:
         last = src.get("CarIdxLastLapTime") or []
         surf = src.get("CarIdxTrackSurface") or []
         st = src.get("SessionTime") or 0.0
+        # 3.18: turva-auto. Pitin aikahäviötä ei lasketa, jos turva-auto oli radalla pitin aikana tai sitä edeltävillä
+        # vertailukierroksilla, eikä turva-auton kierroksia käytetä vertailuun (muuten pit loss ~150 s).
+        cau = bool(int(src.get("SessionFlags", 0) or 0) & CAUTION)
+        if cau:
+            self.cau_t = st
         for i in range(min(len(onpit), len(laps))):
             if laps[i] is None or laps[i] < 0:
                 continue
@@ -432,9 +439,11 @@ class Field:
                 if i in self.pit_t0 and st - self.pit_t0[i] > 0 and self.stall_s.get(i, 0.0) >= 0:
                     # pit lane loss lasketaan, kun sisään- ja ulosajokierros ovat valmiit
                     cl = self.clean.get(i, [])
-                    self.pending[i] = {"lap": self.prev_lc.get(i, laps[i]), "pitroad": round(st - self.pit_t0.pop(i), 1),
-                                       "stall": round(self.stall_s.get(i, 0.0), 1), "ref": sum(cl[-3:]) / len(cl[-3:]) if cl else None,
-                                       "entry_lap": laps[i]}
+                    ref = sum(cl[-3:]) / len(cl[-3:]) if cl else None
+                    t0 = self.pit_t0.pop(i)
+                    self.pending[i] = {"lap": self.prev_lc.get(i, laps[i]), "pitroad": round(st - t0, 1),
+                                       "stall": round(self.stall_s.get(i, 0.0), 1), "ref": ref,
+                                       "entry_lap": laps[i], "w0": t0 - 4 * (ref or 120)}
             self.inpit[i] = p
             # merkitään kierrokset, joilla auto kävi varikolla (ei mukaan keskiarvoon)
             if laps[i] != self.prev_lc.get(i):
@@ -459,15 +468,17 @@ class Field:
                         a, b = lt_.get(pd["entry_lap"] - 1), lt_.get(pd["entry_lap"])
                     if a and b and pd["ref"]:
                         loss = a + b - 2 * pd["ref"] - pd["stall"]
+                        sc = self.cau_t is not None and self.cau_t >= pd["w0"]
+                        ok = 5 < loss < 200 and not sc and loss <= pd["pitroad"] - pd["stall"] + LOSS_SLACK
                         self.stops.append({"idx": i, "lap": pd["entry_lap"], "pitroad": pd["pitroad"], "stall": pd["stall"],
-                                           "loss": round(loss, 1) if 5 < loss < 200 else None})
+                                           "loss": round(loss, 1) if ok else None, **({"sc": True} if sc else {})})
                         del self.pending[i]
                     elif laps[i] > pd["entry_lap"] + 2:
                         self.stops.append({"idx": i, "lap": pd["entry_lap"], "pitroad": pd["pitroad"], "stall": pd["stall"], "loss": None})
                         del self.pending[i]
                 self.lastlaps.setdefault(i, []).append(round(last[i], 3))
                 self.lastlaps[i] = self.lastlaps[i][-10:]
-                if not self.pit_laps.get(i, {}).get(laps[i], False) and not p:
+                if not self.pit_laps.get(i, {}).get(laps[i], False) and not p and not (self.cau_t is not None and st - self.cau_t < last[i] + 2):
                     self.clean.setdefault(i, []).append(round(last[i], 3))
                     self.clean[i] = self.clean[i][-5:]
 
@@ -638,7 +649,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.17"
+VERSION = "3.18"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
