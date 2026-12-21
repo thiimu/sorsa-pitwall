@@ -368,10 +368,13 @@ function draw() {
     for (let k = 1; k <= mx; k++) s += `<text x="${x(k)}" y="${H - 14}" text-anchor="middle">${k}</text>`;
     s += `<text x="${L}" y="${H}" >stintin kierros</text>`;
     const order = A.rows.map(r => r.car);
+    const lab = [];
     C.sort((a, b) => order.indexOf(a.car) - order.indexOf(b.car)).forEach((c, i) => { const col = COLORS[i % 6], d = DASH[i % 6];
       s += `<polyline fill="none" stroke="${col}" stroke-width="3" stroke-dasharray="${d}" points="${c.pts.map(p => x(p[0]) + ',' + y(p[1])).join(' ')}"/>`;
       c.pts.forEach(p => s += `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="3.5" fill="${col}"><title>${esc(short(c.car))} kierros ${p[0]}: ${sg(p[1], 2)} s (${p[2]} kier.)</title></circle>`);
-      const lp = c.pts[c.pts.length - 1]; s += `<text x="${x(lp[0]) + 8}" y="${y(lp[1]) + 4 + (i - 1) * 3}" fill="${col}" font-weight="700">${esc(short(c.car))}</text>`; });
+      const lp = c.pts[c.pts.length - 1]; lab.push({ x: x(lp[0]) + 8, y: y(lp[1]) + 4, col, n: short(c.car) }); });
+    lab.sort((p, q) => p.y - q.y); for (let i = 1; i < lab.length; i++) lab[i].y = Math.max(lab[i].y, lab[i - 1].y + 15);
+    for (const q of lab) s += `<text x="${q.x}" y="${q.y}" style="fill:${q.col}" font-weight="700">${esc(q.n)}</text>`;
     svg.innerHTML = s; }
 }
 const ro = new ResizeObserver(() => draw()); ro.observe($('strip'));
