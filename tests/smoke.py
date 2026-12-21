@@ -135,6 +135,8 @@ async def main():
         await pg.wait_for_timeout(500)
         check(not e, "Coach analyysi", "; ".join(e))
         check(await pg.evaluate("()=>document.querySelectorAll('#drv tr').length>1"), "Coach: kuskitaulukko piirtyy")
+        r = await pg.evaluate("()=>[document.getElementById('drv').innerText,document.getElementById('gap').innerText,document.querySelectorAll('#vana section').length,location.hash]")
+        check("Ka korj." in r[0] and "Hajonta" not in r[0] and "0,000 s/krs" not in r[1] and r[2] <= 5 and "v=ana" in r[3], "Coach Kuskianalyysi: yksi kuskitaulukko (Ka korj.), kuskivertailu alkaa hitaammasta kuskista, näkymä osoitteessa", str([r[1][:80], r[2], r[3]]))
         check(await pg.evaluate("()=>document.querySelectorAll('#fast tbody tr[data-fr]').length>=2&&/Oma paras vs/.test(document.getElementById('fastcmp').textContent)"), "Coach: nopeimmat kierrokset ja vertailu omaan parhaaseen")
         check(await pg.evaluate("()=>!document.getElementById('dvsec').hidden&&/Suurimmat erot/.test(document.getElementById('dvtop').textContent)&&document.querySelectorAll('#dvfig rect').length>20"), "Coach: kuskien nopeusero samassa autossa")
         await pg.click('#ts'); await pg.wait_for_timeout(800)
