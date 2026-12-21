@@ -58,6 +58,7 @@ aside{display:flex;flex-direction:column;gap:1vw;min-height:0}
 .wx span{display:block;font-size:.72em;color:var(--mute)}.wx b{font:600 1.25em/1.1 "Barlow Condensed",sans-serif}
 .empty{padding:3em 1em;text-align:center;color:var(--mute)}
 @media (max-width:900px){html,body{height:auto}body{overflow:auto}main{grid-template-columns:1fr}.tw{overflow-x:auto}.st td.drv,.st th.drv,.st td:nth-child(9),.st th:nth-child(9),.st td:nth-child(8),.st th:nth-child(8),.st td:nth-child(13),.st th:nth-child(13){display:none}.st td.team{max-width:34vw}}
+@media (max-width:600px){.st td:nth-child(5),.st th:nth-child(5),.st td:nth-child(10),.st th:nth-child(10),.st td:nth-child(11),.st th:nth-child(11){display:none}.st td.team{max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 </style>
 </head>
 <body>
@@ -95,7 +96,9 @@ if(ORG)$('snav').hidden=true;else Sorsa.nav('standings/',$('snav'));if(P.get('tv
 const CYCLE=+(P.get('kierto')||15)*1000;      // luokan vaihto TV:llä, ?kierto=0 lukitsee
 let SCR=P.get('rullaus')||(()=>{try{return localStorage.getItem('st-rullaus')}catch(e){}})()||'sivut',PG=0,PAGES=1;
 if(P.get('tiivis')==='1'||(()=>{try{return localStorage.getItem('st-tiivis')==='1'}catch(e){}})())document.body.classList.add('compact');
-let S={}, cls=P.get('luokka')||null, locked=!!P.get('luokka')||CYCLE===0, cycAt=Date.now(), live=false;
+/* puhelimella luokka ei vaihdu itsestään (sivu hyppisi lukiessa) ja oletuksena on tiimin oma luokka */
+const PHONE=matchMedia('(max-width:700px)').matches&&!P.get('tv');
+let S={}, cls=P.get('luokka')||null, locked=!!P.get('luokka')||CYCLE===0||PHONE, cycAt=Date.now(), live=false, OWNC=false;
 document.body.classList.toggle('free',SCR==='vapaa');
 const R=()=>Sorsa.rulesOf(S.config);
 const PALC=['#4da3ff','#ffc53d','#c58bff','#9aa5ad','#3ddc84','#ff7a59'];
@@ -116,7 +119,9 @@ function render(){
   $('remain').textContent=Sorsa.hms(ss.remain!=null&&ss.ts?ss.remain-(Sorsa.now()-ss.ts):ss.remain);   // sama laskenta kuin sekunnin päivityksessä (ei hyppelyä)
   $('tod').textContent=ss.tod!=null?Sorsa.hms(ss.tod).slice(0,-3):'--:--';$('tod').parentElement.hidden=ss.tod==null;
   $('rtc').textContent=new Date().toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'});
-  const cl=classes();if(!cls||!cl.includes(cls))cls=cl[0];
+  const cl=classes();
+  if(PHONE&&!OWNC&&!P.get('luokka')){const own=Object.keys(S.config?.cars||{}),oc=(S.field?.rows||[]).find(r=>own.includes(String(r.num)))?.cls;if(oc&&cl.includes(oc)){cls=oc;OWNC=true}}
+  if(!cls||!cl.includes(cls))cls=cl[0];
   $('ctabs').innerHTML=cl.map(c=>`<button class="ctab" aria-pressed="${c===cls}" data-c="${esc(c)}"><i style="background:${c==='Kaikki'?'var(--mute)':clsColor(c)}"></i>${esc(c)}</button>`).join('')+
     `<span class="sp"></span><button class="ctab" id="lockBtn" aria-pressed="${locked}" title="Lukitse luokka (L)">${locked?'Luokka lukittu':'Luokat vaihtuvat '+CYCLE/1000+' s välein'}</button><button class="ctab" id="scrBtn" title="Sivut vaihtuvat itsestään tai vieritä vapaasti">${SCR==='vapaa'?'Vapaa vieritys':'Sivut'+(PAGES>1?` ${PG+1}/${PAGES}`:'')}</button><button class="ctab" id="shBtn" title="Julkinen linkki ja QR-koodi katsojille">Jaa</button><button class="ctab" id="tvBtn" title="TV-tila: ei valikoita, koko ruutu (F tai Esc)">TV</button><button class="ctab" id="cmpBtn" aria-pressed="${document.body.classList.contains('compact')}">Tiivis</button>`;
   renderRows();renderAlerts();renderMap();renderWx();
