@@ -3,11 +3,13 @@
 // Race pace: for every driver-car pair with at least MIN_LAPS clean stint laps we take the median lap.
 // Model: median[d,c] = level[d] + effect[c], effect[baseline] = 0, fitted by weighted least squares.
 // Weight of a pair = 1 / SE², SE = 1.2533 · σ / √n (standard error of a median), σ = pooled robust lap scatter.
-// If the pairs disagree more than lap scatter explains (a car suits one driver better than another),
-// the covariance is inflated by χ²/dof, so the interval also covers driver-to-driver inconsistency.
+// Pairs disagree more than lap scatter explains, because a car suits one driver better than another.
+// That extra variance is estimated from the data (χ²) but blended with a prior: car-to-driver fit varies
+// by about FIT_SD seconds, worth PRIOR_DOF observations. With little data the prior keeps the interval
+// steady instead of letting it jump with chance; with more data the measured disagreement takes over.
 // Hotlap: best lap per driver-car pair, unweighted least squares, interval from residual scatter only.
 // No manual threshold: a car is faster or slower only when its whole 95 % interval is on one side of zero.
-const MIN_LAPS = 3;
+const MIN_LAPS = 3, FIT_SD = 0.5, PRIOR_DOF = 4;
 function median(a) { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
 function mean(a) { return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; }
 function sd(a) { if (a.length < 2) return null; const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); }
@@ -44,8 +46,10 @@ function fit(cells, base, residualOnly) {
   const dof = cl.length - p;
   let scale, t;
   if (residualOnly) { scale = dof > 0 ? chi2 / dof : null; t = tq(dof); }
-  else if (dof > 0 && chi2 / dof > 1) { scale = chi2 / dof; t = tq(dof); }
-  else { scale = 1; t = 1.96; }
+  else {
+    const prior = 1 + FIT_SD * FIT_SD * mean(cl.map(x => x.w));
+    scale = (PRIOR_DOF * prior + chi2) / (PRIOR_DOF + dof); t = tq(PRIOR_DOF + dof);
+  }
   const se = { [base]: 0 }; C.forEach((c, j) => se[c] = scale == null ? null : Math.sqrt(inv[D.length + j][D.length + j] * scale));
   const pairs = c => c === base ? [] : cl.filter(x => x.c === c).map(x => { const y = cl.find(y => y.d === x.d && y.c === base); return y ? { d: x.d, delta: x.y - y.y } : null; }).filter(Boolean);
   return { a, b, se, t, dof, pairs, linked };
@@ -95,10 +99,10 @@ function analyse(sessions, opt) {
   const rows = cars.map(c => {
     const raw = [], fuel = [], tank = [];
     for (const s of ST) if (s.car === c) { const tk = s.tankEff ?? s.tankL; if (tk) tank.push(tk); for (const l of s.laps) if (!l.pit) { raw.push(l.time); if (l.fuel > 0) fuel.push(l.fuel); } }
-    let sxy = 0, sxx = 0;
+    const slopes = []; // pace change within a stint: median of pairwise slopes, so a single off does not move it
     for (const s of ST) if (s.car === c) {
       const by = {}; for (const l of s.laps) if (!l.pit) (by[l.stint] = by[l.stint] || []).push(l);
-      for (const k in by) { const L = by[k]; if (L.length < 3) continue; const mx = mean(L.map(l => l.stintLap)), my = mean(L.map(l => l.time)); for (const l of L) { sxy += (l.stintLap - mx) * (l.time - my); sxx += (l.stintLap - mx) ** 2; } }
+      for (const k in by) { const L = by[k]; if (L.length < 3) continue; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) slopes.push((L[j].time - L[i].time) / (L[j].stintLap - L[i].stintLap)); }
     }
     const has = cells.some(x => x.c === c);
     const delta = F && has && F.linked.has(c) ? F.b[c] : null;
@@ -113,7 +117,7 @@ function analyse(sessions, opt) {
     return {
       car: c, isBase, laps: raw.length, drivers: [...new Set(cells.filter(x => x.c === c).map(x => x.d))],
       rawMedian: median(raw), best: raw.length ? Math.min(...raw) : null, sd: sd(adjLaps(c)),
-      fuel: fm, tank: tk, tankLaps: fm && tk ? tk / fm : null, deg: sxx ? sxy / sxx : null,
+      fuel: fm, tank: tk, tankLaps: fm && tk ? tk / fm : null, deg: median(slopes),
       delta, ci, pairs, per24h: delta != null ? delta * lapsPer24h / 60 : null,
       verdict: isBase ? 'Vertailuauto' : !has ? 'Ei stinttiä vielä' : verdictOf(delta, ci, pairs.length),
       adj: adjLaps(c),
