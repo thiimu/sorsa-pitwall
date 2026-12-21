@@ -32,6 +32,7 @@ main{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-temp
 .sub{font:500 1.05em/1.3 Barlow,sans-serif;color:var(--mute);margin-top:.3em}
 .sub b{color:var(--ink);font-family:"Barlow Condensed",sans-serif;font-size:1.15em}
 .warn{color:var(--warn)}.bad{color:var(--bad)}.ok{color:var(--ok)}
+.pitnow{border:4px solid var(--warn)}.pitnow h2::after{content:" · PITTI TÄLLÄ KIERROKSELLA";color:var(--warn)}
 .bar{height:.55em;background:var(--panel2);border-radius:4px;overflow:hidden;margin-top:.5em}.bar div{height:100%;background:var(--ok)}
 .gaps{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:1vw}
 .gap{display:grid;grid-template-columns:auto 1fr auto;gap:.2em 1em;align-items:baseline}
@@ -116,7 +117,10 @@ const $=id=>document.getElementById(id), esc=Sorsa.esc;
 let S={}, live=false, car=null;
 const DPL=window.SorsaPlan?SorsaPlan.make(()=>S):null;   // stint plan (seuraava kuski)
 /* Näkymä: kojelauta (oma auto) tai kenttä (koko kenttä, erillinen 16:9-näyttö). ?nakyma=kentta tai nappi; muistetaan koneella. */
-let FIELD=false;try{const q=new URLSearchParams(location.search).get('nakyma');FIELD=q?q==='kentta':localStorage.getItem('sorsa-kuski-nakyma')==='kentta'}catch(e){}
+let FIELD=false,FIXED=false;try{const q=new URLSearchParams(location.search).get('nakyma');FIXED=!!q;FIELD=q?q==='kentta':localStorage.getItem('sorsa-kuski-nakyma')==='kentta'}catch(e){}
+/* Ennen pittiä näkymä vaihtuu itse Kojelautaan (2 krs ennen) ja pitin jälkeen takaisin Kenttään. Ei, jos näkymä on kiinnitetty
+   osoitteella (?nakyma=kentta, erillinen kenttänäyttö). AUTOSW = pittikierros, jota varten vaihdettiin. */
+let AUTOSW=null;
 /* Kenttä: oletuksena vain oman auton luokka; kaikki luokat valittavissa. Nopeamman luokan auto takana näkyy silti varoituksena. */
 let ALLC=false;try{ALLC=localStorage.getItem('sorsa-kuski-luokat')==='kaikki'}catch(e){}
 const FCWARN=5;   // s: nopeamman luokan auto takana radalla
@@ -176,6 +180,11 @@ function render(){
   const pwTxt=!pw?'':pw.finish?' · <b>bensa riittää maaliin</b>':` · pitti-ikkuna krs <b>${pw.earliest}–${pw.latest}</b>${laps>=pw.earliest?' (auki)':''}`;
   // seuraava kuski suunnitelmasta
   const nx=DPL?DPL.nextDriver(car):null,next=nx&&nx.d&&nx.d!=='–'?nx.d:null;   // seuraava kuski stint planista (sama laskenta kuin Pitwallissa)
+  const np=DPL&&isRace()?DPL.nextPit(car):null;   // seuraava pitti stint planista (sama kuin Pitwallin kortissa)
+  if(!FIXED){
+    if(FIELD&&np&&!np.finish&&np.inLaps<=2&&AUTOSW!==np.lap){AUTOSW=np.lap;FIELD=false;modeUI()}
+    else if(AUTOSW!=null&&!FIELD&&laps>AUTOSW&&!me?.onPit){AUTOSW=null;FIELD=true;modeUI()}
+  }
   // erot luokassa
   const cl=rows.filter(r=>r.cls===me?.cls),k=me?cl.indexOf(me):-1,a=k>0?cl[k-1]:null,b=k>=0?cl[k+1]:null;
   const ga=a&&me?Sorsa.gap(a,me):null,gb=b&&me?Sorsa.gap(me,b):null;
@@ -192,7 +201,12 @@ function render(){
   const best=c.best??me?.best,last=c.last??me?.last,avg=c.avg3??me?.avg3;
   const dl=last&&best?last-best:null;
 
-  if(FIELD){renderField({rows,me,c,fpl,fl,laps,stintEnd,why,pw,lapsLeft,k,cl});renderMsg();return}
+  if(FIELD){renderField({rows,me,c,fpl,fl,laps,stintEnd,why,pw,lapsLeft,k,cl,np});renderMsg();return}
+  const tyTxt=p=>!p.tyres.length?'ei renkaita':p.tyres.length===4?'4 rengasta':p.tyres.join(' ');
+  const pitCard=np&&!(np.finish&&np.fuel==null)?`<div class="t ${np.inLaps<=1?'pitnow':''}"><h2>Pittiin</h2><div class="big ${np.inLaps<=2?'warn':''}">${np.inLaps<=1?'TÄLLÄ':np.inLaps}<small>${np.inLaps<=1?'kierroksella':'krs'}</small></div>
+    <div class="sub">nyt krs <b>${laps+1}</b> → pitti krs <b>${np.lap}</b> · tankkaa <b>~${Math.round(np.fuel)} l</b> · ${tyTxt(np)}${np.change?` · seuraavaksi <b>${esc(np.next)}</b>`:' · jatkat'}</div>
+    <div class="sub">stintti ${me?.stint??c.stint??'–'} krs ajettu${pwTxt}</div></div>`
+   :np&&np.finish?`<div class="t"><h2>Maaliin</h2><div class="big">${np.inLaps}<small>krs</small></div><div class="sub">Ei enää pittejä · stintti ${me?.stint??c.stint??'–'} krs ajettu</div></div>`:null;
   $('main').innerHTML=`
   <div class="t"><h2>Bensa</h2><div class="big ${fl!=null&&fl<=2?'bad':fl!=null&&fl<=5?'warn':''}">${fl??'–'}<small>krs</small></div>
     <div class="sub"><b>${c.fuel!=null?Sorsa.dec(c.fuel,1)+' l':'–'}</b> · ${fpl?Sorsa.dec(fpl,2)+' l/krs':'kulutus ei vielä tiedossa'}${pitLap?` · pitti viimeistään kierroksella <b>${pitLap}</b>`:''}</div>
@@ -202,8 +216,8 @@ function render(){
     `<div class="ftpair"><div><div class="sub">${ft.last?'Maaliin':'Pittiin krs <b>'+ft.lap+'</b>'}</div><div class="big ${ft.ok0?ft.cur>ft.t0?'warn':'ok':'bad'}">${Sorsa.dec(ft.t0,2)}<small>l/krs</small></div></div>
      <div><div class="sub">${ft.last?'Maali +1 krs':'+1 krs (krs <b>'+(ft.lap+1)+'</b>)'}</div><div class="big ${ft.ok1?'':'bad'}">${ft.ok1?Sorsa.dec(ft.t1,2)+'<small>l/krs</small>':'<span class="nr">ei realistinen</span>'}</div></div></div>`}
     <div class="sub">nyt <b>${Sorsa.dec(ft.cur,2)}</b> l/krs${ft.plenty?'':ft.save0>0.005?` · <span class="warn">säästä ${Sorsa.dec(ft.save0,2)}</span>`:` · <span class="ok">varaa ${Sorsa.dec(-ft.save0,2)}</span>`}${ft.beyond&&!ft.last&&!ft.plenty?` · <b class="warn">ilman säästöä pitti krs ${ft.noSaveLap}</b>`:''} · vara ${Sorsa.dec(ft.res,1)} l</div></div>`:`<div class="t fuelt"><h2>Fuel target</h2><div class="big">–</div><div class="sub">Tarvitsee bensan ja stint planin</div></div>`)(DPL.fuelTarget(car))}
-  <div class="t"><h2>Stintti</h2><div class="big">${me?.stint??c.stint??'–'}<small>krs</small></div>
-    <div class="sub">${isFinite(stintEnd)?`Stintti päättyy ~<b>${Math.max(0,stintEnd)}</b> krs päästä (${why})`:'Ei rajaa'}${pwTxt}${next?` · seuraavaksi <b>${esc(next)}</b>${nx.tod!=null?` ${DPL.klo(nx.tod)}${DPL.irl(nx.tod)?` (irl ${DPL.irl(nx.tod)})`:''}`:''}`:''}</div></div>
+  ${pitCard??`<div class="t"><h2>Stintti</h2><div class="big">${me?.stint??c.stint??'–'}<small>krs</small></div>
+    <div class="sub">${isFinite(stintEnd)?`Stintti päättyy ~<b>${Math.max(0,stintEnd)}</b> krs päästä (${why})`:'Ei rajaa'}${pwTxt}${next?` · seuraavaksi <b>${esc(next)}</b>${nx.tod!=null?` ${DPL.klo(nx.tod)}${DPL.irl(nx.tod)?` (irl ${DPL.irl(nx.tod)})`:''}`:''}`:''}</div></div>`}
   <div class="gaps">${gapBox('Edellä',a,ga,'a',-1)}${gapBox('Takana',b,gb,'b',1)}</div>
   <div class="laps">
     <div class="t"><h2>Viimeisin</h2><div class="big">${Sorsa.lap(last)}</div><div class="sub">${dl!=null?`<span class="${dl<0.3?'ok':dl>1?'bad':'mute'}">${Sorsa.sgn?Sorsa.sgn(dl):(dl>=0?'+':'')+dl.toFixed(3)} parhaaseen</span>`:''}</div></div>
@@ -220,7 +234,7 @@ function sof(list){const B=1600/Math.LN2,ir=list.map(r=>r.ir).filter(v=>v>0);if(
 const LICC={R:'#c0392b',D:'#e67e22',C:'#c9a400',B:'#2e9e44',A:'#1f6fd1',P:'#222'};
 function clsColor(n){return Sorsa.classColor(R(),n,S.field?.rows)}
 function renderField(x){
-  const {rows,me,c,fpl,fl,laps,stintEnd,why,pw,lapsLeft,k,cl}=x,race=isRace(),D=(v,n=1)=>v==null||!isFinite(v)?'–':Sorsa.dec(v,n);
+  const {rows,me,c,fpl,fl,laps,stintEnd,why,pw,lapsLeft,k,cl,np}=x,race=isRace(),D=(v,n=1)=>v==null||!isFinite(v)?'–':Sorsa.dec(v,n);
   const full=rows.slice().sort((a,b)=>race?(a.pos||999)-(b.pos||999):(a.best||1e9)-(b.best||1e9));
   const own=!ALLC&&me&&me.cls,all=own?full.filter(r=>r.cls===me.cls):full,lead=all[0];
   // nopeamman luokan autot, jotka ovat radalla alle FCWARN s oman auton takana (oma luokka -tilassa ne eivät näy listalla)
@@ -234,7 +248,7 @@ function renderField(x){
   const hud=`<div class="hud">${cell('Bensa',c.fuel!=null?D(c.fuel)+' l':'–',fl!=null?fl+' krs':'')}${cell('Kulutus',fpl?D(fpl,2):'–','l/krs')}
     ${cell('Kierroksia jäljellä',D(lapsLeft))}${cell('Bensaa maaliin',need!=null?D(need,0)+' l':'–')}
     ${cell('Pitti-ikkuna',!pw?'–':pw.finish?'maaliin':`${pw.earliest}–${pw.latest}`,pw&&!pw.finish&&laps>=pw.earliest?'auki':'')}
-    ${cell('Stintti',(me?.stint??c.stint??'–')+' krs',isFinite(stintEnd)?`loppuu ~${Math.max(0,stintEnd)} krs (${why})`:'')}
+    ${np&&!(np.finish&&np.fuel==null)?cell('Pittiin',np.inLaps<=1?'TÄLLÄ krs':np.inLaps+' krs',`pitti krs ${np.lap} · nyt ${laps+1}`):cell('Stintti',(me?.stint??c.stint??'–')+' krs',isFinite(stintEnd)?`loppuu ~${Math.max(0,stintEnd)} krs (${why})`:'')}
     ${cell('Sijoitus luokassa',k>=0?'P'+(k+1):'–',esc(me?.cls||'')+(me?.pos?' · yht. P'+me.pos:''))}${(o=>cell('SOF'+(o?' '+esc(o[0]):''),o?o[1]:'–',sofs.filter(x=>x!==o).map(([n,v])=>esc(n)+' '+v).join(' · ')))(sofs.find(([n])=>n===me?.cls)||sofs[0])}</div>`;
   // ero omaan autoon ja sen historia
   const rel=r=>{if(!me||r===me)return null;const ahead=(r.prog||0)>(me.prog||0),g=ahead?Sorsa.gap(r,me):Sorsa.gap(me,r);return g&&g.t!=null?(ahead?1:-1)*g.t:null};
@@ -275,7 +289,7 @@ if(Sorsa.KEY){$('fbBar').hidden=false;$('fbBar').insertAdjacentHTML('beforeend',
 $('fbBar').onclick=async e=>{const b=e.target.closest('[data-fb]');if(!b||!car)return;b.classList.add('sent');setTimeout(()=>b.classList.remove('sent'),3000);
   try{await Sorsa.put(`fb/${car}/k${Date.now()}`,{t:b.dataset.fb,ts:Sorsa.now()})}catch(x){b.classList.remove('sent')}};
 $('car').onchange=e=>{car=e.target.value;PGTS=null;try{localStorage.setItem('sorsa-kuski-auto',car)}catch(x){}render()};
-const toggleMode=()=>{FIELD=!FIELD;try{localStorage.setItem('sorsa-kuski-nakyma',FIELD?'kentta':'kojelauta')}catch(x){}modeUI();render()};
+const toggleMode=()=>{FIELD=!FIELD;AUTOSW=null;try{localStorage.setItem('sorsa-kuski-nakyma',FIELD?'kentta':'kojelauta')}catch(x){}modeUI();render()};
 modeUI();$('modeBtn').onclick=toggleMode;
 $('clsBtn').onclick=()=>{ALLC=!ALLC;try{localStorage.setItem('sorsa-kuski-luokat',ALLC?'kaikki':'oma')}catch(x){}modeUI();render()};
 /* ratin nappi: Bridge kirjoittaa painalluksen ui/{auto}/page ja ui/m-{kone}/page; sivu vaihtuu vain uusista painalluksista.

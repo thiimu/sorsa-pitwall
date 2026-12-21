@@ -244,7 +244,8 @@
         lap += laps; if (isLast) break;
         const left = Math.max(0, fuelNow - laps * fpl), need = Math.min(cp.tank, Math.min(sl, Math.max(1, toEnd - laps)) * fpl);
         const litT = !live && pl && laps === pl && q.lit?.[n - 1] != null ? Math.max(0, Math.min(cp.tank, +q.lit[n - 1])) : null;   // taktiikan tankkaus (sama kuin Plannerissa), kun stintti on taktiikan mukainen
-        t = en + pitTime(num, fixed ? cp.tank - left : litT ?? Math.max(0, need - left), tmask); n++; first = false;   // tankkaus: täysi pitti = tankki täyteen, muuten seuraavan stintin tarve
+        const pf = fixed ? cp.tank - left : litT ?? Math.max(0, need - left); rows[rows.length - 1].pitFuel = pf;   // tankkaus tämän stintin lopun pitissä
+        t = en + pitTime(num, pf, tmask); n++; first = false;   // tankkaus: täysi pitti = tankki täyteen, muuten seuraavan stintin tarve
       }
       const orphan = pick.left('d').filter(a => a.el > (pre ? -60 : T.elapsed0));   // tulevat käsin valitut kuskit, joiden kellonaikaan ei enää osu stinttiä
       return { rows: [...past, ...rows], tot, r, order, sl, lt, orphan };
@@ -252,6 +253,24 @@
     /* Seuraava kuski suunnitelmasta (Sorsa Driver): nykyistä stinttiä seuraava stintti. */
     function nextDriver(num) { try { const rows = buildPlan(num).rows, i = rows.findIndex(x => x.cur), nx = i >= 0 ? rows[i + 1] : rows.find(x => !x.past); return nx ? { d: nx.d, tod: nx.tod, n: nx.n } : null } catch (e) { return null } }
 
+    /* Seuraava pitti (Pitwallin kortti ja Sorsa Driver): kaikki samasta stint planista, jota tiimi seuraa.
+       lap = pittikierros (kierros, jonka lopussa ajetaan varikolle), inLaps/min = kierroksia ja minuutteja siihen,
+       fuel = tankattava määrä (finish = riittää maaliin), tyres = vaihdettavat renkaat ([] = ei vaihdeta),
+       next = seuraava kuski (change = vaihtuuko), turn = nykyisen kuskin vuoroa jäljellä (kierrokset ja minuutit). */
+    function nextPit(num) {
+      try {
+        const S = St(); if (!S.config?.cars?.[num] || preRace()) return null;
+        const P = buildPlan(num), rows = P.rows, i = rows.findIndex(x => x.cur); if (i < 0) return null;
+        const cur = rows[i], nx = rows[i + 1], T = timing(num), c = S.cars?.[num] || {}, now = c.laps || 0;
+        if (cur.isLast || !nx) return { finish: true, lap: cur.to, inLaps: Math.max(0, cur.to - now), min: Math.max(0, (cur.end - T.tod0) / 60), d: cur.d };
+        let k = i; while (k + 1 < rows.length && rows[k + 1].d === cur.d) k++;   // nykyisen kuskin vuoro jatkuu, kunnes kuski vaihtuu
+        const turnEnd = rows[k];
+        return { lap: cur.to, inLaps: Math.max(0, cur.to - now), min: Math.max(0, (cur.end - T.tod0) / 60), tod: cur.end,
+          fuel: cur.pitFuel != null ? Math.min(carP(num).tank || 1e9, cur.pitFuel + (nx.isLast ? carP(num).res || 0 : 0)) : null, res: nx.isLast ? carP(num).res || 0 : 0, finish: !!nx.isLast, tyres: cur.tyre ? CORN.filter((k2, j) => (cur.tmask || 15) & (1 << j)) : [],
+          d: cur.d, next: nx.d, change: nx.d !== cur.d, save: cur.save,
+          turn: { laps: Math.max(0, turnEnd.to - now), min: Math.max(0, (turnEnd.end - T.tod0) / 60), last: turnEnd.isLast } };
+      } catch (e) { return null }
+    }
     /* Kuskien vuorolista: ajettu aika, seuraava vuoro ja lepo ennen sitä. */
     function rota(num, plan, chip) {
       const S = St(), T = timing(num), now = T.pre ? T.start - 1 : T.tod0, rows = plan.rows.filter(x => x.tod != null && x.end != null), D = [...new Set([...roster(num), ...rows.map(x => x.d)])].filter(d => d && d !== '–');
@@ -339,7 +358,7 @@
       <p class="mute" style="font-size:13px;margin:8px 0 0">${o.editable ? 'Himmeät rivit on ajettu, vihreäreunainen on nyt ajossa. Keltainen reuna = valittu käsin (pysyy samassa kellonajassa, vaikka pittejä tulisi lisää), "(auto)" = kierron mukaan. ' : ''}Punainen reuna = kuski ylittäisi ajorajan. Krs-sarakkeen l/krs = stintti vaatii bensansäästöä (tavoitekulutus). Arvioitu kisan loppu: ${(e => klo(e) + (irl(e) ? ` (irl ${irl(e)})` : ''))(nums.length ? plans[nums[0]].rows.slice(-1)[0]?.end : null)}. Ajat ovat simun kellonaikoja (radan kello)${realOff() != null ? ', irl = oikea kellonaika' : '. Oikea kellonaika (irl) näkyy, kun kisa on käynnissä tai Asetuksissa on kisan alku oikeana aikana'}.</p>`;
     }
 
-    return { fuelTarget, realOff, irl, modelKey, modelOf, modelProf, carCfg, reoptPlan, CORN, R, isRace, effCls, ruleCls, roster, swapsOf, lapsByDriver, rotation, unknownDrivers, similarNames, changedAt, stintWear, fitWear, rateAt, tyreLimit, fcTemp, colorMap, otherCars, carP, scStops, raceLen, carRate, pitTime, preRace, startTod, timing, raceLapsEst, pitsDone, mandPits, spotAuto, pastStints, buildPlan, nextDriver, rota, optLine, html, klo };
+    return { fuelTarget, realOff, irl, modelKey, modelOf, modelProf, carCfg, reoptPlan, CORN, R, isRace, effCls, ruleCls, roster, swapsOf, lapsByDriver, rotation, unknownDrivers, similarNames, changedAt, stintWear, fitWear, rateAt, tyreLimit, fcTemp, colorMap, otherCars, carP, scStops, raceLen, carRate, pitTime, preRace, startTod, timing, raceLapsEst, pitsDone, mandPits, spotAuto, pastStints, buildPlan, nextDriver, nextPit, rota, optLine, html, klo };
   }
   window.SorsaPlan = { make, CORN, klo };
 })();

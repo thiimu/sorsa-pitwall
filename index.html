@@ -278,6 +278,7 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 <li><b>Pittihistoria:</b> auton kortin <i>Pittihistoria</i> näyttää jokaisen pitin: kierros, kellonaika, kuski ulos → sisään, pit lane- ja ruutuaika, pit loss (varikkotien hidastus ilman ruutuaikaa) ja pitin kokonaishinta (Yht. = pit loss + ruutuaika), tankattu bensa (~ = arvio ruutuajasta), vaihdetut renkaat ja stintin pituus. Merkinnät-kenttään voi kirjoittaa huomion (esim. splash turva-auton takana), se tallentuu kisaan. Muiden autojen pitit ja stintit: klikkaa auton riviä kenttälistassa (Auton historia).</li>
 <li><b>Turva-auto ja varikko:</b> Sorsa tunnistaa iRacingin turva-auton itse, ja <i>Turva-auto</i>-painikkeella sen voi merkitä käsin (esim. sarjan oma SC). Kun turva-auto alkaa, varikko oletetaan kiinni, kunnes järjestäjä ilmoittaa sen auki (yleensä tekstinä) ja painat <i>Varikko: KIINNI</i> -painiketta, jolloin se vaihtuu tilaan <i>Varikko: auki</i>. Varikon ollessa kiinni Pitwall kertoo, montako kierrosta bensa riittää turva-auton vauhdilla (Asetukset: kulutus turva-auton aikana, oletus 60 %), ja alle 1,5 kierroksen kohdalla ehdottaa emergency pitiä.</li>
 <li><b>Stint plan</b> seuraa toteutuneita pittejä. Jos stintti poikkeaa suunnitelmasta (esim. turva-auto), näkyviin tulee huomautus, ja <i>Laske loppu uudelleen</i> laskee loppukisan optimin nykytilasta. Punainen rivi kertoo, jos käsin valittu kuski ei enää osu mihinkään stinttiin.</li>
+<li><b>Seuraava pitti:</b> auton kortissa stint planin seuraava pitti: pittikierros, kierrokset ja minuutit siihen, tankattava määrä (maaliin, kun seuraava stintti on viimeinen, varabensa mukana), vaihdettavat renkaat, seuraava kuski ja nykyisen kuskin vuoroa jäljellä. Sorsa Driver näyttää saman Pittiin-laskurina ja vaihtaa Kenttä-näkymästä Kojelautaan 2 kierrosta ennen pittiä ja takaisin pitin jälkeen (ei, jos näkymä on kiinnitetty osoitteella ?nakyma=kentta). Kun suunnitelma muuttuu (Laske loppu uudelleen, taktiikka), paneeli seuraa.</li>
 <li><b>Fuel target:</b> auton kortti ja Sorsa Driver näyttävät kulutuksen (l/krs), jolla bensa riittää suunniteltuun pittiin, ja kulutuksen, jolla stinttiä voi jatkaa kierroksen pidempään. Varabensa (Taktiikka-paneelin auton arvot tai automalli) vähennetään. Suunniteltu pittikierros vaihtuu vasta, kun muutos on pysynyt 45 s, joten luku ei hypi. Stintin lopussa näkyy <i>Riittää · ylimääräistä X l</i>, ja jos suunnitelma vaatii säästöä, myös kierros, jolle bensa riittää ilman säästöä. <i>Ei realistinen</i> tarkoittaa, että pidennys vaatisi yli 15 % säästöä.</li>
 <li><b>Incident-raja:</b> Sorsa käyttää iRacingin palvelimen rajaa. Jos palvelimella ei ole rajaa (unlimited), käytetään Asetusten rajaa, esim. sarjan sääntöä. Varoitus tulee kisassa 80 %:ssa ja kun raja on täynnä.</li>
 <li><b>Uusi auto:</b> jos Bridge ajaa autolla, jota ei ole asetuksissa, hälytysriville tulee <i>Lisää tiimin autoksi</i> (tai <i>Ohita</i>).</li>
@@ -482,7 +483,10 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
   <button class="ghost" id="edAdd" style="margin-top:8px">+ Lisää vaihto</button>
   <div class="dlgb"><button class="ghost" id="edCancel">Peruuta</button><button class="swap" id="edSave">Tallenna</button></div>
 </dialog>
-<style>.pwin{font-size:14px;margin:8px 0 2px;padding:6px 10px;border-radius:6px;background:var(--panel2)}.pwin.open{box-shadow:inset 3px 0 0 var(--ok)}.pwin.bad{box-shadow:inset 3px 0 0 var(--bad)}.pwin.ok{color:var(--ok)}
+<style>.np{margin:8px 0 2px;padding:8px 10px;border-radius:8px;background:var(--panel2);border:1px solid var(--line)}.nph{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}.nph b{color:var(--ink);text-transform:none;letter-spacing:0;font-size:14px}
+.npg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:4px}.npg span{display:block;font-size:12px;color:var(--mute)}.npg b{display:block;font-size:20px;line-height:1.15;overflow-wrap:anywhere}.npg small{display:block;font-size:12px;color:var(--mute)}.npt{font-size:13px;margin-top:6px}
+@media (max-width:700px){.npg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pwin{font-size:14px;margin:8px 0 2px;padding:6px 10px;border-radius:6px;background:var(--panel2)}.pwin.open{box-shadow:inset 3px 0 0 var(--ok)}.pwin.bad{box-shadow:inset 3px 0 0 var(--bad)}.pwin.ok{color:var(--ok)}
 @media (max-width:700px){.car:not(.open) .grid4,.car:not(.open) .tyres,.car:not(.open) .src,.car:not(.open)>.src{display:none}.car .chd{cursor:pointer}.car .chd::after{content:"▾";color:var(--mute);margin-left:6px}.car.open .chd::after{content:"▴"}}
 .qrgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}.qr{display:grid;gap:4px;justify-items:center;text-decoration:none;color:var(--ink);font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:10px;padding:8px}.qr svg{width:100%;height:auto;background:#fff;border-radius:6px}
 .rec{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 8px}.rec-h{display:flex;gap:10px;align-items:center}.rec-h b{flex:1}.rec-h .ghost{min-height:32px;padding:2px 8px}.rec-r{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.rec-r .ghost{min-height:36px;padding:6px 10px}
@@ -944,8 +948,9 @@ function carCard(num,now){
    <div class="posbox"><span class="n">P${esc(bp?bp.c:(c.cpos??'–'))}</span><small>luokassa · P${esc(bp?bp.o:(c.pos??'–'))} yht.</small></div></div>
   <div class="big">
    <div class="kpi ${fuelCls}"><span>Bensa riittää</span><span class="n">${lapsFuel==null?'–':Sorsa.dec(lapsFuel,1)}</span><small>krs · ${c.fuel!=null?Sorsa.dec(c.fuel,1)+' l':'–'} · ${fplU?Sorsa.dec(fplU,2)+' l/krs':''}${c.tank?' · tankki '+Sorsa.dec(c.tank,0)+' l':''}</small></div>
-   <div class="kpi"><span>Stintti</span><span class="n">${c.stint??'–'}</span><small>krs · pittejä ${pitCount(num)}${c.prevStint!=null?' · ed. stintti '+c.prevStint:''}</small></div>
+   <div class="kpi"><span>Stintti</span><span class="n">${c.stint??'–'}</span><small>krs ajettu · pittejä ${pitCount(num)}${c.prevStint!=null?' · ed. stintti '+c.prevStint:''}</small></div>
   </div>
+  ${npBox(num)}
   ${(ft=>ft?`<div class="ftl" title="Fuel target: kulutus, jolla bensa (miinus varabensa ${Sorsa.dec(ft.res,1)} l) riittää">Fuel target ${ft.last?'maaliin':'krs '+ft.lap}: <b class="${ft.cur>ft.t0?'warn':'ok'}">${Sorsa.dec(ft.t0,2)}</b> · ${ft.last?'maali +1':'+1 krs'}: <b>${ft.ok1?Sorsa.dec(ft.t1,2):'ei realistinen'}</b> <span class="mute">l/krs · nyt ${Sorsa.dec(ft.cur,2)}</span>${ft.plenty?` · <b class="ok">riittää, ylimääräistä ${Sorsa.dec(ft.surplus,1)} l</b>`:ft.beyond&&!ft.last?` · <span class="warn">suunnitelma krs ${ft.lap} vaatii säästöä ${Sorsa.dec(ft.save0,2)} l/krs, ilman säästöä krs ${ft.noSaveLap}</span>`:''}</div>`:'')(PL.fuelTarget(num))}
   <div class="grid4">
    <div><span>Viimeisin</span><b>${fmtLap(c.last)}</b></div><div><span>Ka 3 krs</span><b>${fmtLap(c.avg3??c.avg5)}</b></div>
@@ -967,6 +972,18 @@ function carCard(num,now){
   <div class="src ${age>15?'stale':''}">${c.ts?`Lähde: ${esc(c.src||'silta')} · päivitetty ${age<90?Math.round(age)+' s':Math.round(age/60)+' min'} sitten`:'Ei dataa sillalta'}</div>
  </article>`;
 }
+/* Seuraava pitti stint planista: pittikierros ja aika siihen, tankkaus, renkaat, seuraava kuski ja nykyisen kuskin vuoroa jäljellä */
+function npBox(num){const p=PL.nextPit(num);if(!p)return'';
+  const t=m=>m<1?'alle 1 min':'~'+Math.round(m)+' min',at=p.tod!=null?' · '+klo(p.tod):'';
+  if(p.finish&&p.fuel==null)return`<div class="np"><div class="nph"><span>Seuraava pitti</span><b>Ei pittejä: maaliin ${p.inLaps} krs · ${t(p.min)}</b></div></div>`;
+  const ty=!p.tyres.length?'ei vaihdeta':p.tyres.length===4?'4 rengasta':p.tyres.join(' ');
+  const now=p.inLaps<=1?'<b>▶ PITTI TÄLLÄ KIERROKSELLA</b>':p.inLaps===2?'<b>▶ pitti seuraavalla kierroksella</b>':'';
+  return`<div class="np"><div class="nph"><span>Seuraava pitti · stint planin mukaan</span>${now}</div>
+  <div class="npg"><div><span>Pitti krs</span><b>${p.lap}</b><small>${p.inLaps} krs · ${t(p.min)}${at}</small></div>
+   <div><span>Tankkaa</span><b>${p.fuel!=null?'~'+Math.round(p.fuel)+' l':'–'}</b><small>${p.finish?'maaliin'+(p.res>0?', sis. varan '+Sorsa.dec(p.res,1)+' l':''):'seuraava stintti'}</small></div>
+   <div><span>Renkaat</span><b>${ty}</b></div>
+   <div><span>Kuski ulos</span><b>${p.change?esc(p.next):'sama jatkaa'}</b><small>${p.change?esc(p.d)+' → '+esc(p.next):esc(p.d)}</small></div></div>
+  <div class="npt">${esc(p.d)}: vuoroa jäljellä <b>${p.turn.laps} krs</b> · ${t(p.turn.min)}${p.save?` · <b>säästä</b>: tavoite ${Sorsa.dec(p.save,2)} l/krs`:''}</div></div>`}
 function drvLaps(num){
   const L=Object.entries(S.laps?.[num]||{}).map(([k,v])=>({n:+k.slice(1),...v})).filter(l=>l.t>0),sw=swapsOf(num),out={};
   for(const l of L){const d=[...sw].reverse().find(s=>s.lap<l.n)?.name;if(!d)continue;(out[d]=out[d]||[]).push(l)}

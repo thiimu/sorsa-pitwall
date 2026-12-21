@@ -88,6 +88,24 @@ async def main():
         check("4 rengasta" in r["r169"] and "71,4" in r["r169"], "Raportti: pitti krs 169 omilla tiedoillaan (ei edellisen splashin)", r["r169"])
         check(r["gtMax"] < 40, "Pit loss: turva-auton aikaiset mahdottomat arvot hylätty", str(r["gtMax"]))
         await pg.close()
+        # Seuraava pitti: Pitwallin kortti ja Driver samasta stint planista; Driver vaihtaa Kojelautaan 2 krs ennen pittiä ja takaisin pitin jälkeen
+        pg, e = await page(b, "", 1440, 900)
+        await pg.evaluate("()=>document.getElementById('startDemo')?.click()")
+        await pg.wait_for_timeout(2500)
+        npw = await pg.evaluate("()=>[...document.querySelectorAll('article.car')].find(a=>a.querySelector('.num')?.textContent==='#125')?.querySelector('.np')?.innerText||''")
+        check("Pitti krs" in npw and "Tankkaa" in npw and "Renkaat" in npw and "vuoroa jäljellä" in npw, "Pitwall: Seuraava pitti -paneeli kortissa", npw.replace("\n", " ")[:160])
+        await pg.close()
+        pg, e = await page(b, "driver/?auto=125", 1440, 900)
+        lapw = (npw.split("Pitti krs")[1].split()[0]) if "Pitti krs" in npw else "?"
+        txt = await pg.evaluate("()=>document.getElementById('main').innerText")
+        check(f"pitti krs {lapw}" in txt and "PITTIIN" in txt.upper(), "Driver: Pittiin-laskuri samalla pittikierroksella kuin Pitwallissa", lapw)
+        r = await pg.evaluate("""()=>{localStorage.setItem('sorsa-kuski-nakyma','kentta');FIELD=true;modeUI();const real=DPL.nextPit;
+          DPL.nextPit=()=>({lap:300,inLaps:2,min:3,fuel:40,finish:false,tyres:[],d:'A',next:'B',change:true,turn:{laps:2,min:3}});render();const a=document.body.classList.contains('field');
+          DPL.nextPit=()=>({lap:300,inLaps:0,min:0,fuel:40,finish:false,tyres:[],d:'A',next:'B',change:true,turn:{laps:0,min:0}});S.cars[car].laps=301;(S.field.rows.find(x=>String(x.num)===car)||{}).onPit=false;render();
+          const b=document.body.classList.contains('field');DPL.nextPit=real;return [a,b]}""")
+        check(r == [False, True], "Driver: Kenttä → Kojelauta 2 krs ennen pittiä ja takaisin pitin jälkeen", str(r))
+        check(not e, "Driver: ei JS-virheitä (seuraava pitti)", "; ".join(e))
+        await pg.close()
         # Planner: taktiikat ja dynaaminen ohjelmointi laskevat
         pg, e = await page(b, "planner/")
         check(not [x for x in e if "WebSocket" not in x], "Planner latautuu", "; ".join(e))
