@@ -6,10 +6,10 @@
 <title>Sorsa Pitwall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="core/sorsa.css?v=3.26">
-<script src="core/sorsa-core.js?v=3.26"></script>
-<script src="core/sorsa-models.js?v=3.26"></script>
-<script src="core/sorsa-plan.js?v=3.26"></script>
+<link rel="stylesheet" href="core/sorsa.css?v=3.27">
+<script src="core/sorsa-core.js?v=3.27"></script>
+<script src="core/sorsa-models.js?v=3.27"></script>
+<script src="core/sorsa-plan.js?v=3.27"></script>
 </head>
 <body>
 
@@ -59,6 +59,7 @@
 .carsec.collapsed{background:var(--panel);border:1px solid var(--line);border-radius:10px}
 .vis label{display:flex;gap:10px;align-items:center;padding:6px 0;font-size:16px}.vis input{width:22px;height:22px;min-height:0}
 </style>
+<div class="alerts" id="valMsg" hidden role="status"></div>
 <div class="alerts" id="alerts" hidden></div>
 <div class="scbar" id="scbar" hidden><button class="ghost" id="scBtn" type="button" title="Järjestäjän turva-auto ilman iRacingin cautionia">Turva-auto</button><span id="plState" class="plst"></span><button class="ghost" id="plBtn" type="button" title="Järjestäjän pit open / pit closed: merkintä näkyy kaikille saman kisan tiimeille (Pitwall, Driver). Turva-auton aikana varikko oletetaan suljetuksi, kunnes joku merkitsee sen auki.">Varikko</button><span id="scTxt" class="mute"></span></div>
 <style>.scbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 16px}.scbar button[aria-pressed="true"]{border-color:var(--warn);color:var(--warn);font-weight:700}.plst{font-weight:700;padding:4px 10px;border-radius:6px;border:2px solid var(--line)}.plst.closed{border-color:var(--warn);color:var(--warn)}</style>
@@ -717,7 +718,7 @@ document.addEventListener('change',e=>{const el=e.target.closest('#plans input.l
   if(!(v>=1)){renderPlan(true);return}
   if(v>max){el.value=max;el.setCustomValidity?.('');alert0(`Stintti ${n}: ${v} krs ei riitä bensalla (enintään ${max} krs säästäen). Asetettu ${max}.`)}
   const P=JSON.parse(JSON.stringify(S.config?.plan||{}));P.cars=P.cars||{};const q=P.cars[num]=P.cars[num]||{},rows=buildPlan(num).rows;
-  const st=(q.stints||[]).slice();for(let i=0;i<n-1;i++)if(!(st[i]>0))st[i]=Math.round(rows.find(r=>r.n===i+1)?.laps||cp.sl);   // aiemmat stintit suunnitelman mukaan
+  const st=(q.stints||[]).slice();for(let i=0;i<n-1;i++)if(!(st[i]>0))st[i]=Math.round(rows.find(r=>(r.pi||r.n)===i+1)?.laps||cp.sl);   // aiemmat stintit suunnitelman mukaan
   st[n-1]=Math.min(v,max);q.stints=st;q.lit=null;q.tyres=q.tyres||rows.filter(r=>!r.isLast).map(r=>!!r.tyre);if(!/käsin/.test(q.src||''))q.src=(q.src?q.src.replace(/^Sorsa Planner: /,'')+', ':'')+'muokattu käsin';
   q.man={...(q.man||{}),[n]:1};savePlan(P,`#${num} stintin ${n} pituus`)});
 /* Laske loppu uudelleen: optimi nykytilasta suunnitelmaksi (kaksivaiheinen, ettei painu vahingossa) */
@@ -726,7 +727,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-reop
   const num=b.dataset.reopt,r=PL.reoptPlan(num);if(!r){alert0('Optimia ei voi laskea: bensa- tai kierrostieto puuttuu.');return}
   const P=JSON.parse(JSON.stringify(S.config?.plan||{}));P.cars=P.cars||{};const q=P.cars[num]=P.cars[num]||{};
   q.stints=r.stints;q.tyres=r.tyres;q.tmask=r.tmask;q.lit=null;q.src='Optimi loppukisaan '+klo(timing(num).tod0).replace('klo ','klo ');q.drivers=null;delete q.man;
-  Object.entries(q.over||{}).forEach(([k,o])=>{if(o&&/^\d+$/.test(k)&&+k>pastStints(num).length){delete o.t;if(!Object.keys(o).length)delete q.over[k]}});   // tulevien stinttien rengasvalinnat optimista
+  Object.entries(q.over||{}).forEach(([k,o])=>{if(o&&/^\d+$/.test(k)&&+k>Math.min(pastStints(num).length,PL.planMap(num).next-1)){delete o.t;if(!Object.keys(o).length)delete q.over[k]}});   // tulevien stinttien rengasvalinnat optimista
   await savePlan(P,`#${num} Laske loppu uudelleen`)});
 document.addEventListener('change',e=>{const f=e.target.closest('[data-plan] select[data-f]');if(f)setOver(f)});
 /* osumaton käsin valittu kuski pois */
@@ -817,7 +818,11 @@ document.addEventListener('click',async e=>{const a=e.target.closest('[data-addc
   if(!a)return;const n=a.dataset.addcar,row=(S.field?.rows||[]).find(r=>String(r.num)===n)||{};
   const drivers=[...new Set([...Object.values(S.bridges||{}).filter(b=>b&&String(b.car)===n&&b.user).map(b=>b.user),row.driver].filter(Boolean))];
   a.disabled=true;try{await Sorsa.patch('config/cars/'+n,{crew:row.team||('Auto #'+n),cls:row.cls||null,drivers});alert0(`Auto #${n} lisätty (${row.team||'nimi puuttuu'}). Tarkista kuskit ja järjestys Asetuksista.`)}catch(x){a.disabled=false;alert0('Lisäys epäonnistui: '+x.message)}});
-function renderAlerts(){
+/* Kulutus vaihtui mitattuun: viesti pysyy, kunnes joku tiimistä vastaa. Sama rivi molemmissa näkymissä. */
+function renderVal(){const h=PL.valueMsgHTML(),el=$('valMsg');el.hidden=!h;setH(el,h)}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-val]');if(!b)return;b.disabled=true;const W=PL.valuePaths(b.dataset),old=Object.fromEntries(Object.keys(W).map(k=>[k,cfgAt(S.config,k)]));
+  try{if(KEY)await Sorsa.patch('config',W);if(b.dataset.val!=='ok')undoAdd({label:`#${b.dataset.num} ${b.dataset.val==='own'?'oma arvo':'mitattu arvo'} käyttöön`,old,now:W})}catch(x){alert0('Tallennus epäonnistui: '+(x.message||x))}b.disabled=false});
+function renderAlerts(){renderVal();
   const out=[],now=Sorsa.now();
   /* Bridge ajaa autoa, jota ei ole Asetuksissa: lisäys yhdellä napilla (ei automaattisesti) */
   if(KEY&&!demoOn){const seen=new Set();/* vain auto, jolla Bridge on ajanut (ei katsojan tai ajamattoman koneen omaa harjoitusautoa) */for(const b of Object.values(S.bridges||{}))if(b&&b.car&&b.driving&&!DROVE.has(String(b.car))){DROVE.add(String(b.car));try{localStorage.setItem('pw-drove-'+KEY,JSON.stringify([...DROVE]))}catch(e){}}Object.values(S.bridges||{}).filter(b=>b&&b.car&&!b.spectator&&DROVE.has(String(b.car))&&now-(b.ts||0)<90&&!S.config?.cars?.[b.car]&&!ADDSKIP.has(String(b.car))).forEach(b=>{const n=String(b.car);if(seen.has(n))return;seen.add(n);
@@ -838,7 +843,7 @@ function renderAlerts(){
     else if(c.ts&&now-c.ts>30)out.push([1,'warn',`#${num}: ei dataa rigiltä ${Math.round((now-c.ts)/60)} min`]);
     const fu=Sorsa.fuelPerLap(S,num,S.config?.cars?.[num]?.fpl),fc=isRace()?Sorsa.fuelCall(S,c,fu):null;
     if(fc!=null&&!c.onPit){if(fc<=1)out.push([3,'bad',`#${num}: pittiin tällä kierroksella`]);else if(fc===2)out.push([2,'warn',`#${num}: pitti seuraavalla kierroksella`])}
-    if(isRace()){(PL.pitCheck(num)?.W||[]).forEach(w=>out.push([w.lv,w.lv>=3?'bad':'warn',`#${num}: ${w.t}`]));(PL.pitReport(num)?.W||[]).forEach(w=>out.push([w.lv,'warn',`#${num}: ${w.t}`]))}
+    if(isRace()){const sh=PL.shortStints(num)[0];if(sh)out.push([2,'warn',`#${num}: bensa ei riitä stint planiin (stintti ${sh.n}: suunnitelma ${sh.plan} krs, enintään ${sh.can} krs)`]);(PL.pitCheck(num)?.W||[]).forEach(w=>out.push([w.lv,w.lv>=3?'bad':'warn',`#${num}: ${w.t}`]));(PL.pitReport(num)?.W||[]).forEach(w=>out.push([w.lv,'warn',`#${num}: ${w.t}`]))}
     const left=Math.min(r.lc-r.cons,r.lt-(r.tot[r.cur]||0));
     if(isFinite(left)&&left<=3)out.push([left<=1?3:2,left<=1?'bad':'warn',`#${num}: ${r.cur} ${left<=0?'rajalla':left+' krs rajaan'}`]);
     if(FCLOW[num])out.push([2,'warn',`#${num}: ${PL.tyName(FCLOW[num])==='kaikki'?'kaikki renkaat':CORN.filter((k,i)=>FCLOW[num]&(1<<i)).join(' ')} ei kestä seuraavaa stinttiä, vaihto puuttuu stint planista`]);

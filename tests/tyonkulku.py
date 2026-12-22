@@ -175,6 +175,46 @@ async def j2(b):
     await pg.goto(e2e.SITE + f'/#k={K}'); await pg.wait_for_timeout(6000); check(await pg.evaluate("()=>!!document.getElementById('verNote')"), 'J2: vanha avoin sivu pyytää päivittämään'); await ctx.close()
 
 
+async def j3(b):
+    # säännöt 2, 3 ja 7: mitattu voittaa kisassa, viesti pysyy vastaukseen asti, oma arvo näkyy mitatun vieressä
+    d = rt24.rt24(6.3); K = 'tk-j3-a1b2c3d4e5'; d['config']['cars']['12'].update(lap=490, fpl=18, tank=108.9, res=0.3, rate=1.85, tt=5, loss=50, to=0, sim=0)
+    d['config']['plan'] = {'cars': {'12': {'stints': [6] * 24, 'tyres': [True] * 24, 'src': 'Testi'}}}; put(K, d)
+    A = await show(b, f'#k={K}'); B = await show(b, f'?view=plan&auto=12#k={K}')
+    P = "()=>{const c=PL.carP('12');return[+c.fpl.toFixed(2),c.sl,PL.buildPlan('12').rows.filter(x=>!x.past&&!x.cur).slice(0,3).map(x=>x.laps)]}"
+    v = await A.evaluate(P); m = await A.inner_text('#valMsg')
+    check(v[0] == 15.7 and v[2] == [6, 6, 6], 'J3: kisassa mitattu kulutus voittaa, suunnitelman stintit eivät muutu', str(v))
+    check(v[1] == 6 and not m.strip(), 'J3: ei viestiä, kun tankillinen ei muutu (6 krs)', m)
+    req('PATCH', f'/e/{K}/d/config/cars/12', {'fpl': 13}); await A.wait_for_timeout(1500); m = await A.inner_text('#valMsg'); m2 = await B.inner_text('#valMsg')
+    check('#12: kulutus vaihtui mitattuun, 13,00 → 15,70 l/krs. Tankillinen riittää nyt 6 krs, oli 8.' in m and m2 == m, 'J3: selkeä viesti Pitwallissa ja Plannerissa', m)
+    await A.wait_for_timeout(1500); check('#12' in await A.inner_text('#valMsg'), 'J3: viesti pysyy, kunnes siihen vastataan')
+    D = await show(b, f'driver/?auto=12#k={K}'); check('vaihtui mitattuun' not in await D.inner_text('body'), 'J3: viesti ei näy kuskille')
+    await A.click('#valMsg [data-val="own"]'); await A.wait_for_timeout(1300); v = await B.evaluate(P); t = await B.inner_text('#plans')
+    check(v[0] == 13 and '13,00 l/krs oma arvo · mitattu 15,70 l/krs' in t.replace('\n', ' ') and not await A.is_visible('#valMsg'), 'J3: Pidä oma arvo voittaa, molemmat näkyvissä', str(v) + t[:0])
+    await D.wait_for_timeout(500); check('13,00' in await D.inner_text('#main'), 'J3: oma arvo käytössä myös Driverissa')
+    await B.click('#plans [data-val="free"]'); await B.wait_for_timeout(1300); v = await B.evaluate(P); check(v[0] == 15.7, 'J3: Käytä mitattua vapauttaa oman arvon', str(v))
+    await A.click('#valMsg [data-val="ok"]'); await A.wait_for_timeout(1300); check(not await A.is_visible('#valMsg') and not await B.is_visible('#valMsg'), 'J3: OK kuittaa viestin kaikilta')
+    # sääntö 7: kuskin vaihdon jälkeen kuskin aiempi arvo; yli 107 % pois; offtrack-kierros mukana
+    r = await A.evaluate("""()=>{const mk=(L,sw)=>({laps:{'1':Object.fromEntries(L.map((x,i)=>['l'+(i+1),{t:x[0],fuel:x[1],ok:true,...(x[2]||{})}]))},drivers:{'1':{swaps:sw}},cars:{},session:{type:'Race',state:4}}),
+      a=[...Array(12).fill([90,3]),...Array(8).fill([95,2.5]),[96,2.6]],S1=mk(a,[{lap:0,name:'A'},{lap:12,name:'B'}]),S2=mk([...a,[91,3.1],[89,2.9]],[{lap:0,name:'A'},{lap:12,name:'B'},{lap:21,name:'A'}]),S3=mk([...Array(9).fill([90,3]),[140,3],[130,2]],[{lap:0,name:'A'}]),S4=mk([...Array(9).fill([90,3,{wet:false}]),...Array(6).fill([100,2.6,{wet:true}])],[{lap:0,name:'A'}]),S5=mk(Array(4).fill([490,15]),[{lap:0,name:'A'}]);
+      return[S1,S2,S3,S4,S5].map(s=>{const m=Sorsa.measured(s,'1');return[m.lt,m.fpl,m.basis]})}""")
+    check(r[0][:2] == [95, 2.5] and r[1][0] == 90 and r[1][2] == 'kuski' and r[2][:2] == [90, 3] and r[3][:2] == [100, 2.6] and r[4][:2] == [490, 15], 'J3: mitattu arvo kuskeittain, kuiva/märkä erikseen, 107 % raja, pitkällä radalla 3 krs', str(r))
+    await D.context.close()
+    r = await A.evaluate("()=>{const S=SorsaPW.state();S.config.plan.cars['12'].stints=[6,6,6,6,6,6,6,6,9,8];return PL.shortStints('12')}"); check(r and r[0]['plan'] == 9 and r[0]['can'] == 8, 'J3: bensan riittämättömyys varoitetaan, ei lyhennetä hiljaa', str(r))
+    # ylimääräinen pitti ei siirrä käsin valittuja renkaita eikä pituuksia
+    r = await A.evaluate("""()=>{const S=SorsaPW.state(),q=S.config.plan.cars['12'];q.stints=[8,8,8,8,8];const f=(...s)=>{let l=0;return PL.planMap('12',s.map(x=>({laps:x,to:l+=x})))};return[f(8,8),f(8,3),f(8,5),f(16),f(8,3,8)].map(x=>[x.pi,x.next,x.shift])}""")
+    check(r == [[[1, 2], 3, 0], [[1, None], 2, 3], [[1, 2], 3, -3], [[2], 3, 0], [[1, None, 2], 3, 3]], 'J3: suunnitelman pitit sidottu lähimpään pittikierrokseen', str(r))
+    check(not A.errs and not B.errs, 'J3: ei JS-virheitä', '; '.join(A.errs[:2] + B.errs[:2])); await A.context.close(); await B.context.close()
+    # sääntö 1: ennen kisaa käsin annettu voittaa harjoituksen mittauksen
+    d = rt24.rt24(2.2, typ='Practice', remain=10800); K = 'tk-j3b-a1b2c3d4e5'; d['config']['cars']['12'].update(lap=500, fpl=16.4, tank=100, rate=1.85, tt=5, loss=61); put(K, d)
+    A = await show(b, f'?view=plan&auto=12#k={K}'); v = await A.evaluate("()=>{const c=PL.carP('12');return[c.fpl,c.lt,c.tank]}"); check(v == [16.4, 500, 100], 'J3: ennen kisaa oma arvo voittaa mitatun', str(v))
+    fr = await tac_frame(A); await fr.evaluate(SET, {'pl': '61.5', 'd3': '7.7'}); await A.wait_for_timeout(500); await fr.evaluate(SET, {'trk': 'nc'}); await A.wait_for_timeout(600)
+    v = await fr.evaluate("()=>[V('pl'),V('f'),V('tslp'),V('d3'),document.getElementById('trkKept').innerText,srcOf('pl').k]"); check(v[0] == '61.5' and v[1] == '16.4' and v[2] == '0.48' and v[3] == '7.7' and 'pit lane loss' in v[4] and v[5] == 'oma', 'J3: pohja täyttää vain arviot, omat ja luokkaero säilyvät', str(v))
+    await fr.evaluate("()=>document.getElementById('trkAll').click()"); await A.wait_for_timeout(400); check(await fr.evaluate("()=>V('pl')") == '50', 'J3: Korvaa myös nämä pohjalla')
+    await fr.evaluate(SET, {'pl': '61.5'}); await A.wait_for_timeout(500); await apply(A, fr); c = cfg_of(K)['cars']['12']; check(c['src']['loss']['k'] == 'oma' and c['src']['loss']['t'] and c['vm'], 'J3: arvon lähde ja päiväys tallentuvat', str(c.get('src'))[:200])
+    req('PATCH', f'/e/{K}/d/config/cars/12', {'model': 'Porsche 911 GT3 R (992)'}); req('PATCH', f'/e/{K}/d/field/rows/0', {'x': 1}); await A.wait_for_timeout(1800); t = await fr.inner_text('#modNote')
+    check('Automalli vaihtui (Porsche 911 GT3 R' in t, 'J3: automallin vaihto huomataan', t[:200]); await A.context.close()
+
+
 async def main():
     from playwright.async_api import async_playwright
     e2e.serve(); seed(); sel = sys.argv[1:]
@@ -188,6 +228,6 @@ async def main():
     sys.exit(1 if e2e.FAILS else 0)
 
 
-OSAT = {'nakyvyys': nakyvyys, 'j1': j1, 'j2': j2}
+OSAT = {'nakyvyys': nakyvyys, 'j1': j1, 'j2': j2, 'j3': j3}
 if __name__ == '__main__':
     asyncio.run(main())

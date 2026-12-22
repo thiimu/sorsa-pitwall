@@ -360,14 +360,38 @@
   /* Pitti (pits, kierros ajettuna) ja pysähdys (stops, kierros varikkotiellä) kirjautuvat Bridgeltä peräkkäisillä kierrosnumeroilla: yhdistetään kierroksen tarkkuudella. */
   const stopOf = (st, num, lap) => { const x = (st.stops && st.stops[num]) || {}; return x['l' + lap] || x['l' + (lap + 1)] || null };
   const pitOf = (st, num, lap) => { const x = (st.pits && st.pits[num]) || {}; return x['l' + lap] || x['l' + (lap - 1)] || null };
-  /* Kulutus per kierros: kierrosdatan mediaani (10 viimeisintä vihreää kierrosta, ei kierrosta 1 eikä pittikierroksia), kun niitä on vähintään 3;
-     muuten Bridgen keskiarvo, jos se on vähintään 3 kierroksesta, muuten fb (asetus). Kisan alun 1–2 kierrosta antavat liian pienen kulutuksen. */
+  /* Auton mitattu vauhti ja kulutus suunnitelmaan: mediaani enintään 10 kierroksesta tai 60 minuutista, vähintään 5 kierrosta (yli 5 min radalla 3).
+     Kaikki kierrokset mukana (myös offtrack); pois vain kierros 1, pitin sisään- ja ulostulokierrokset ja yli 107 % mediaanista.
+     Alkaa alusta kuskin tai kuivan/märän vaihtuessa; siihen asti kuskin aiempi arvo, ja jos sitä ei ole, auton edellinen arvo. */
+  const MEAS = new Map();
+  function measured(st, num) {
+    const LP = (st.laps && st.laps[num]) || {}, ks = Object.keys(LP), sw0 = (st.drivers && st.drivers[num] && st.drivers[num].swaps) || [], sw = (Array.isArray(sw0) ? sw0 : Object.values(sw0)).filter(Boolean).slice().sort((a, b) => a.lap - b.lap);
+    const pit = [...Object.values((st.pits && st.pits[num]) || {}), ...Object.values((st.stops && st.stops[num]) || {})], lk = ks.reduce((m, k) => Math.max(m, +k.slice(1) || 0), 0);
+    const key = num + '|' + ks.length + '|' + lk + '|' + ((LP['l' + lk] || {}).t || 0) + '|' + pit.length + '|' + sw.map(s => s.lap + s.name).join(), hit = MEAS.get(num); if (hit && hit.key === key && hit.ref === LP) return hit.v;
+    const pl = new Set(); pit.forEach(p => { if (p && p.lap != null) { pl.add(p.lap); pl.add(p.lap + 1) } });
+    const who = n => { let d = ''; for (const s of sw) if (s.lap < n) d = s.name; return d };
+    const L = ks.map(k => ({ n: +k.slice(1), ...(LP[k] || {}) })).filter(l => l.n >= 2 && l.ok !== false && l.t > 0 && !pl.has(l.n)).sort((a, b) => a.n - b.n).map(l => ({ ...l, d: who(l.n) }));
+    const done = v => { MEAS.set(num, { key, ref: LP, v }); return v }; if (!L.length) return done(null);
+    const last = L[L.length - 1], drv = sw.length ? sw[sw.length - 1].name : last.d, min = med(L.slice(-20).map(l => l.t)) > 300 ? 3 : 5, wet = l => l.wet == null ? null : !!l.wet, sameW = l => wet(l) == null || wet(last) == null || wet(l) === wet(last);
+    const win = G => { const m = med(G.slice(-20).map(l => l.t)), A = G.filter(l => l.t <= m * 1.07), out = []; let s = 0; for (let i = A.length - 1; i >= 0 && out.length < 10 && (s < 3600 || out.length < min); i--) { out.push(A[i]); s += A[i].t } return out };
+    let i = L.length; while (i > 0 && L[i - 1].d === drv && sameW(L[i - 1])) i--;
+    let W = win(L.slice(i)), basis = 'nyt';
+    if (W.length < min) { W = win(L.filter(l => l.d === drv && sameW(l))); basis = 'kuski' }
+    if (W.length < min) { W = win(L.filter(sameW)); basis = 'auto' }
+    if (W.length < min) return done({ n: W.length, min, lt: null, fpl: null, d: drv });
+    const F = W.map(l => l.fuel).filter(x => x > 0);
+    return done({ n: W.length, min, lt: med(W.map(l => l.t)), fpl: F.length >= min ? med(F) : null, nf: F.length, d: drv, basis });
+  }
+  const inRace = st => { const s = (st && st.session) || {}; return !!(s.type && /race/i.test(s.type) && (s.state == null || s.state >= 4)) };
+  /* Oma arvo: kisan aikana käsin syötetty arvo voittaa mitatun, kunnes se vapautetaan (config/cars/{auto}/own/{arvo} = aikaleima). */
+  const ownVal = (st, num, k) => { const c = st.config && st.config.cars && st.config.cars[num]; return c && c.own && c.own[k] && +c[k] > 0 && inRace(st) ? +c[k] : null };
+  /* Kulutus per kierros: oma arvo (kisan aikana) > mitattu (measured) > Bridgen keskiarvo riittävästä määrästä > fb (asetus) > arvio.
+     Kisan alun 1–2 kierrosta antavat liian pienen kulutuksen. */
   function fuelPerLap(st, num, fb) {
-    const c = (st.cars && st.cars[num]) || {}, pl = new Set();
-    [...Object.values((st.pits && st.pits[num]) || {}), ...Object.values((st.stops && st.stops[num]) || {})].forEach(p => { if (p && p.lap != null) { pl.add(p.lap); pl.add(p.lap + 1) } });
-    const v = Object.entries((st.laps && st.laps[num]) || {}).map(([k, x]) => ({ n: +k.slice(1), ...(x || {}) })).filter(l => l.n >= 2 && l.ok && l.fuel > 0 && !pl.has(l.n)).sort((a, b) => a.n - b.n).slice(-10).map(l => l.fuel);
-    if (v.length >= 3) return med(v);
-    if (c.fpl > 0 && (c.nFpl || 0) >= 3) return c.fpl;
+    const c = (st.cars && st.cars[num]) || {}, own = ownVal(st, num, 'fpl'), m = measured(st, num);
+    if (own) return own;
+    if (m && m.fpl) return m.fpl;
+    if (c.fpl > 0 && (c.nFpl || 0) >= (m && m.min || 5)) return c.fpl;
     return fb > 0 ? fb : (c.fpl || c.fplEst || null);
   }
   /* Luokan kärjen ennustettu kierrosmäärä maaliin (kuskirajan %-yksikkö): kärjen kierrokset + jäljellä oleva aika / kärjen kierrosaika. */
@@ -683,5 +707,5 @@
     if (dot) { dot.classList.toggle('on', s.k === 'on'); dot.classList.toggle('warn', s.k === 'warn' || s.k === 'wait'); dot.classList.toggle('off', s.k === 'off') }
     if (el) { el.textContent = short ? s.short || s.txt : s.txt; el.title = s.tip || '' }
   }
-  window.Sorsa = { VER, versionWatch, now, hm, netState, netCommon, rejoin, paceOf, fuelCall, lapFrac, setPitlane, reconcile, lossOk, posFeed, livePos, fieldRows, pitState, fixSwaps, mergeStops, keepField, classColor, classShape, classIcon, mark, labels, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
+  window.Sorsa = { measured, ownVal, inRace, VER, versionWatch, now, hm, netState, netCommon, rejoin, paceOf, fuelCall, lapFrac, setPitlane, reconcile, lossOk, posFeed, livePos, fieldRows, pitState, fixSwaps, mergeStops, keepField, classColor, classShape, classIcon, mark, labels, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
 })();
