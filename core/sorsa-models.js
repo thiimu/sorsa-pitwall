@@ -173,5 +173,15 @@
     return { ...best, bad: best.cost >= 1e4 };
   }
 
-  window.SorsaModels = { tyreMasks, lapModel, fairPace, Kalman, monteCarlo, shrink, wls, med, dpStints };
+  /* 3.24: Plannerin hidastukset prosentteina kierrosajasta. Vanha tallennus (sekunteina: tsl, fs, cl, cl2) muunnetaan sen omalla kierrosajalla, joten tulos ei muutu.
+     Poikkeus: pitkällä radalla (yli 5 min) koskemattomat vanhat oletukset olivat lyhyen radan sekunteja → RT24h-pohjan arviot. */
+  const slowNum = x => +String(x ?? '').replace(',', '.') || 0;
+  function lapSec(x) { const s = String(x ?? '').trim().replace(',', '.').replace(/^(\d+)\.(\d{1,2})\.(\d+)$/, '$1:$2.$3'), m = s.match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/); return m ? (+(m[1] || 0)) * 60 + +m[2] : 0 }
+  function slowPct(v, lap) {
+    const o = { ...(v || {}) }, L = lapSec(o.lap) || +lap || 0, K = ['tsl', 'fs', 'cl', 'cl2']; if (!(L > 0) || !K.some(k => o[k] != null && o[k + 'p'] == null)) return o;
+    const old = [0.75, 0.45, 0.04, 0.2], est = ['0.48', '0.70', '0.500', '0.700'], same = L > 300 && K.every((k, i) => slowNum(o[k]) === old[i]);
+    K.forEach((k, i) => { if (o[k] != null && o[k + 'p'] == null) o[k + 'p'] = same ? est[i] : String(+(slowNum(o[k]) / L * 100).toFixed(4)) }); return o;
+  }
+
+  window.SorsaModels = { slowPct, lapSec, tyreMasks, lapModel, fairPace, Kalman, monteCarlo, shrink, wls, med, dpStints };
 })();

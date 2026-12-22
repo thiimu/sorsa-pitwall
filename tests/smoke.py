@@ -220,6 +220,15 @@ console.log(JSON.stringify({ok,l:n(0),r:n(1),ms:r.ms}))"""
         check(r["n"] >= 2, "Planner laskee taktiikat", str(r["n"]))
         check(r["dp"], "Planner: DP-optimi mukana", r["best"])
         check(bool(r["live"]) and r["live"] != "–", "Planner: optimi loppukisaan", r["live"])
+        # 3.24: hidastukset prosentteina kierrosajasta: skaalautuvat kierrosaikaan, vanha tallennus sekunteina muuntuu samaksi tulokseksi
+        r = await pg.evaluate("""()=>{const S=(id,v)=>{document.getElementById(id).value=v},sel=t=>{const s=document.getElementById('trk');s.value=t;s.dispatchEvent(new Event('change'))};
+            sel('nc');S('tank','110');calc();const nc=[I.tsl,document.getElementById('u_tslp').textContent,document.getElementById('o_ws').textContent,JSON.parse(localStorage.getItem(KEY)).v.tsl];
+            const L=I.lap;S('lap','4:05.000');calc();const half=I.tsl/nc[0];
+            localStorage.setItem(KEY,JSON.stringify({v:{trk:'oma',lap:'1:44.200',tsl:'1.3',tw:'67',fs:'0,9',cl:'0.06',cl2:'0.30'},F,pv:7}));load();calc();const old=[I.tsl,I.fs,I.cl,I.cl2];
+            localStorage.setItem(KEY,JSON.stringify({v:{trk:'oma',lap:'8:12.000',tsl:'0.75',tw:'68',fs:'0.45',cl:'0.04',cl2:'0.20'},F,pv:7}));load();calc();return {nc,half,old,def:I.tsl}}""")
+        check(abs(r["nc"][0] - 2.352) < 0.001 and r["nc"][1] == "= 2,35 s/krs" and r["nc"][2] == "68" and abs(float(r["nc"][3]) - 2.352) < 0.001 and abs(r["half"] - 0.5) < 0.001, "Planner: hidastus prosentteina kierrosajasta (RT24h-pohja 2,35 s/krs)", str(r))
+        check(all(abs(a - b) < 0.0005 for a, b in zip(r["old"], [1.3, 0.9, 0.06, 0.3])), "Planner: vanha tallennus sekunteina antaa saman tuloksen", str(r["old"]))
+        check(r["def"] > 2, "Planner: vanhat lyhyen radan oletukset korjautuvat pitkällä radalla", str(r["def"]))
         await pg.close()
         # Coach: analyysinäkymä
         for w, h in [(1440, 900), (390, 844)]:

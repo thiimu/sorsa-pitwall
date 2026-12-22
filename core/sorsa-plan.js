@@ -86,7 +86,7 @@
     /* maski (1=LF 2=RF 4=LR 8=RR) → teksti */
     const tyName = m => ({ 0: 'ei renkaita', 15: 'kaikki', 5: 'vasemmat', 10: 'oikeat', 3: 'etu', 12: 'taka' })[m] || CORN.filter((k, i) => m & (1 << i)).join(' ');
     /* Kuluneen renkaan hidastus (s/krs yhtä keskimääräistä kulumaprosenttia kohden) auton Planner-profiilista; 0, jos profiilia ei ole */
-    const wearK = num => { const v = St().config?.planner?.[num]?.v || {}, n = x => +String(x ?? '').replace(',', '.'), s = n(v.tsl), w = n(v.tw); return s > 0 && w >= 0 && w < 100 && v.tw !== '' ? s / (100 - w) : 0 };
+    const wearK = num => { const v = SorsaModels.slowPct(St().config?.planner?.[num]?.v, carCfg(num).lap), n = x => +String(x ?? '').replace(',', '.'), L = SorsaModels.lapSec(v.lap) || +carCfg(num).lap || 0, s = L > 0 && v.tslp != null ? n(v.tslp) * L / 100 : n(v.tsl), w = n(v.tw); return s > 0 && w >= 0 && w < 100 && v.tw !== '' ? s / (100 - w) : 0 };
     /* 3.23: rengasennuste renkaittain stint planin stinteille, jos mitään ei vaihdeta. need = viimeistään missä pitissä rengas on vaihdettava (null = kestää maaliin). */
     function tyreFc(num) {
       const { model, st } = fitWear(num); if (!st.length || !CORN.every(k => model[k])) return null;
