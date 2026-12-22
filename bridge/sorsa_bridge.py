@@ -721,7 +721,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.23"
+VERSION = "3.24"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -1601,9 +1601,13 @@ class Runs:
 
     def __init__(self, machine):
         self.mid = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in machine)
-        self.cur = self.tail = None
-        self.age, self.lastw, self.key, self.pp = {c: None for c in CORNERS}, None, None, None
-        self.wdist = 0.0                                 # matka edellisestä kulumalukemasta: lukema päivittyy vain ruudussa tai radalta poistuttaessa
+        self.cur = self.tail = self.key = self.pp = None
+        self.new_car()
+
+    def new_car(self):
+        """iRacingin kulumalukema päivittyy vain varikkoruutuun tullessa ja radalta poistuttaessa, EI renkaanvaihdossa: vanha lukema näkyy seuraavaan
+        ruutuun asti. raw = viimeisin lukema, base = renkaan pinta matkan wd alussa (vaihdon jälkeen 100), age = renkaan ikä kierroksina (None = ei tiedossa)."""
+        self.raw, self.base, self.wd, self.age, self.skip = None, None, {c: 0.0 for c in CORNERS}, {c: None for c in CORNERS}, False
 
     @staticmethod
     def wear(src):
@@ -1615,17 +1619,30 @@ class Runs:
             out[c] = round(sum(v) / len(v) * 100, 2)
         return out
 
-    def tyres(self, w):
-        """Uudet renkaat: pintaa on enemmän kuin viimeksi. Palauttaa vaihdetut renkaat."""
+    def fresh(self, corners):
+        """Renkaat vaihdettiin: pinta 100 %, vaikka iRacingin lukema on vielä vanhan renkaan."""
+        for c in corners:
+            self.age[c], self.wd[c] = 0.0, 0.0
+            if self.base:
+                self.base[c] = 100.0
+
+    def reading(self, w):
+        """Uusi kulumalukema. Palauttaa {w1, used, wd, late} tai None. late = renkaat, joiden vaihtoa ei nähty (pintaa enemmän kuin edellisellä kerralla)."""
         if not w:
-            return []
-        new = [c for c in CORNERS if (self.lastw and w[c] > self.lastw[c] + 0.5) or (self.lastw is None and w[c] >= 99.9)]
-        for c in new:
-            self.age[c] = 0.0
-        if new and len(new) == 4:
-            self.wdist = 0.0
-        self.lastw = dict(w)
-        return new
+            return None
+        if self.raw is None or min(w.values()) >= 99.9:          # ensimmäinen lukema tai uusi auto
+            first, self.raw, self.base = self.raw is None, dict(w), dict(w)
+            if min(w.values()) >= 99.9 and (first or max(self.wd.values()) < 0.3 or self.cur is None):
+                self.fresh(CORNERS)
+            return None
+        if max(abs(w[c] - self.raw[c]) for c in CORNERS) <= 0.05:
+            return None
+        late = [c for c in CORNERS if w[c] > self.base[c] + 0.5]
+        used = {c: round(max(0.0, (100.0 if c in late else self.base[c]) - w[c]), 2) for c in CORNERS}
+        out = {"w1": {c: round(w[c], 1) for c in CORNERS}, "used": used, "wd": {c: round(self.wd[c], 2) for c in CORNERS}, "late": late}
+        self.raw, self.base, self.wd = dict(w), dict(w), {c: 0.0 for c in CORNERS}
+        skip, self.skip = self.skip, False                       # reset kesken ajon: renkaiden historiaa ei tiedetä, seuraava lukema on vain uusi lähtöpiste
+        return out if max(out["wd"].values()) >= 0.3 and not skip else None
 
     def finish(self, why, t):
         r, self.cur = self.cur, None
@@ -1634,9 +1651,16 @@ class Runs:
         return self.row(r)
 
     def row(self, r):
-        if r["_dist"] < self.MIN_DIST and not r["laps"]:
-            return None
+        if r.get("end") and r["_dist"] < self.MIN_DIST and not r["laps"]:
+            return r["_id"], None                        # siirtymä jäi alle kierroksen: lähdössä kirjattu rivi pois
         return r["_id"], {**{k: v for k, v in r.items() if not k.startswith("_") and v is not None}, "dist": round(r["_dist"], 2)}
+
+    def service(self, q):
+        """Varikkokäynnin yhteenveto ajon riville. Rengas on vaihdettu, kun sen PitSvFlags-bitti sammui huollon aikana (pelkkä pyyntö ei riitä) tai käyttölaskuri kasvoi."""
+        chg, add = [c for i, c in enumerate(CORNERS) if q.get("_off", 0) & (1 << i) or c in q.get("_cnt", ())], q.get("_add", 0.0)
+        q["pit"] = {"stall": round(q["_out"] - q["_t1"], 1), "add": round(add, 2) if add > 0.3 else 0, "ft": round(q.get("_ft", 0.0), 1), "act": round(q.get("_act", 0.0), 1), "ch": chg, "rep": q.get("_rep")}
+        self.fresh(chg)
+        return chg
 
     def step(self, src, info, sn, now):
         """Palauttaa kirjoitettavat rivit [(id, rivi)]."""
@@ -1652,49 +1676,78 @@ class Runs:
         if key != self.key:
             if self.cur:
                 out.append(self.finish("sessio", t))
+            if self.key is None or key[0] != self.key[0]:    # uusi palvelin: auto ja renkaat ovat uudet
+                self.new_car()
+            else:                                        # seuraava sessio (aika-ajo, kisa) alkaa uusilla renkailla
+                self.fresh(CORNERS)
             self.key, self.tail = key, None
-            if key[0] != getattr(self, "sub", None):     # uusi palvelin: auto ja renkaat ovat uudet
-                self.age, self.lastw, self.sub = {c: None for c in CORNERS}, None, key[0]
-        r = self.cur
-        if r is None and self.tail:                      # ajon jälkeen: varikkoruudun aika, tankkaus, renkaat ja kuluma
-            q = self.tail
-            if q["end"] == "pit" and on:
-                if stall:
-                    q["_out"] = t
-                    if isinstance(fuel, (int, float)):
-                        q["_fmax"] = max(q.get("_fmax", fuel), fuel)
-                    if w and q.get("_ws") and sum(w.values()) < sum(q["_ws"].values()) - 0.05:
-                        q["_ws"] = dict(w)               # kuluma päivittyy vasta ruudussa
-            if q["end"] != "pit" and w and t - q["_t1"] < 20:
-                q["_ws"] = dict(w)
-            ws, w0 = q.get("_ws"), q.get("w0")
-            if ws and w0 and "w1" not in q and sum(ws.values()) < sum(w0.values()) - 0.05 and t - q["_t1"] > 2:
-                q["w1"], q["wsrc"], q["wd"] = {c: round(ws[c], 1) for c in CORNERS}, q["end"], round(self.wdist, 2)
-                self.wdist = 0.0
-                self.lastw = dict(ws)
-                out.append(self.row(q))
+        r, q = self.cur, self.tail
+        ses = (info.get("SessionInfo") or {}).get("Sessions") or []
+        stype = (ses[sn] if isinstance(sn, int) and 0 <= sn < len(ses) else {}).get("SessionType")
+        race = "race" in str(stype or "").lower()
+        if r is None and q:                              # ajon jälkeen: varikkoruudun aika, tankkaus, renkaat ja kuluma
+            if t - q["_t1"] < 20 or stall:
+                rd = self.reading(w)
+                if rd and "w1" not in q:
+                    q["w1"], q["used"], q["wd"], q["wsrc"] = rd["w1"], rd["used"], rd["wd"], q["end"]
+                    if rd["late"]:                       # vaihto jäi näkemättä edellisessä pitissä: korjataan tämän ajon lähtörenkaat
+                        q["chg"] = sorted(set(q.get("chg") or []) | set(rd["late"]), key=CORNERS.index)
+                    out.append(self.row(q))
+            if q["end"] == "pit" and on and stall:
+                dt = max(0.0, min(5.0, t - q.get("_out", q["_t1"])))
+                q["_out"] = t
+                if isinstance(fuel, (int, float)):
+                    if q.get("_fp") is not None and fuel > q["_fp"] + 0.002:
+                        q["_ft"], q["_add"] = q.get("_ft", 0.0) + dt, q.get("_add", 0.0) + fuel - q["_fp"]
+                    q["_fp"] = fuel
+                if src.get("PitstopActive", False):
+                    q["_act"] = q.get("_act", 0.0) + dt
+                    act = True
+                else:
+                    act = False
+                bits = int(src.get("PitSvFlags", 0) or 0) & 0x0F
+                if act or q.get("_wact"):
+                    q["_off"] = q.get("_off", 0) | (q.get("_bits", bits) & ~bits)
+                q["_wact"], q["_bits"] = act, bits
+                if (src.get("PitRepairLeft") or 0) > 0 or (src.get("PitOptRepairLeft") or 0) > 0:
+                    q["_rep"] = True
+                q.setdefault("_used0", {c: src.get(f"{c}TiresUsed") for c in CORNERS})
+            if not on and not race and not q.get("_gone"):       # talliin: seuraavalla lähdöllä auto ja renkaat ovat uudet (kisassa kuskinvaihto ruudussa ei ole tallikäynti)
+                if q["end"] != "pit" or t - q["_t1"] > 1:
+                    q["_gone"] = True
+                    if q["end"] == "pit" and q.get("_out"):
+                        self.service(q)
+                        out.append(self.row(q))
         if r is None:
             if not (on and not stall):
                 self.pp = None
                 return [x for x in out if x]
-            q, chg = self.tail, self.tyres(w)
-            if q and q["end"] == "pit" and q.get("_out"):
-                add = round(q["_fmax"] - q["f1"], 2) if q.get("_fmax") is not None and q.get("f1") is not None else None
-                q["pit"] = {"stall": round(q["_out"] - q["_t1"], 1), "add": add if add and add > 0.3 else 0, "ch": chg}
+            chg = []
+            if q and q.get("_gone"):
+                self.fresh(CORNERS)
+                self.skip = False
+            elif q and q["end"] == "pit" and q.get("_out"):
+                cnt = [(c, (q.get("_used0") or {}).get(c), src.get(f"{c}TiresUsed")) for c in CORNERS]
+                q["_cnt"] = [c for c, u0, u1 in cnt if isinstance(u0, (int, float)) and isinstance(u1, (int, float)) and u1 > u0]
+                chg = self.service(q)
                 out.append(self.row(q))
+            elif self.raw is None or w and min(w.values()) >= 99.9:
+                self.reading(w)                          # auto haettiin uudestaan (Test Drive): uudet renkaat
+            cont = q if q and q["end"] == "pit" and not q.get("_gone") else None      # sama auto jatkaa pitistä
+            w0 = self.base
             me = next((d for d in drv.get("Drivers") or [] if d.get("CarIdx") == drv.get("DriverCarIdx")), {})
-            ses = (info.get("SessionInfo") or {}).get("Sessions") or []
             sh, wing = setup_print(info.get("CarSetup"))
-            self.cur = r = {"_id": f"{self.mid}-{int(now)}", "_dist": 0.0, "_done": done, "_lt": None, "_lf": fuel, "_pit": True, "_cau": False, "_prev": q if q and q["end"] == "pit" else None, "_tin": None,
+            self.cur = r = {"_id": f"{self.mid}-{int(now)}", "_dist": 0.0, "_done": done, "_lt": None, "_lf": fuel, "_pit": True, "_cau": False, "_prev": cont, "_tin": None,
                  "v": VERSION, "m": self.mid, "ts": int(now), "te": int(now), "car": me.get("CarScreenName"), "num": str(me.get("CarNumber") or ""), "user": me.get("UserName"),
-                 "tid": wk.get("TrackID"), "track": wk.get("TrackDisplayName"), "st": (ses[sn] if isinstance(sn, int) and 0 <= sn < len(ses) else {}).get("SessionType"), "sub": wk.get("SubSessionID"), "sn": sn,
-                 "f0": round(fuel, 2) if isinstance(fuel, (int, float)) else None, "w0": {c: round(w[c], 1) for c in CORNERS} if w else None,
+                 "tid": wk.get("TrackID"), "track": wk.get("TrackDisplayName"), "st": stype, "sub": wk.get("SubSessionID"), "sn": sn,
+                 "f0": round(fuel, 2) if isinstance(fuel, (int, float)) else None, "w0": {c: round(w0[c], 1) for c in CORNERS} if w0 else None,
                  "age0": {c: (round(a, 2) if a is not None else None) for c, a in self.age.items()} if any(a is not None for a in self.age.values()) else None,
-                 "chg": chg or None, "prev": q["_id"] if q and q["end"] == "pit" else None,
+                 "chg": chg or None, "prev": cont["_id"] if cont else None,
                  "tank": num(drv.get("DriverCarFuelMaxLtr")), "tp": num(drv.get("DriverCarMaxFuelPct")), "wp": num(me.get("CarClassWeightPenalty")), "wing": wing, "sh": sh,
                  "tt": src.get("TrackTempCrew"), "air": src.get("AirTemp"), "laps": []}
-            if q and q["end"] == "pit" and q.get("_lt") is not None and done - q["_done"] in (0, 1):   # pittikierros jatkuu: aika mukaan pit lane lossia varten
+            if cont and q.get("_lt") is not None and done - q["_done"] in (0, 1):   # pittikierros jatkuu: aika mukaan pit lane lossia varten
                 r["_done"], r["_lt"] = q["_done"], q["_lt"]
+            out.append(self.row(r))                      # rivi heti lähdössä: Driver näkee ajon ja kysyy kuskin jo tallissa
             self.tail, self.pp = None, None
         # ajettu matka (renkaiden ikä)
         if isinstance(pct, (int, float)) and pct >= 0:
@@ -1703,8 +1756,8 @@ class Runs:
                 d += 1 if d < -0.5 else 0
                 if 0 < d < 0.2:
                     r["_dist"] += d
-                    self.wdist += d
                     for c in CORNERS:
+                        self.wd[c] += d
                         if self.age[c] is not None:
                             self.age[c] += d
             self.pp = pct
@@ -1722,26 +1775,28 @@ class Runs:
         r["_pit"] = r["_pit"] or onpit
         r["_cau"] = r["_cau"] or bool(flags & CAUTION)
         new = False
+        if not on:                                       # ESC: laskurit ja bensa voivat nollautua samassa näytteessä
+            r["te"] = int(now)
+            out.append(self.finish("esc", t))
+            return [x for x in out if x]
         if done > r["_done"]:
             if r["_lt"] is not None and done == r["_done"] + 1:
                 used = r["_lf"] - fuel if isinstance(fuel, (int, float)) and isinstance(r["_lf"], (int, float)) else None
                 wet = src.get("TrackWetness")
-                r["laps"].append([round(t - r["_lt"], 3), round(used, 3) if used and used > 0 else None, 1 if r["_pit"] else 2 if r["_cau"] else 0, wet if isinstance(wet, int) else None])
+                r["laps"].append([round(t - r["_lt"], 3), round(used, 3) if used and used > 0 else None, (3 if r["_cau"] else 1) if r["_pit"] else 2 if r["_cau"] else 0, wet if isinstance(wet, int) else None])
                 r["laps"], new = r["laps"][-60:], True
             r["_done"], r["_lt"], r["_lf"], r["_pit"], r["_cau"] = done, t, fuel, onpit, bool(flags & CAUTION)
         elif done < r["_done"]:                          # reset: auto palautettiin, uusi ajo alkaa
             out.append(self.finish("reset", t))
-            self.tail = None
+            self.tail, self.skip = None, True
             return [x for x in out if x]
         r["te"] = int(now)
         if isinstance(fuel, (int, float)):
             r["f1"] = round(fuel, 2)
-        if stall or not on:
-            r["_ws"] = dict(w) if w else None
+        if stall:
             tin = r["_tin"]
-            x = self.finish("pit" if stall else "esc", t)
-            self.tail["_tin"] = tin
-            out.append(x)
+            out.append(self.finish("pit", t))
+            self.tail["_tin"], self.tail["_fp"] = tin, fuel if isinstance(fuel, (int, float)) else None
         elif new:
             out.append(self.row(r))
         return [x for x in out if x]

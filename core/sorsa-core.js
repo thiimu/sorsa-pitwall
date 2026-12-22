@@ -242,7 +242,7 @@
     fieldRows(st); keepField(st); mergeStops(st); fixSwaps(st);
     return st;
   }
-  const BRIDGE_VERSION = '3.23';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
+  const BRIDGE_VERSION = '3.24';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
   const vnum = v => String(v || '0').split('.').map(Number).reduce((a, x, i) => a + (x || 0) / Math.pow(100, i), 0);
   const isOnline = cfg => !!(cfg && cfg.type === 'online');
 
@@ -298,12 +298,15 @@
       if (best.s > .01 && !l.keep) continue;
       if (o.W) { const dx = Math.max(0, -best.b[0]) - Math.max(0, best.b[2] - o.W); best.b[0] += dx; best.b[2] += dx }
       box.push(best.b);
+      /* nimi jäi lähemmäs toista kohtaa kuin omaansa: ohut viiva omaan kohtaan (o.own(x, y) = lähin kohta) */
+      if (o.own && l.id != null) { const cx = best.b[0] + w / 2, cy = best.b[1] + h / 2; if (o.own(cx, cy) !== l.id) out.push(`<line x1="${cx.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${l.x.toFixed(1)}" y2="${l.y.toFixed(1)}" stroke="${o.ink || 'var(--ink)'}" stroke-width="1.5"/>`) }
       out.push(`<text x="${(best.b[0] + w / 2).toFixed(1)}" y="${(best.b[1] + h * .82).toFixed(1)}" text-anchor="middle" font-size="${fs.toFixed(1)}" font-weight="${l.b ? 700 : 500}" fill="${l.ink || o.ink || 'var(--ink)'}" stroke="${o.halo || 'var(--panel)'}" stroke-width="${(fs * .3).toFixed(1)}" stroke-linejoin="round" paint-order="stroke">${esc(l.t)}</text>`);
     }
     return out.join('');
   }
   /* Kuskien värit samat joka näkymässä: järjestys Asetusten autoista ja kuskilistoista. Ensin sininen ja oranssi (puna-vihersokeus), nimi aina näkyvissä. */
-  const DRVPAL = ['#6fb8ff', '#ff9f5a', '#ffd166', '#4fd1c5', '#d0d5da', '#ff8fd8', '#a3e635', '#b48cff', '#93c5fd', '#fcd34d', '#fda4af', '#86efac', '#e0a3ff', '#7be27b', '#f0abfc', '#ff6b6b'];
+  /* värit valittu niin, että ne erottuvat myös puna-vihersokeana (OKLab-ero lasketusti suurin ensimmäisille) ja musta teksti näkyy päällä; ei violettia sinisen rinnalla */
+  const DRVPAL = ['#6fb8ff', '#ff9f5a', '#a5ffff', '#b47887', '#e1ff1e', '#3c87ff', '#87d2c3', '#d2f0a5', '#5a96c3', '#78b4c3', '#d29687', '#f0d23c', '#96e1ff', '#5a963c', '#78f0d2', '#d0d5da'];
   function driverColors(st, extra) {
     const m = {}; let i = 0; const add = n => { if (n && !(n in m)) m[n] = DRVPAL[i++ % DRVPAL.length] }, C = (st && st.config) || {};
     Object.values(C.cars || {}).forEach(c => ((c && c.drivers) || []).forEach(add)); Object.values((C.plan && C.plan.cars) || {}).forEach(q => { ((q && q.order) || []).forEach(add); ((q && q.spotters) || []).forEach(add) }); (extra || []).forEach(add); return m;
@@ -386,7 +389,8 @@
     let i = L.length; while (i > 0 && L[i - 1].d === drv && sameW(L[i - 1])) i--;
     let W = win(L.slice(i)), basis = 'nyt';
     if (W.length < min) { W = win(L.filter(l => l.d === drv && sameW(l))); basis = 'kuski' }
-    if (W.length < min) { W = win(L.filter(sameW)); basis = 'auto' }
+    if (W.length < min) { W = win(L.filter(l => l.d === drv)); basis = 'kuski' }   // rata kastui tai kuivui: aiempi arvo, kunnes uusia kierroksia on tarpeeksi
+    if (W.length < min) { W = win(L); basis = 'auto' }
     if (W.length < min) return done({ n: W.length, min, lt: null, fpl: null, d: drv });
     const F = W.map(l => l.fuel).filter(x => x > 0);
     return done({ n: W.length, min, lt: med(W.map(l => l.t)), fpl: F.length >= min ? med(F) : null, nf: F.length, d: drv, basis });

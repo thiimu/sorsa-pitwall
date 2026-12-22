@@ -21,6 +21,8 @@ jobs:
         run: |
           pip install playwright
           python -m playwright install --with-deps chromium
+      - name: Harjoitusajojen mittaus
+        run: python tests/ajot.py
       - name: Savutestit
         run: python tests/smoke.py
       - name: Käytännön testit (Pitwall ja Planner yhdessä, paikallinen tietokanta)

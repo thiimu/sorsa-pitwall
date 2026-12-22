@@ -3,7 +3,8 @@
 (function (root) {
   'use strict';
   const TYPES = { 0: [1, 'getUint8'], 1: [1, 'getUint8'], 2: [4, 'getInt32'], 3: [4, 'getUint32'], 4: [4, 'getFloat32'], 5: [8, 'getFloat64'] };
-  const NEED = ['SessionTime', 'LapDistPct', 'FuelLevel', 'OnPitRoad', 'Speed', 'IsOnTrack', 'Lap', 'PlayerCarInPitStall', ...['LF', 'RF', 'LR', 'RR'].flatMap(c => ['L', 'M', 'R'].map(s => c + 'wear' + s))];
+  const CAUTION = 0x4000 | 0x8000;   // turva-auto
+  const NEED = ['SessionTime', 'LapDistPct', 'FuelLevel', 'OnPitRoad', 'Speed', 'IsOnTrack', 'Lap', 'PlayerCarInPitStall', 'PitSvFlags', 'PitstopActive', 'SessionFlags', ...['LF', 'RF', 'LR', 'RR'].flatMap(c => ['L', 'M', 'R'].map(s => c + 'wear' + s))];
 
   /* src: File/Blob tai {size, slice(a,b) -> Promise<ArrayBuffer>} */
   const read = (src, a, b) => src.arrayBuffer ? src.slice(a, b).arrayBuffer() : src.slice(a, b);
@@ -47,7 +48,9 @@
     const get = (dv, o, n) => { const v = V[n]; if (!v) return null; const [, fn] = TYPES[v.type]; return dv[fn](o + v.off, true) };
     const laps = [], stops = [];
     let pt = null, pp = null, pf = null, lastT = null, lastF = null, lapPit = false, lapBad = false, pit = null, prevPit = false, prevOn = true;
-    /* rengaskuluma: iRacing päivittää lukeman varikkoruudussa (ja joskus radalta poistuttaessa). Ikä = ajettu matka kierroksina renkaanvaihdosta. */
+    /* rengaskuluma: iRacing päivittää lukeman ruutuun tultaessa ja radalta poistuttaessa, EI renkaanvaihdossa. Vaihto näkyy siitä, että renkaan PitSvFlags-bitti
+       sammuu huollon aikana. full = pinta ja base = ajettu matka, kun nykyinen rengas laitettiin alle; rd = matka edellisellä lukemalla. */
+    const team = /[1-9]/.test(yval(H.info, 'TeamRacing', 'WeekendInfo') || '0'), hasB = !!(V.PitSvFlags && V.PitstopActive); let rd = 0, bits = null, act = false, lapCau = false, wasOff = false;
     const WN = ['LF', 'RF', 'LR', 'RR'], hasW = WN.every(c => V[c + 'wearL'] && V[c + 'wearM'] && V[c + 'wearR']); let dist = 0, W = null, rec = 0; const base = [0, 0, 0, 0], full = [100, 100, 100, 100], wear = [];
     const CH = Math.max(1, Math.floor((16 << 20) / H.bufLen));
     for (let r0 = 0; r0 < H.records; r0 += CH) {
@@ -60,24 +63,26 @@
         if (hasW && rec++ % 15 === 0) {
           const w = WN.map(c => { const a = ['L', 'M', 'R'].map(s => get(dv, o, c + 'wear' + s)); return (a[0] + a[1] + a[2]) / 3 * (Math.max(...a) <= 1.001 ? 100 : 1) });
           if (w.every(x => x > 0)) {
-            if (!W) { W = w; w.forEach((x, i) => { full[i] = x }) }
+            if (!W) { W = w; if (team || !get(dv, o, 'PlayerCarInPitStall')) w.forEach((x, i) => { full[i] = x }) }   // oma testiajo alkaa tallista uusilla renkailla
             else if (w.some((x, i) => Math.abs(x - W[i]) > 0.05)) {
-              const down = w.map((x, i) => x < W[i] - 0.05);
-              if (down.some(Boolean)) wear.push({ laps: WN.map((_, i) => +(dist - base[i]).toFixed(2)), used: w.map((x, i) => +(full[i] - x).toFixed(2)) });
-              w.forEach((x, i) => { if (x > W[i] + 0.5) { base[i] = dist; full[i] = x } }); W = w;
+              w.forEach((x, i) => { if (x > full[i] + 0.5) { full[i] = 100; base[i] = rd } });   // vaihto jäi näkemättä edellisessä pysähdyksessä
+              wear.push({ laps: WN.map((_, i) => +(dist - base[i]).toFixed(2)), used: w.map((x, i) => +(full[i] - x).toFixed(2)) }); W = w; rd = dist;
             }
           }
         }
+        if (hasB) { const b = (get(dv, o, 'PitSvFlags') || 0) & 15, a = !!get(dv, o, 'PitstopActive'); if (bits != null && (a || act)) { const off = bits & ~b; if (off) { for (let i = 0; i < 4; i++) if (off & (1 << i)) { full[i] = 100; base[i] = dist } if (pit) pit.ch |= off } } bits = b; act = a }
+        if (!on) wasOff = true; else if (wasOff) { wasOff = false; if (!team && get(dv, o, 'PlayerCarInPitStall')) for (let i = 0; i < 4; i++) { full[i] = 100; base[i] = dist } }   // tallista uusilla renkailla
+        if (((get(dv, o, 'SessionFlags') || 0) & CAUTION) !== 0) lapCau = true;
         if (!on) lapBad = true;
         if (onPit) lapPit = true;
         // lähtöviivan ylitys interpoloituna
         if (pp != null && on && prevOn && pp > 0.9 && p < 0.1 && t - pt < 1) {
           const a = (1 - pp) / (p + 1 - pp), tc = pt + a * (t - pt), fc = pf != null && f != null ? pf + a * (f - pf) : null;
-          if (lastT != null) laps.push({ n: laps.length + 1, t: +(tc - lastT).toFixed(3), fuel: lastF != null && fc != null ? +(lastF - fc).toFixed(3) : null, pit: lapPit, bad: lapBad });
-          lastT = tc; lastF = fc; lapPit = onPit; lapBad = false;
+          if (lastT != null) laps.push({ n: laps.length + 1, t: +(tc - lastT).toFixed(3), fuel: lastF != null && fc != null ? +(lastF - fc).toFixed(3) : null, pit: lapPit, bad: lapBad, cau: lapCau });
+          lastT = tc; lastF = fc; lapPit = onPit; lapBad = false; lapCau = false;
         }
         // pitit: pit lanen aika, paikallaanolo ja tankkaus
-        if (onPit && !prevPit) pit = { tin: t, lap: laps.length + 1, still: 0, fuelT: 0, fuelAdd: 0 };
+        if (onPit && !prevPit) pit = { tin: t, lap: laps.length + 1, still: 0, fuelT: 0, fuelAdd: 0, ch: 0 };
         if (pit && onPit && pt != null) {
           const dt = t - pt;
           if (dt > 0 && dt < 1) {
@@ -101,8 +106,9 @@
     const lap = md(lapsOk.map(l => l.t)), fuel = md(lapsOk.map(l => l.fuel).filter(x => x > 0));
     const st = stops.filter(s => s.lane > 5).map(s => {
       const pl = laps.filter(l => l.pit && l.n >= s.lap - 1 && l.n <= s.lap + 1);
-      const loss = pl.length && lap ? +(pl.reduce((a, l) => a + l.t, 0) - pl.length * lap - s.still).toFixed(1) : null;
-      return { lap: s.lap, lane: s.lane, still: +s.still.toFixed(1), fuelAdd: +s.fuelAdd.toFixed(1), fuelT: +s.fuelT.toFixed(1),
+      const loss = pl.length && lap && !pl.some(l => l.cau) ? +(pl.reduce((a, l) => a + l.t, 0) - pl.length * lap - s.still).toFixed(1) : null;
+      const nch = [1, 2, 4, 8].filter(b => s.ch & b).length, ot = Math.max(0, s.still - s.fuelT);
+      return { lap: s.lap, nch, each: nch && ot > 2 ? +(ot / nch).toFixed(1) : null, lane: s.lane, still: +s.still.toFixed(1), fuelAdd: +s.fuelAdd.toFixed(1), fuelT: +s.fuelT.toFixed(1),
         rate: s.fuelT > 2 ? +(s.fuelAdd / s.fuelT).toFixed(2) : null, other: s.fuelT > 0 ? +Math.max(0, s.still - s.fuelT).toFixed(1) : null, loss };
     });
     const M = meta(H.info);
@@ -111,7 +117,7 @@
     const wearOut = wr ? { laps: Math.min(...wr.laps), rate: wr.used.map((u, i) => +(u / wr.laps[i]).toFixed(3)) } : null;
     return { ...M, wear: wearOut, tickRate: H.tickRate, laps, stops: st, lap, fuel, nClean: lapsOk.length,
       pitLoss: md(st.map(s => s.loss).filter(x => x != null && x > 0)), rate: md(st.map(s => s.rate).filter(Boolean)),
-      tyreTime: md(st.map(s => s.other).filter(x => x > 2)) };
+      tyreEach: md(st.map(s => s.each).filter(Boolean)), tyreTime: md(st.map(s => s.other).filter(x => x > 2)) };
   }
 
   root.SorsaIBT = { header, analyze, meta };

@@ -67,6 +67,14 @@ async def nakyvyys(b):
             pg = await show(b, p, w, h, m); await pg.evaluate(OPEN); await pg.wait_for_timeout(400)
             r = await pg.evaluate(AUD); check(not r and not pg.errs, f'Näkyvyys: {n} {w}', ' | '.join(r[:4] + pg.errs[:1])); await pg.context.close()
 
+    # Kisa-valikon jokainen kohta on painettavissa, kun hälytysrivi näkyy; rengaskuluman kaikki sarakkeet mahtuvat
+    for w, h in ((1440, 900), (844, 390), (390, 844)):
+        pg = await show(b, f'?view=kisa#k={KISA}', w, h)
+        r = await pg.evaluate("""async()=>{const a=document.getElementById('valMsg');a.hidden=false;a.innerHTML='<div class="msg warn">Testihälytys</div>'.repeat(3);document.getElementById('kmenu').open=true;const out=[];
+          for(const b of document.querySelectorAll('.kmenu-l button')){if(!b.offsetParent)continue;b.scrollIntoView({block:'nearest'});await new Promise(r=>setTimeout(r,30));const q=b.getBoundingClientRect(),e=document.elementFromPoint(q.x+q.width/2,q.y+q.height/2);if(!e||!b.contains(e)&&e!==b)out.push(b.textContent)}
+          document.getElementById('kmenu').open=false;const s=innerWidth>1000?[...document.querySelectorAll('#dw .scroll')].filter(x=>x.scrollWidth>x.clientWidth+2).length:0;return[out,s]}""")
+        check(not r[0] and not r[1], f'Näkyvyys: Kisa-valikko painettavissa ja kulumataulukko mahtuu {w}×{h}', str(r)); await pg.context.close()
+
 
 async def j1(b):
     # Suunnitelma, jonka stintit vaativat säästöä ja varabensa on 5 l: sama tavoite kortissa, stint planissa ja Driverissa
@@ -238,7 +246,18 @@ async def j4(b):
     for _ in range(2):
         if await A.is_visible('#pvBan [data-pv=apply]'):
             await A.click('#pvBan [data-pv=apply]'); await A.wait_for_timeout(1300)
-    q = cfg_of(K)['plan']['cars']['12']; check(q['stints'][1] == 5 and q['tmask'][2] == 5 and any(o.get('d') == 'Olli D' for o in q['over'].values()) and 'muokattu käsin' in q['src'], 'J4: käyttöönotto tallentaa käsin tehdyt muutokset', str({k: q[k] for k in ('stints', 'tmask', 'over', 'src')})[:300])
+    q = cfg_of(K)['plan']['cars']['12']; check(q['stints'][1] == 5 and q['over'].get('3', {}).get('t') == 5 and any(o.get('d') == 'Olli D' for o in q['over'].values()) and 'muokattu käsin' in q['src'], 'J4: käyttöönotto tallentaa käsin tehdyt muutokset', str({k: q[k] for k in ('stints', 'tmask', 'over', 'src')})[:300])
+    # käyttöönoton jälkeen esikatselu on kiinni ja seuraava muutos tallentuu kisaan (ei jää luonnokseen)
+    check(not await A.is_visible('#pvBan [data-pv=apply]') and 'pittiä, muokattu käsin' in q['src'], 'J4: käyttöönotto sulkee esikatselun', q['src'])
+    await A.select_option("#plans select[data-f='d'][data-num='12'][data-n='5']", 'Olli D'); await A.wait_for_timeout(1000)
+    check(sum(1 for o in cfg_of(K)['plan']['cars']['12']['over'].values() if o.get('d') == 'Olli D') == 2, 'J4: seuraava muutos menee kisaan')
+    # muokattu esikatselu säilyy, kun laskurin arvo muuttuu, tai kertoo mitä poistui
+    fr = await tac_frame(A); await fr.evaluate("()=>{const x=TACS.find(t=>t.key!==tselKey);pick(x.key)}"); await A.wait_for_timeout(900)
+    if await A.is_visible('#pvBan [data-pv=reset]'):
+        await A.evaluate("(q)=>{const e=document.querySelector(q);e.value=4;e.dispatchEvent(new Event('change',{bubbles:true}))}", L); await A.wait_for_timeout(500)
+        await fr.evaluate("()=>{const e=$('wl');e.value=String(+e.value+7);e.dispatchEvent(new Event('input',{bubbles:true}))}"); await A.wait_for_timeout(1500)
+        x = await A.evaluate("(q)=>{const t=document.getElementById('pvBan').innerText;return[/muokattu käsin/.test(t),+document.querySelector(q)?.value,t]}", L); check(x[0] and x[1] == 4 or 'poistuivat' in x[2], 'J4: arvon muutos ei hävitä käsin tehtyä kertomatta', str(x)[:300])
+        await A.click('#pvBan [data-pv=reset]'); await A.wait_for_timeout(900)
     await A.wait_for_timeout(600); s = await A.inner_text('#planStat'); check('#14' in s.split('\n')[0] and '✓ käytössä' in s, 'J4: seuraava auto vuorossa', s[:160])
     # saman mallin auto saa kopion
     fr = await tac_frame(A); await A.click('#planStat .cars3 [data-nxt="car:14"]'); await A.wait_for_timeout(2500); v = await fr.evaluate("()=>[curCar(),$('trkNote').textContent,V('f')]"); check(v[0] == '14' and 'Kopio auton #12' in v[1], 'J4: saman automallin auto saa kopion arvoista', str(v)[:200])
@@ -304,12 +323,16 @@ class Rigi:
             self.v.update(LapDistPct=p, OnPitRoad=(self.lane and d < 0.05) or (pit_in and n - d < 0.02)); self.v['FuelLevel'] -= self.fpl * f * s; self.w = [w - k * s for w, k in zip(self.w, self.k)]; self.tick(R)
 
     def pitti(self, R, stall, bensa=None, renkaat=False):
-        self.v.update(PlayerCarInPitStall=True, OnPitRoad=True); self.tick(R); self.shown = list(self.w); n = int(stall / 2)
-        for j in range(n):
-            if j == n // 2:
-                if bensa: self.v['FuelLevel'] = bensa
-                if renkaat: self.w = [100.0] * 4; self.shown = [100.0] * 4
-            self.tick(R)
+        self.shown = list(self.w); self.v.update(PlayerCarInPitStall=True, OnPitRoad=True, PitSvFlags=0x1F if renkaat else 0x10); self.tick(R); n = int(stall / 2); k = 0
+        for j in range(n):          # tankkaus 2,5 l/s, sitten rengas kerrallaan 5 s; kulumalukema jää vanhaksi seuraavaan ruutuun asti
+            f = self.v['FuelLevel']
+            if bensa and f < bensa: self.v['FuelLevel'] = min(bensa, f + 5.0)
+            elif renkaat and self.v['PitSvFlags'] & 15:
+                k += 1
+                if k * 2 // 5 > (k - 1) * 2 // 5: self.v['PitSvFlags'] &= self.v['PitSvFlags'] - 1
+                if not self.v['PitSvFlags'] & 15: self.w = [100.0] * 4
+            self.v['PitstopActive'] = bool(bensa and self.v['FuelLevel'] < bensa or renkaat and self.v['PitSvFlags'] & 15); self.tick(R)
+        self.v['PitstopActive'] = False
 
     def esc(self, R):
         self.v['IsOnTrack'] = False; self.tick(R); self.shown = list(self.w)
@@ -329,11 +352,11 @@ async def j6(b):
     g2 = Rigi(num='7', sub=2, lap=490, fpl=16); g2.t = g.t + 600; R2 = sb.Runs('RIG 2'); g2.tick(R2); g2.aja(R2, 4.2); g2.v.update(LapCompleted=0, LapDistPct=0.02, FuelLevel=100); g2.aja(R2, 2.2); g2.esc(R2)
     check(len(g2.out) == 2 and len(set(g.out) | set(g2.out)) == 4 and {r['num'] for r in g2.out.values()} == {'7'}, 'J6: reset aloittaa uuden ajon, koneet erikseen', str([(k, r['end'], len(r['laps'])) for k, r in g2.out.items()]))
     # saman kuskin ajot samoilla renkailla ja säästökierros
-    g3 = Rigi(sub=3); g3.t = g2.t + 900; R3 = sb.Runs('RIG 1'); g3.tick(R3); g3.aja(R3, 4.96, pit_in=True); g3.pitti(R3, 44, 100); g3.lap = 482.4; g3.aja(R3, 4.02); g3.lane = False; g3.aja(R3, 1.0, f=0.9, tf=1.004); g3.aja(R3, 0.5); g3.esc(R3)
+    g3 = Rigi(sub=3); g3.t = g2.t + 900; R3 = sb.Runs('RIG 1'); g3.tick(R3); g3.aja(R3, 4.96, pit_in=True); g3.pitti(R3, 44, 100); g3.lap = 482.4; g3.aja(R3, 4.02); g3.lane = False; g3.aja(R3, 1.0, f=0.9, tf=1.004); g3.aja(R3, 1.0, f=0.9, tf=1.004); g3.aja(R3, 0.5); g3.esc(R3)
     # Firebase: mallin arvot, kuskin kysely Driverissa, käyttö ja hyväksyntä Plannerissa
     c = rt24.rt24(0.1)['config']; tr = json.load(open(os.path.join(ROOT, 'templates', 'rt24h.json'), encoding='utf-8'))['track']; K = 'tk-j6-a1b2c3d4e5'; now = time.time(); off = now - g3.t - 5
     runs = {k: {**r, 'ts': int(r['ts'] + off), 'te': int(r['te'] + off)} for o in (g.out, g2.out, g3.out) for k, r in o.items()}
-    m0 = json.dumps(c['models']); put(K, {'config': {**c, 'name': 'J6', 'track': tr}, 'runs': runs, 'session': {'ts': now, 'type': 'Offline Testing', 'tid': 252, 'sn': 0, 'state': 4, 'len': 0}, 'bridges': {'RIG 1': {'v': '3.23', 'ts': now, 'car': '354', 'user': 'LAN-tili', 'driving': True, 'ir': True}}})
+    m0 = json.dumps(c['models']); put(K, {'config': {**c, 'name': 'J6', 'track': tr}, 'runs': runs, 'session': {'ts': now, 'type': 'Offline Testing', 'tid': 252, 'sn': 0, 'state': 4, 'len': 0}, 'bridges': {'RIG 1': {'v': '3.24', 'ts': now, 'car': '354', 'user': 'LAN-tili', 'driving': True, 'ir': True}}})
     D = await show(b, f'driver/#k={K}', 1200, 800); await D.evaluate("()=>{const s=document.getElementById('car');s.value='354';s.dispatchEvent(new Event('change'))}"); await D.wait_for_timeout(600)
     check(await D.is_visible('#whoDlg') and 'Ei tiedossa' in await D.inner_text('#whoDlg'), 'J6: Driver kysyy, kuka ajaa'); await D.click('#whoDlg [data-who="Teemu A"]'); await D.wait_for_timeout(700)
     rw = req('GET', f'/e/{K}/d/runw') or {}; check(len(rw) == 1 and list(rw.values())[0]['d'] == 'Teemu A' and not await D.is_visible('#whoDlg'), 'J6: vastaus tallentuu ajolle', str(rw)); await D.context.close()
@@ -356,12 +379,12 @@ async def j6(b):
 
 async def j7(b):
     c = rt24.rt24(0.1)['config']; tr = json.load(open(os.path.join(ROOT, 'templates', 'rt24h.json'), encoding='utf-8'))['track']; K = 'tk-j7-a1b2c3d4e5'; now = time.time(); W = lambda v: dict(zip(('LF', 'RF', 'LR', 'RR'), v))
-    base = {'v': '3.23', 'm': 'RIG-1', 'car': 'McLaren 720S GT3 EVO', 'num': '354', 'user': 'LAN-tili', 'tid': 252, 'st': 'Offline Testing', 'sub': 1, 'sn': 0, 'tank': 110, 'w0': W([100] * 4), 'age0': W([0] * 4)}
+    base = {'v': '3.24', 'm': 'RIG-1', 'car': 'McLaren 720S GT3 EVO', 'num': '354', 'user': 'LAN-tili', 'tid': 252, 'st': 'Offline Testing', 'sub': 1, 'sn': 0, 'tank': 110, 'w0': W([100] * 4), 'age0': W([0] * 4)}
     r1 = {**base, 'ts': int(now - 300), 'te': int(now), 'f0': 100, 'laps': []}
-    put(K, {'config': {**c, 'name': 'J7', 'track': tr}, 'session': {'ts': now, 'type': 'Offline Testing', 'tid': 252, 'sn': 0, 'state': 4}, 'runs': {'RIG-1-1': r1}, 'bridges': {'RIG-1': {'v': '3.23', 'ts': now, 'car': '354', 'user': 'LAN-tili', 'driving': True, 'ir': True}}})
+    put(K, {'config': {**c, 'name': 'J7', 'track': tr}, 'session': {'ts': now, 'type': 'Offline Testing', 'tid': 252, 'sn': 0, 'state': 4}, 'runs': {'RIG-1-1': r1}, 'bridges': {'RIG-1': {'v': '3.24', 'ts': now, 'car': '354', 'user': 'LAN-tili', 'driving': True, 'ir': True}}})
     D = await show(b, f'driver/#k={K}', 1200, 800); await D.evaluate("()=>{const s=document.getElementById('car');s.value='354';s.dispatchEvent(new Event('change'))}"); await D.wait_for_timeout(500); await D.click('#whoDlg [data-who="Teemu A"]'); await D.wait_for_timeout(400)
     t = await D.inner_text('#main'); check('mitataan…' in t and 'Teemu A' in t and 'Aja vielä 3 kierrosta' in t and 'Tankkaa täyteen ja vaihda 4 rengasta' in t and 'puuttuu' in t, 'J7: ensimmäisellä kierroksella mitataan…, ja mitä seuraavaksi', t[:400])
-    r1.update(te=int(now + 1), laps=[[560, None, 1, 1], [490, 15.5, 0, 1], [489, 15.4, 0, 1], [491, 15.6, 0, 1]], f1=38, end='pit', w1=W([84, 88, 86, 92]), wsrc='pit', dist=4.0, pit={'stall': 60, 'add': 70, 'ch': ['LF', 'RF', 'LR', 'RR'], 'lane': 95}); req('PUT', f'/e/{K}/d/runs/RIG-1-1', r1); await D.wait_for_timeout(700)
+    r1.update(te=int(now + 1), laps=[[560, None, 1, 1], [490, 15.5, 0, 1], [489, 15.4, 0, 1], [491, 15.6, 0, 1]], f1=38, end='pit', w1=W([84, 88, 86, 92]), wsrc='pit', used=W([16, 12, 14, 8]), wd=W([4] * 4), dist=4.0, pit={'stall': 60, 'add': 70, 'ft': 28, 'act': 48, 'ch': ['LF', 'RF', 'LR', 'RR'], 'lane': 95}); req('PUT', f'/e/{K}/d/runs/RIG-1-1', r1); await D.wait_for_timeout(700)
     t = await D.inner_text('#main'); check('NYT PITISSÄ' in t.upper() and '✓ Vauhti ja kulutus' in t and '✓ Kuluma' in t and '○ Pit lane loss' in t and 'vähintään 1 täysi kierros' in t, 'J7: pitissä mitattu, puuttuu ja mitä tehdään', t[:500])
     r2 = {**base, 'ts': int(now + 2), 'te': int(now + 9), 'f0': 108, 'prev': 'RIG-1-1', 'chg': ['LF', 'RF', 'LR', 'RR'], 'laps': [[610, None, 1, 1], [505, 15.5, 0, 1]]}; req('PUT', f'/e/{K}/d/runs/RIG-1-2', r2); await D.wait_for_timeout(700)
     t = await D.inner_text('#main'); check('✓ Pit lane loss' in t and 'ÄLÄ vaihda renkaita' in t and 'kisavauhtia?' not in t, 'J7: pitin jälkeen seuraava puuttuva mittaus', t[:500])

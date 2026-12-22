@@ -145,7 +145,7 @@
     function valueMsgs() {
       const S = St(); if (preRace() || !isRace() || S.session?.state >= 5) return [];
       return Object.keys(S.config?.cars || {}).map(num => { const cfg = carCfg(num), m = Sorsa.measured(S, num), cp = carP(num); if (!m || !m.fpl || !(cfg.fpl > 0) || Sorsa.ownVal(S, num, 'fpl')) return null;
-        const L = f => (cp.tank - cp.res) / f, x = L(m.fpl), was = Math.floor(L(+cfg.fpl) + 1e-9), a = S.config?.ack?.[num], ref = a && a.sl > 0 ? a.sl : was; if (!(x < ref - 0.15 || x > ref + 1.15)) return null;
+        const L = f => (cp.tank - cp.res) / f, x = L(m.fpl), was = Math.floor(L(+cfg.fpl) + 1e-9), a = S.config?.ack?.[num], ack = a && a.sl > 0, ref = ack ? a.sl : was; if (ack ? !(x < ref - 0.15 || x > ref + 1.15) : Math.floor(x + 1e-9) === was) return null;
         return { num, sl: Math.max(1, Math.floor(x + 1e-9)), ref, plan: +cfg.fpl, meas: m.fpl, t: `#${num}: kulutus vaihtui mitattuun, ${Sorsa.dec(+cfg.fpl, 2)} → ${Sorsa.dec(m.fpl, 2)} l/krs. Tankillinen riittää nyt ${Math.max(1, Math.floor(x + 1e-9))} krs, oli ${ref}.` } }).filter(Boolean);
     }
     const valueMsgHTML = () => valueMsgs().map(x => `<span class="warn vmsg">${esc(x.t)} <button type="button" class="ghost" data-val="ok" data-num="${esc(x.num)}" data-sl="${x.sl}">OK</button> <button type="button" class="ghost" data-val="own" data-num="${esc(x.num)}" data-k="fpl">Pidä oma arvo ${Sorsa.dec(x.plan, 2)}</button></span>`).join('');
@@ -203,8 +203,8 @@
     const mandPits = num => +(Sorsa.classInfo(R(), ruleCls(num)).mp) || 0;   // luokan pakolliset pitit (Asetukset)
     /* Käsin tehdyt muutokset, jotka uusi taktiikka tai Laske loppu uudelleen poistaa (tulevien stinttien pituudet ja renkaat).
        kept = käsin valitut kuskit ja spotterit: ne on sidottu kellonaikaan ja säilyvät. */
-    function handEdits(num) {
-      const q = St().config?.plan?.cars?.[num] || {}, past = preRace() ? 0 : planMap(num).next - 1, lost = [];
+    function handEdits(num, q0) {
+      const q = q0 || St().config?.plan?.cars?.[num] || {}, past = preRace() ? 0 : planMap(num).next - 1, lost = [];
       Object.keys(q.man || {}).filter(n => q.man[n] && +n > past && q.stints?.[n - 1] != null).sort((a, b) => a - b).forEach(n => lost.push(`stintti ${n}: ${q.stints[n - 1]} krs`));
       Object.entries(q.over || {}).filter(([n, o]) => o && o.t != null && /^\d+$/.test(n) && +n > past).sort((a, b) => a[0] - b[0]).forEach(([n, o]) => lost.push(`pitti ${n}: ${o.t === true || o.t === 15 ? 'kaikki renkaat' : !o.t ? 'ei renkaita' : tyShort(o.t) + ' renkaat'}`));
       return { lost, kept: Object.values(q.over || {}).filter(o => o && (o.d || o.s)).length };
@@ -490,7 +490,7 @@
         ${(q.spotters || []).length ? `<div style="margin-top:2px"><span class="mute" style="font-size:12px">Spot: </span>${q.spotters.map(x => chip(x)).join('')}</div>` : ''}
         ${rota(num, plans[num], chip)}</div>` }).join('');
       const maxN = Math.max(0, ...nums.map(n => plans[n].rows.length ? plans[n].rows[plans[n].rows.length - 1].n : 0));
-      const sel = (num, x, f, opts, val, man) => `<select class="pc ${val ? '' : 'none'}" data-f="${f}" data-num="${esc(num)}" data-n="${x.n}" data-el="${x.el ?? ''}" data-k="${esc((f === 'd' ? x.kd : x.ks) || '')}" style="${val ? `background:${CM[val] || '#ccc'}` : ''}" aria-label="${f === 'd' ? 'Kuski' : 'Spotteri'} stintti ${x.n}" title="${man ? 'Valittu käsin' : 'Automaattinen (kierto)'}"><option value="">${man || !val ? '' : '↻ '}${esc(val || '–')}</option>${opts.map(op => `<option value="${esc(op)}" ${man && op === val ? 'selected' : ''}>${esc(op)}</option>`).join('')}</select>`;
+      const sel = (num, x, f, opts, val, man) => `<select class="pc ${val ? '' : 'none'}" data-f="${f}" data-num="${esc(num)}" data-n="${x.n}" data-el="${x.el ?? ''}" data-k="${esc((f === 'd' ? x.kd : x.ks) || '')}" style="${val ? `background:${CM[val] || '#ccc'}` : ''}" aria-label="${f === 'd' ? 'Kuski' : 'Spotteri'} stintti ${x.n}" title="${man ? 'Valittu käsin' : 'Automaattinen (kierto)'}"><option value="">${man ? '↻ automaattinen' : (val ? '↻ ' : '') + esc(val || '–')}</option>${opts.map(op => `<option value="${esc(op)}" ${man && op === val ? 'selected' : ''}>${esc(op)}</option>`).join('')}</select>`;
       const stat = v => v ? `<span class="pv" style="background:${CM[v] || '#ccc'}">${esc(v)}</span>` : '';
       const cells = (num, x) => { const cfg = S.config.cars[num], q = S.config?.plan?.cars?.[num] || {}, ed = o.editable && !x.past;
         const dCell = (x.cur ? '<b title="Ajossa nyt">▶ </b>' : x.warn ? '<b title="Ylittää ajorajan">⚠ </b>' : '') + (x.past || x.cur || !ed ? stat(x.d) : sel(num, x, 'd', roster(num), x.d, x.drvMan));
@@ -503,7 +503,7 @@
       for (let i = 1; i <= maxN; i++) {
         body += `<tr${nums.every(n => { const x = plans[n].rows.find(r => r.n === i); return !x || x.past }) ? ' class="pastrow"' : ''}>` + nums.map((num, k) => { const x = plans[num].rows.find(r => r.n === i);
           if (!x) return `<td class="${k ? 'b' : ''}"></td><td></td><td></td><td></td><td></td><td></td><td></td>`;
-          const cls = x.past ? 'past' : x.cur ? 'cur' : '', C = cells(num, x), lm = !x.past && S.config?.plan?.cars?.[num]?.man?.[x.pi || x.n];
+          const cls = x.past ? 'past' : x.cur ? 'cur' : '', C = cells(num, x), lm = !x.past && (S.config?.plan?.cars?.[num]?.man?.[x.pi || x.n] || S.config?.plan?.cars?.[num]?.over?.[x.pi || x.n]?.t != null);
           return `<td class="${k ? 'b ' : ''}${cls} ${x.drvMan ? 'man' : ''} ${x.warn ? 'warn' : ''}" ${x.warn ? `title="Ylittää ${x.warn}n"` : ''}>${C.dCell}</td><td class="${cls} ${x.spotMan ? 'man' : ''}">${C.sCell}</td><td class="n ${cls}">${x.n}</td><td class="n ${cls} ${lm ? 'man' : ''}" ${lm ? 'title="Stintin pituus muutettu käsin"' : x.save ? `title="Vaatii säästöä: enintään ${Sorsa.dec(x.save, 2)} l/krs"` : ''}>${C.lapsC}</td><td class="t ${cls}">${tm(x.tod)}</td><td class="t ${cls}">${tm(x.end)}</td><td class="${cls} ${x.tyreMan && !x.past ? 'man' : ''}">${C.rC}</td>` }).join('') + '</tr>';
       }
       /* puhelin: ajetut stintit kokoon taitettuina, ajossa oleva stintti ensimmäisenä näkyvissä */

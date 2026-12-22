@@ -15,7 +15,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* yläpalkki */
-.top{min-height:76px;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:12px max(2vw,16px);background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.top{min-height:76px;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:12px max(2vw,16px);background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:15}
 .brand{font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em}
 .brand b{color:var(--acc)}
 .rname{display:block;font:500 14px/1.2 Barlow,sans-serif;color:var(--mute);margin-top:3px;letter-spacing:0}.rname:empty{display:none}
@@ -78,7 +78,7 @@ body.tv .sbar{display:none}
 .kmenu{position:relative}
 .kmenu>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center}
 .kmenu>summary::-webkit-details-marker{display:none}
-.kmenu-l{position:absolute;right:0;top:calc(100% + 6px);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;display:grid;min-width:190px;z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.kmenu-l{position:absolute;right:0;top:calc(100% + 6px);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;display:grid;min-width:190px;max-height:calc(100vh - 90px);overflow:auto;z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .kmenu-l button{background:none;border:0;color:var(--ink);text-align:left;padding:10px 12px;border-radius:6px;font-weight:600;min-height:40px}
 .kmenu-l button:hover{background:var(--panel2)}
 body.tv .snav{display:none}

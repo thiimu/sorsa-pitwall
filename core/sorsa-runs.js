@@ -20,40 +20,41 @@
     drivers(S, L);
     L.forEach(r => { r.wet = r.laps.length ? r.laps.filter(l => l[3] >= 3).length > r.laps.length / 2 : false; const G = r.laps.filter(l => !l[2] && l[0] > 0), m = G.length ? med(G.map(l => l[0])) : null; r.good = G.filter(l => l[0] <= m * 1.07);
       r.lap = r.good.length ? med(r.good.map(l => l[0])) : null; const F = r.good.map(l => l[1]).filter(x => x > 0); r.fpl = F.length ? med(F) : null;
-      const age = r.age0 ? C.map(c => r.age0[c]) : null, dist = r.wd > 0 ? r.wd : r.dist > 0 ? r.dist : r.laps.length;   // wd = matka, jolta kuluma kertyi r.n = r.laps.length;
-      /* kuluma tämän ajon aikana, %/kierros renkaittain */
-      r.wear = r.w0 && r.w1 && dist > 0 ? C.map(c => Math.max(0, r.w0[c] - r.w1[c]) / Math.max(0.9, dist)) : null; if (r.wear && !(r.wear.reduce((a, b) => a + b, 0) > 0)) r.wear = null;
-      r.short = dist < 4; r.newT = !!(age && age.every(a => a != null && a < 0.2)) });
+      const age = r.age0 ? C.map(c => r.age0[c]) : null; r.n = r.laps.length;
+      /* kuluma %/kierros renkaittain: käytetty pinta / matka, jolta se kertyi (wd voi olla useamman ajon mitta, jos lukema ei päivittynyt välissä) */
+      const wd = r.wd ? C.map(c => r.wd[c]) : null; r.wear = r.used && wd && wd.every(x => x >= 0.9) ? C.map((c, i) => r.used[c] / wd[i]) : null; if (r.wear && !(r.wear.reduce((a, b) => a + b, 0) > 0)) r.wear = null;
+      r.wlaps = wd ? Math.min(...wd) : 0; r.short = r.wlaps < 4; r.newT = !!(age && age.every(a => a != null && a < 0.2)) });
     return L.filter(r => (!o.tid || !r.tid || r.tid === o.tid) && (!o.mk || r.mk === o.mk)).sort((a, b) => b.ts - a.ts);
   }
   /* Ajojen mitatut arvot. w = { kuski: suunnitellut kierrokset } painottaa kuskien keskiarvon; ilman painoja kaikki samanarvoisia. */
   function values(S, o = {}) {
-    const all = list(S, o), L = all.filter(r => !r.wet && !(S.runw && S.runw[r.id] && S.runw[r.id].x)), by = {}, V = { runs: all.length, laps: 0, drivers: {}, wetRuns: all.length - L.length }, byId = Object.fromEntries(all.map(r => [r.id, r]));
+    const all = list(S, o), L = all.filter(r => !r.wet && !(S.runw && S.runw[r.id] && S.runw[r.id].x)), by = {}, V = { runs: all.filter(r => r.laps.length).length, laps: 0, drivers: {}, wetRuns: all.length - L.length }, byId = Object.fromEntries(all.map(r => [r.id, r]));
     L.forEach(r => { const k = r.d || ''; (by[k] = by[k] || []).push(...r.good) });
     Object.entries(by).forEach(([d, G]) => { const m = med(G.map(l => l[0])), A = G.filter(l => l[0] <= m * 1.07); V.laps += A.length; if (A.length < MIN) return; const F = A.map(l => l[1]).filter(x => x > 0); V.drivers[d] = { n: A.length, lap: med(A.map(l => l[0])), fpl: F.length >= MIN ? med(F) : null } });
     const D = Object.entries(V.drivers), W = o.w || {}, any = D.some(([d]) => W[d] > 0), wt = d => any ? (W[d] || 0) : 1;
     const avg = f => { let a = 0, b = 0; D.forEach(([d, x]) => { const q = wt(d); if (x[f] > 0 && q > 0) { a += q * x[f]; b += q } }); return b ? a / b : null };
     V.lap = avg('lap'); V.fpl = avg('fpl');
     /* varikkokäynnit: ajo → pitti → seuraava ajo samalla koneella */
-    const loss = [], rate = [], both = [];
-    L.forEach(n => { const r = n.prev && byId[n.prev]; if (!r || !r.pit) return; const G = [...r.good, ...n.good]; if (!G.length) return; const m = med(G.map(l => l[0])); let s = 0, k = 0;
-      for (let i = r.laps.length - 1; i > 0 && r.laps[i][2] === 1; i--) { s += r.laps[i][0]; k++ } for (let i = 0; i < n.laps.length && n.laps[i][2] === 1; i++) { s += n.laps[i][0]; k++ }
-      if (k) { const x = s - k * m - r.pit.stall; if (x > 5 && x < 200) loss.push(x) }
-      const ch = (r.pit.ch || []).length; if (r.pit.add > 5 && r.pit.stall > 5) (ch ? both : rate).push(ch ? { a: r.pit.add, s: r.pit.stall, ch } : r.pit.add / Math.max(1, r.pit.stall - 2)) });
-    if (loss.length) V.loss = med(loss); if (rate.length) V.rate = med(rate);
-    if (both.length) V.full = { s: med(both.map(b => b.s)), add: med(both.map(b => b.a)), ch: both[0].ch };
-    const rt = V.rate || o.rate; if (both.length && rt > 0) { const x = both.map(b => (b.s - b.a / rt) / b.ch).filter(v => v > 0.5 && v < 30); if (x.length) V.tt = med(x) }
+    const loss = [], rate = [], tt = [], full = [];
+    L.forEach(n => { const r = n.prev && byId[n.prev]; if (!r || !r.pit || r.pit.rep) return; const G = [...r.good, ...n.good]; if (!G.length) return; const m = med(G.map(l => l[0])); let s = 0, k = 0, sc = false;
+      for (let i = r.laps.length - 1; i > 0 && r.laps[i][2] & 1; i--) { s += r.laps[i][0]; k++; sc = sc || r.laps[i][2] === 3 } for (let i = 0; i < n.laps.length && n.laps[i][2] & 1; i++) { s += n.laps[i][0]; k++; sc = sc || n.laps[i][2] === 3 }
+      if (k && !sc) { const x = s - k * m - r.pit.stall; if (x > 5 && x < 200) loss.push(x) }
+      /* tankkausnopeus vain ajalta, jolloin bensa nousi (ft); renkaiden aika = muu palveluaika. Korjauspitti ei kelpaa. */
+      const q = r.pit, ch = (q.ch || []).length; if (q.add > 5 && q.ft > 2) rate.push(q.add / q.ft);
+      if (ch && q.act > 2) { const x = (q.act - (q.ft || 0)) / ch; if (x > 0.5 && x < 30) tt.push(x); if (q.add > 5) full.push({ a: q.add, s: q.stall, ch }) } });
+    if (loss.length) V.loss = med(loss); if (rate.length) V.rate = med(rate); if (tt.length) V.tt = med(tt);
+    if (full.length) V.full = { s: med(full.map(b => b.s)), add: med(full.map(b => b.a)), ch: full[0].ch };
     /* kuluma: pisin ajo; lyhyen ajon lukema on arvio */
-    const wr = L.filter(r => r.wear).sort((a, b) => b.n - a.n)[0]; if (wr) V.wear = { rate: wr.wear, laps: Math.round(wr.wd || wr.dist || wr.n), short: wr.short, src: wr.wsrc };
+    const wr = L.filter(r => r.wear).sort((a, b) => b.wlaps - a.wlaps)[0]; if (wr) V.wear = { rate: wr.wear, laps: Math.round(wr.wlaps), short: wr.short, src: wr.wsrc };
     /* renkaan hidastus: saman kuskin peräkkäiset ajot samoilla renkailla, verrataan kierroksia samalla bensamäärällä */
     const sl = []; L.forEach(n => { const r = n.prev && byId[n.prev]; if (!r || r.wet || (n.chg || []).length || !r.d || r.d !== n.d || !(r.f0 > 0) || !(n.f0 > 0)) return;
-      const lv = x => { let f = x.f0; return x.laps.map((l, i) => { const q = { t: l[0], f, i, ok: !l[2] && x.good.includes(l) }; f -= l[1] || x.fpl || 0; return q }).filter(q => q.ok) }, a = lv(r), b = lv(n), fp = r.fpl || n.fpl || 1, ds = [];
+      const lv = x => { let f = x.f0; return x.laps.map((l, i) => { const q = { t: l[0], f, i, ok: !l[2] && x.good.includes(l) && !(l[1] > 0 && x.fpl && l[1] < x.fpl * 0.95) }; f -= l[1] || x.fpl || 0; return q }).filter(q => q.ok) }, a = lv(r), b = lv(n), fp = r.fpl || n.fpl || 1, ds = [];
       b.forEach(q => { const z = a.slice().sort((x, y) => Math.abs(x.f - q.f) - Math.abs(y.f - q.f))[0]; if (z && Math.abs(z.f - q.f) <= fp * 0.6) ds.push((q.t - z.t) / (r.laps.length + q.i - z.i)) }); if (ds.length >= 2) sl.push({ v: med(ds), n: ds.length }) });
     if (sl.length) V.slow = { perLap: Math.max(0, med(sl.map(x => x.v))), n: sl.reduce((a, x) => a + x.n, 0) };
-    /* säästön hinta: saman ajon säästökierrokset (vähintään 4 % alle tavallisen) vs. tavalliset, % aikaa / % bensaa */
-    const sv = []; L.forEach(r => { const F = r.good.filter(l => l[1] > 0); if (F.length < 3 || !r.d) return; const f = med(F.map(l => l[1])), hi = F.filter(l => l[1] >= f * 0.98), fn = med(hi.map(l => l[1])), tn = med(hi.map(l => l[0])), lo = F.filter(l => l[1] < fn * 0.96); if (!lo.length || hi.length < 2) return;
+    /* säästön hinta: saman ajon vähintään 2 säästökierrosta (vähintään 7 % alle tavallisen) vs. tavalliset, % aikaa / % bensaa */
+    const sv = []; L.forEach(r => { const F = r.good.filter(l => l[1] > 0); if (F.length < 3 || !r.d) return; const f = med(F.map(l => l[1])), hi = F.filter(l => l[1] >= f * 0.98), fn = med(hi.map(l => l[1])), tn = med(hi.map(l => l[0])), lo = F.filter(l => l[1] < fn * 0.93); if (lo.length < 2 || hi.length < 2) return;
       sv.push({ p: Math.max(0, (Sorsa.mean(lo.map(l => l[0])) / tn - 1) / (1 - Sorsa.mean(lo.map(l => l[1])) / fn)), n: lo.length }) });
-    if (sv.length) V.save = { price: med(sv.map(x => x.p)), n: sv.reduce((a, x) => a + x.n, 0) };
+    const pr = sv.length ? med(sv.map(x => x.p)) : 0; if (pr > 0.005) V.save = { price: med(sv.map(x => x.p)), n: sv.reduce((a, x) => a + x.n, 0) };
     return V;
   }
   window.SorsaRuns = { list, values, key, roster, MIN };
