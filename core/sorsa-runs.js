@@ -20,10 +20,10 @@
     drivers(S, L);
     L.forEach(r => { r.wet = r.laps.length ? r.laps.filter(l => l[3] >= 3).length > r.laps.length / 2 : false; const G = r.laps.filter(l => !l[2] && l[0] > 0), m = G.length ? med(G.map(l => l[0])) : null; r.good = G.filter(l => l[0] <= m * 1.07);
       r.lap = r.good.length ? med(r.good.map(l => l[0])) : null; const F = r.good.map(l => l[1]).filter(x => x > 0); r.fpl = F.length ? med(F) : null;
-      const age = r.age0 ? C.map(c => r.age0[c]) : null, dist = r.dist > 0 ? r.dist : r.laps.length; r.n = r.laps.length;
+      const age = r.age0 ? C.map(c => r.age0[c]) : null, dist = r.wd > 0 ? r.wd : r.dist > 0 ? r.dist : r.laps.length;   // wd = matka, jolta kuluma kertyi r.n = r.laps.length;
       /* kuluma tämän ajon aikana, %/kierros renkaittain */
       r.wear = r.w0 && r.w1 && dist > 0 ? C.map(c => Math.max(0, r.w0[c] - r.w1[c]) / Math.max(0.9, dist)) : null; if (r.wear && !(r.wear.reduce((a, b) => a + b, 0) > 0)) r.wear = null;
-      r.short = r.n < 4; r.newT = !!(age && age.every(a => a != null && a < 0.2)) });
+      r.short = dist < 4; r.newT = !!(age && age.every(a => a != null && a < 0.2)) });
     return L.filter(r => (!o.tid || !r.tid || r.tid === o.tid) && (!o.mk || r.mk === o.mk)).sort((a, b) => b.ts - a.ts);
   }
   /* Ajojen mitatut arvot. w = { kuski: suunnitellut kierrokset } painottaa kuskien keskiarvon; ilman painoja kaikki samanarvoisia. */
@@ -41,9 +41,10 @@
       if (k) { const x = s - k * m - r.pit.stall; if (x > 5 && x < 200) loss.push(x) }
       const ch = (r.pit.ch || []).length; if (r.pit.add > 5 && r.pit.stall > 5) (ch ? both : rate).push(ch ? { a: r.pit.add, s: r.pit.stall, ch } : r.pit.add / Math.max(1, r.pit.stall - 2)) });
     if (loss.length) V.loss = med(loss); if (rate.length) V.rate = med(rate);
+    if (both.length) V.full = { s: med(both.map(b => b.s)), add: med(both.map(b => b.a)), ch: both[0].ch };
     const rt = V.rate || o.rate; if (both.length && rt > 0) { const x = both.map(b => (b.s - b.a / rt) / b.ch).filter(v => v > 0.5 && v < 30); if (x.length) V.tt = med(x) }
     /* kuluma: pisin ajo; lyhyen ajon lukema on arvio */
-    const wr = L.filter(r => r.wear).sort((a, b) => b.n - a.n)[0]; if (wr) V.wear = { rate: wr.wear, laps: wr.n, short: wr.short, src: wr.wsrc };
+    const wr = L.filter(r => r.wear).sort((a, b) => b.n - a.n)[0]; if (wr) V.wear = { rate: wr.wear, laps: Math.round(wr.wd || wr.dist || wr.n), short: wr.short, src: wr.wsrc };
     /* renkaan hidastus: saman kuskin peräkkäiset ajot samoilla renkailla, verrataan kierroksia samalla bensamäärällä */
     const sl = []; L.forEach(n => { const r = n.prev && byId[n.prev]; if (!r || r.wet || (n.chg || []).length || !r.d || r.d !== n.d || !(r.f0 > 0) || !(n.f0 > 0)) return;
       const lv = x => { let f = x.f0; return x.laps.map((l, i) => { const q = { t: l[0], f, i, ok: !l[2] && x.good.includes(l) }; f -= l[1] || x.fpl || 0; return q }).filter(q => q.ok) }, a = lv(r), b = lv(n), fp = r.fpl || n.fpl || 1, ds = [];

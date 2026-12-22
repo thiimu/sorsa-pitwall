@@ -7,11 +7,11 @@
 <title>Sorsa Driver</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.30">
-<script src="../core/sorsa-core.js?v=3.30"></script>
-<script src="../core/sorsa-models.js?v=3.30"></script>
-<script src="../core/sorsa-runs.js?v=3.30"></script>
-<script src="../core/sorsa-plan.js?v=3.30"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.31">
+<script src="../core/sorsa-core.js?v=3.31"></script>
+<script src="../core/sorsa-models.js?v=3.31"></script>
+<script src="../core/sorsa-runs.js?v=3.31"></script>
+<script src="../core/sorsa-plan.js?v=3.31"></script>
 <style>
 /* Kuskin näyttö rigin vieressä: iso, rauhallinen, vain olennainen. Värit vain kun jotain pitää tehdä. */
 html,body{height:100%}
@@ -50,6 +50,7 @@ main{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-temp
 .fbbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px max(1.2vw,14px) 12px;font-size:.85em;color:var(--mute)}
 .fbbar button{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px 14px;font:600 1em Barlow,sans-serif;min-height:44px}
 .fbbar button.sent{border-color:var(--ok);color:var(--ok)}
+.wide1{grid-column:1/-1}.pitbox{border:4px solid var(--warn)}.meas{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px 18px}.meas span{display:block;color:var(--mute);font-size:.95em}.meas b{font:600 1.4em/1.2 "Barlow Condensed",sans-serif}.meas .no b{color:var(--mute);font-weight:500}
 .hud{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.5vw}@media(max-width:700px){.hud{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.hud .c b{font-size:1.5em;overflow:hidden;text-overflow:ellipsis}}
 .hud .c{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.25em .6em;min-width:0}
 .hud .c span{display:block;font:500 .68em Barlow,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -222,6 +223,24 @@ function myRun(){if(!window.SorsaRuns||!S.runs)return null;const now=Sorsa.now()
 function whoUI(){const el=$('whoDlg');if(!el)return;const r=!isRace()&&Sorsa.KEY?myRun():null,ds=r?[...new Set([...(S.config?.cars?.[car]?.drivers||[]),...SorsaRuns.roster(S)])]:[],show=!!(r&&ds.length&&(WHOASK||!r.d)&&!(S.runw?.[r.id]?.d===''));
   el.hidden=!show;if(!show)return;el.dataset.id=r.id;setH($('whoBtns'),ds.map(d=>`<button type="button" data-who="${esc(d)}" class="${d===r.d?'cur':''}">${esc(d)}</button>`).join('')+'<button type="button" data-who="">Ei tiedossa</button>')}
 let WHOASK=false;
+/* Harjoitus: mitä on mitattu, mitä puuttuu ja mitä seuraavassa pitissä tehdään. Luvut samoista ajoista kuin Plannerin Testiajo-välilehti. */
+function practiceUI(me,c,x){const r=myRun();if(!r||!window.SorsaRuns)return false;const now=Sorsa.now(),tid=S.config?.track?.tid||r.tid,V=SorsaRuns.values(S,{tid,mk:r.mk}),D=Sorsa.dec,live=now-(r.te||r.ts)<r.te-r.ts+900,run=!r.end,long=(r.lap||V.lap||c.estLap||0)>300,mine=r.d&&V.drivers[r.d];
+  const old=mine?SorsaRuns.values({...S,runs:Object.fromEntries(Object.entries(S.runs||{}).filter(([id])=>id!==r.id))},{tid,mk:r.mk}).drivers[r.d]:null;
+  const got=[['Vauhti ja kulutus',!!mine&&!!mine.fpl,mine?`${Sorsa.lap(mine.lap)}${mine.fpl?' · '+D(mine.fpl,2)+' l/krs':''}`:`${r.good.length}/${SorsaRuns.MIN} krs`],['Pit lane loss',!!V.loss,V.loss?D(V.loss,0)+' s':''],['Tankkaus ja renkaat',!!(V.rate||V.tt||V.full),V.rate?D(V.rate,2)+' l/s':V.full?`${D(V.full.s,0)} s: ${D(V.full.add,0)} l ja ${V.full.ch} rengasta`:''],['Kuluma',!!V.wear,V.wear?`${D(Math.max(...V.wear.rate),1)} %/krs${V.wear.short?' (arvio, lyhyt ajo)':''}`:''],['Renkaan hidastus',!!V.slow,V.slow?D(V.slow.perLap,2)+' s/krs':''],['Säästön hinta',!!V.save,V.save?D(V.save.price,2)+' % aikaa / % bensaa':'']];
+  const need=Math.max(0,SorsaRuns.MIN-((mine&&mine.n)||r.good.length)),left=need>0?`Aja vielä ${need} kierros${need===1?'':'ta'} kisavauhtia.`:'';
+  const box=!V.loss||!(V.rate||V.tt||V.full)?'Tankkaa täyteen ja vaihda 4 rengasta':!V.slow?'Tankkaa täyteen, ÄLÄ vaihda renkaita':!V.save?'Tankkaa täyteen':'Ei pakollista: kaikki on mitattu';
+  const after=!V.loss||!(V.rate||V.tt||V.full)?'Aja pitin jälkeen vähintään 1 täysi kierros.':!V.slow?'Aja sama määrä kierroksia samoilla renkailla.':!V.save?'Aja tankin lopussa 1–2 kierrosta noin 10 % säästäen.':!V.wear?'Lopeta ajo radalla (ESC) tai pittiin: kuluma luetaan silloin.':'Voit lopettaa tai hioa setuppia.';
+  const inBox=r.end==='pit'&&(c.onPit||me?.onPit||now-r.te<240),cur=r.good.length?r.good[r.good.length-1]:null,first=run&&!r.good.length;
+  /* kysytään kisavauhdista vain, kun ajo poikkeaa kuskin aiemmista selvästi (yli 1 % ajasta tai 3 % bensasta) */
+  const dev=old&&r.good.length>=2&&r.lap&&(Math.abs(r.lap/old.lap-1)>0.01||r.fpl&&old.fpl&&Math.abs(r.fpl/old.fpl-1)>0.03),asked=S.runw?.[r.id]?.x!=null;
+  if(!$('main').querySelector('.meas'))$('main')._h=null;   // toinen näkymä piirsi väliin
+  setH($('main'),`<div class="t"><h2>Bensa</h2><div class="big">${x.fl??(r.f1!=null&&r.fpl?Math.floor(r.f1/r.fpl):'–')}<small>krs</small></div><div class="sub">${c.fuel!=null?`<b>${D(c.fuel,1)} l</b> · `:r.f1!=null?`<b>${D(r.f1,1)} l</b> viime kierroksen lopussa · `:''}${r.fpl?`${D(r.fpl,2)} l/krs`:'kulutus: mitataan…'}</div></div>
+  <div class="t"><h2>Tämä ajo · ${esc(r.car||'')}</h2><div class="big">${first?'mitataan…':cur?Sorsa.lap(cur[0]):'–'}</div><div class="sub">${r.good.length} kelpaavaa krs${r.lap?` · mediaani <b>${Sorsa.lap(r.lap)}</b>`:''} · renkaat ${r.age0?(r.newT?'uudet lähtiessä':D(Math.max(...['LF','RF','LR','RR'].map(k=>r.age0[k]||0)),0)+' krs lähtiessä'):'ikä ei tiedossa'}</div></div>
+  <div class="t"><h2>Ajaa</h2><div class="big" style="font-size:2.4em">${esc(r.d||'ei tiedossa')}</div><div class="sub"><button type="button" class="ghost" id="whoChg" style="min-height:44px">Vaihda kuski</button></div></div>
+  <div class="t ${inBox?'pitbox':''}"><h2>${inBox?'Nyt pitissä':'Seuraavassa pitissä'}</h2><div style="font:700 1.7em/1.15 'Barlow Condensed',sans-serif">${esc(box)}</div><div class="sub">${esc(inBox?after:left||after)}</div></div>
+  ${dev&&!asked?`<div class="t wide1"><h2>Poikkesi aiemmista ajoistasi</h2><div class="sub" style="font-size:1.2em">Tämä ajo ${Sorsa.lap(r.lap)}${r.fpl?', '+D(r.fpl,2)+' l/krs':''}, aiemmin ${Sorsa.lap(old.lap)}${old.fpl?', '+D(old.fpl,2)+' l/krs':''}. Oliko tämä kisavauhtia? <button type="button" class="ghost" data-pace="0" style="min-height:48px;padding:0 1.2em">Kyllä</button> <button type="button" class="ghost" data-pace="1" style="min-height:48px;padding:0 1.2em">Ei, jätä pois</button></div></div>`:''}
+  <div class="t wide1"><h2>Mitattu tälle automallille (${V.runs} ${V.runs===1?'ajo':'ajoa'}, ${V.laps} krs)</h2><div class="meas">${got.map(([t,ok,v])=>`<div class="${ok?'':'no'}"><span>${ok?'✓':'○'} ${t}</span><b>${esc(v||'puuttuu')}</b></div>`).join('')}</div></div>`);return true}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-pace]');if(!b)return;const r=myRun();if(!r)return;const v=+b.dataset.pace;S.runw={...(S.runw||{}),[r.id]:{...(S.runw?.[r.id]||{}),x:v}};render();try{await Sorsa.patch('runw/'+r.id,{x:v})}catch(x){}});
 document.addEventListener('click',async e=>{if(e.target.closest('#whoChg')){WHOASK=true;whoUI();return}const b=e.target.closest('[data-who]');if(!b)return;const id=$('whoDlg').dataset.id;WHOASK=false;S.runw={...(S.runw||{}),[id]:{...(S.runw?.[id]||{}),d:b.dataset.who}};render();try{await Sorsa.patch('runw/'+id,{d:b.dataset.who})}catch(x){}});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-nd]');if(!b||!car)return;
   const name=b.dataset.nd,c=S.cars?.[car]||{},me=(S.field?.rows||[]).find(r=>String(r.num)===car),lap=c.laps??me?.laps??0,sw=swaps(car);
@@ -241,6 +260,7 @@ function render(){
   const laps=c.laps??me?.laps??0,sw=swaps(car),cur=sw.length?sw[sw.length-1]:null;
   const curName=Sorsa.driverAt(sw,laps,me?.driver||(cfg.drivers||[])[0]||'');$('drv').textContent=curName;
   nextDrvUI(me,laps,curName,cfg);
+  if(!me&&c.fuel==null&&!isRace()&&Sorsa.KEY&&practiceUI(null,c,{laps})){renderMsg();return}
   if(!me&&c.fuel==null){$('main').innerHTML=noData();renderMsg();return}
 
   // bensa ja pitti
@@ -284,6 +304,7 @@ function render(){
   const best=c.best??me?.best,last=c.last??me?.last,avg=c.avg3??me?.avg3;
   const dl=last&&best?last-best:null;
 
+  if(!isRace()&&Sorsa.KEY&&!FIELD&&practiceUI(me,c,{fl,fpl,last,best,avg,laps})){renderMsg();return}
   if(FIELD){renderField({rows,me,c,fpl,fl,laps,stintEnd,why,pw,lapsLeft,k,cl,np});renderMsg();return}
   const tyTxt=p=>!p.tyres.length?'ei renkaita':p.tyres.length===4?'4 rengasta':p.tyres.join(' ');
   /* 3.21: black boxin tilaus suhteessa stint planiin, 2 viimeistä kierrosta ennen pittiä */

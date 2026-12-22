@@ -1603,6 +1603,7 @@ class Runs:
         self.mid = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in machine)
         self.cur = self.tail = None
         self.age, self.lastw, self.key, self.pp = {c: None for c in CORNERS}, None, None, None
+        self.wdist = 0.0                                 # matka edellisestä kulumalukemasta: lukema päivittyy vain ruudussa tai radalta poistuttaessa
 
     @staticmethod
     def wear(src):
@@ -1621,6 +1622,8 @@ class Runs:
         new = [c for c in CORNERS if (self.lastw and w[c] > self.lastw[c] + 0.5) or (self.lastw is None and w[c] >= 99.9)]
         for c in new:
             self.age[c] = 0.0
+        if new and len(new) == 4:
+            self.wdist = 0.0
         self.lastw = dict(w)
         return new
 
@@ -1666,7 +1669,8 @@ class Runs:
                 q["_ws"] = dict(w)
             ws, w0 = q.get("_ws"), q.get("w0")
             if ws and w0 and "w1" not in q and sum(ws.values()) < sum(w0.values()) - 0.05 and t - q["_t1"] > 2:
-                q["w1"], q["wsrc"] = {c: round(ws[c], 1) for c in CORNERS}, q["end"]
+                q["w1"], q["wsrc"], q["wd"] = {c: round(ws[c], 1) for c in CORNERS}, q["end"], round(self.wdist, 2)
+                self.wdist = 0.0
                 self.lastw = dict(ws)
                 out.append(self.row(q))
         if r is None:
@@ -1699,6 +1703,7 @@ class Runs:
                 d += 1 if d < -0.5 else 0
                 if 0 < d < 0.2:
                     r["_dist"] += d
+                    self.wdist += d
                     for c in CORNERS:
                         if self.age[c] is not None:
                             self.age[c] += d

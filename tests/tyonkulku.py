@@ -354,6 +354,24 @@ async def j6(b):
     check(not A.errs, 'J6: ei JS-virheitä', '; '.join(A.errs[:2])); await A.context.close()
 
 
+async def j7(b):
+    c = rt24.rt24(0.1)['config']; tr = json.load(open(os.path.join(ROOT, 'templates', 'rt24h.json'), encoding='utf-8'))['track']; K = 'tk-j7-a1b2c3d4e5'; now = time.time(); W = lambda v: dict(zip(('LF', 'RF', 'LR', 'RR'), v))
+    base = {'v': '3.23', 'm': 'RIG-1', 'car': 'McLaren 720S GT3 EVO', 'num': '354', 'user': 'LAN-tili', 'tid': 252, 'st': 'Offline Testing', 'sub': 1, 'sn': 0, 'tank': 110, 'w0': W([100] * 4), 'age0': W([0] * 4)}
+    r1 = {**base, 'ts': int(now - 300), 'te': int(now), 'f0': 100, 'laps': []}
+    put(K, {'config': {**c, 'name': 'J7', 'track': tr}, 'session': {'ts': now, 'type': 'Offline Testing', 'tid': 252, 'sn': 0, 'state': 4}, 'runs': {'RIG-1-1': r1}, 'bridges': {'RIG-1': {'v': '3.23', 'ts': now, 'car': '354', 'user': 'LAN-tili', 'driving': True, 'ir': True}}})
+    D = await show(b, f'driver/#k={K}', 1200, 800); await D.evaluate("()=>{const s=document.getElementById('car');s.value='354';s.dispatchEvent(new Event('change'))}"); await D.wait_for_timeout(500); await D.click('#whoDlg [data-who="Teemu A"]'); await D.wait_for_timeout(400)
+    t = await D.inner_text('#main'); check('mitataan…' in t and 'Teemu A' in t and 'Aja vielä 3 kierrosta' in t and 'Tankkaa täyteen ja vaihda 4 rengasta' in t and 'puuttuu' in t, 'J7: ensimmäisellä kierroksella mitataan…, ja mitä seuraavaksi', t[:400])
+    r1.update(te=int(now + 1), laps=[[560, None, 1, 1], [490, 15.5, 0, 1], [489, 15.4, 0, 1], [491, 15.6, 0, 1]], f1=38, end='pit', w1=W([84, 88, 86, 92]), wsrc='pit', dist=4.0, pit={'stall': 60, 'add': 70, 'ch': ['LF', 'RF', 'LR', 'RR'], 'lane': 95}); req('PUT', f'/e/{K}/d/runs/RIG-1-1', r1); await D.wait_for_timeout(700)
+    t = await D.inner_text('#main'); check('NYT PITISSÄ' in t.upper() and '✓ Vauhti ja kulutus' in t and '✓ Kuluma' in t and '○ Pit lane loss' in t and 'vähintään 1 täysi kierros' in t, 'J7: pitissä mitattu, puuttuu ja mitä tehdään', t[:500])
+    r2 = {**base, 'ts': int(now + 2), 'te': int(now + 9), 'f0': 108, 'prev': 'RIG-1-1', 'chg': ['LF', 'RF', 'LR', 'RR'], 'laps': [[610, None, 1, 1], [505, 15.5, 0, 1]]}; req('PUT', f'/e/{K}/d/runs/RIG-1-2', r2); await D.wait_for_timeout(700)
+    t = await D.inner_text('#main'); check('✓ Pit lane loss' in t and 'ÄLÄ vaihda renkaita' in t and 'kisavauhtia?' not in t, 'J7: pitin jälkeen seuraava puuttuva mittaus', t[:500])
+    r2['laps'] += [[506, 15.4, 0, 1]]; req('PUT', f'/e/{K}/d/runs/RIG-1-2', r2); await D.wait_for_timeout(700); t = await D.inner_text('#main'); check('Oliko tämä kisavauhtia?' in t, 'J7: kisavauhtia kysytään vain poikkeavasta ajosta')
+    await D.click('[data-pace="1"]'); await D.wait_for_timeout(700); check((req('GET', f'/e/{K}/d/runw/RIG-1-2') or {}).get('x') == 1 and 'kisavauhtia?' not in await D.inner_text('#main'), 'J7: poikkeava ajo jää pois arvoista')
+    check(not D.errs, 'J7: ei JS-virheitä', '; '.join(D.errs[:2])); await D.context.close()
+    for w, h in ((844, 390), (390, 844)):
+        D = await show(b, f'driver/?auto=354#k={K}', w, h, True); ov = await D.evaluate("()=>[document.documentElement.scrollWidth<=innerWidth,[...document.querySelectorAll('#main>.t')].every(e=>e.scrollHeight<=e.clientHeight+2)]"); check(all(ov), f'J7: harjoitusnäkymä mahtuu {w}×{h}', str(ov)); await D.context.close()
+
+
 # synteettinen .ibt: ulostulo, 1 täysi kierros 480 s, varikolle, kuluma päivittyy ruudussa
 IBT_JS = """async()=>{const V=[['SessionTime',5],['LapDistPct',4],['FuelLevel',4],['OnPitRoad',1],['Speed',4],['IsOnTrack',1],['Lap',2],...['LF','RF','LR','RR'].flatMap(c=>['L','M','R'].map(s=>[c+'wear'+s,4]))],SZ={1:1,2:4,4:4,5:8};let off=0;const vars=V.map(([n,t])=>{const o=off;off+=SZ[t];return{n,t,o}}),L=off,
  rows=[];let t=0,p=0.05,f=100;const D=1/480;for(;p<2.4;t+=0.25,p+=D*0.25){f-=15*D*0.25;const pit=p>2.3;rows.push([t,p%1,f,pit?1:0,pit&&p>2.35?0:50,1,Math.floor(p)+1,...[4,3,3.5,2].flatMap(w=>Array(3).fill(pit&&p>2.37?1-w*2.3/100:1))])}
@@ -377,6 +395,6 @@ async def main():
     sys.exit(1 if e2e.FAILS else 0)
 
 
-OSAT = {'nakyvyys': nakyvyys, 'j1': j1, 'j2': j2, 'j3': j3, 'j4': j4, 'j5': j5, 'j6': j6}
+OSAT = {'nakyvyys': nakyvyys, 'j1': j1, 'j2': j2, 'j3': j3, 'j4': j4, 'j5': j5, 'j6': j6, 'j7': j7}
 if __name__ == '__main__':
     asyncio.run(main())
