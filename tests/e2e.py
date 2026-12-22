@@ -69,7 +69,7 @@ def race(key, tpl, extra=None):
 def ROWS(sel='#plans'):
     return """()=>[...document.querySelectorAll('SEL table.uni tbody tr')].map(r=>{const td=[...r.querySelectorAll('td')];if(!td.length)return null;
   const b=td[6].querySelector('.rb'),sl=td[0].querySelector('select');return{d:(sl?(sl.value||sl.options[0].textContent):td[0].innerText).replace(' (auto)','').trim(),man:td[0].classList.contains('man'),
-  laps:td[3].querySelector('input')?+td[3].querySelector('input').value:parseInt(td[3].innerText),end:td[5].innerText.trim(),r:b?b.getAttribute('aria-pressed')==='true':false,last:/maali/.test(td[6].innerText)}}).filter(Boolean)""".replace('SEL', sel)
+  laps:td[3].querySelector('input')?+td[3].querySelector('input').value:parseInt(td[3].innerText),end:td[5].innerText.trim(),r:b?(b.dataset.on||(b.getAttribute('aria-pressed')==='true'?'1':'0'))==='1':false,last:/maali/.test(td[6].innerText)}}).filter(Boolean)""".replace('SEL', sel)
 
 
 async def open_page(b, path, w=1440, h=900):
@@ -191,7 +191,7 @@ async def main():
         opts = await pw.evaluate("()=>[...document.querySelector('#plans select[data-f=\"d\"][data-n=\"3\"]').options].map(o=>o.text)")
         who = [o for o in opts[1:] if o != opts[0].replace(' (auto)', '')][0]
         await pw.select_option('#plans select[data-f="d"][data-n="3"]', index=opts.index(who, 1)); await pw.wait_for_timeout(500)
-        await pw.click('#plans button.rb[data-n="1"]'); await pw.wait_for_timeout(600)
+        await pw.select_option('#plans select.rb[data-n="1"]', '5'); await pw.wait_for_timeout(600)
         ov = req('GET', f'/e/{K}/d/config/plan/cars/125/over') or {}
         ak = [k for k, o in ov.items() if o.get('d') == who]
         check(ak and ak[0].startswith('a') and 'el' in ov[ak[0]], 'C kuskivalinta sidotaan suunniteltuun alkuaikaan', json.dumps(ov))
@@ -217,9 +217,9 @@ async def main():
             e0r = (await pw.evaluate(ROWS()))[-1]['end']
             mk = [0] * len(ty); mk[ti] = 3
             req('PATCH', f'/e/{K}/d/config/plan/cars/125', {'tmask': mk}); await pw.wait_for_timeout(900)
-            lbl = await pw.inner_text(f'#plans button.rb[data-n="{ti + 1}"]')
+            lbl = await pw.evaluate(f"()=>document.querySelector('#plans select.rb[data-n=\"{ti + 1}\"]').selectedOptions[0].textContent")
             e1r = (await pw.evaluate(ROWS()))[-1]['end']
-            check('LF RF' in lbl, 'M taktiikan rengasvalinta (mitkä renkaat) näkyy stint planissa', lbl.replace('\n', ' '))
+            check('Etu' in lbl, 'M taktiikan rengasvalinta (mitkä renkaat) näkyy stint planissa', lbl.replace('\n', ' '))
             req('PATCH', f'/e/{K}/d/config/plan/cars/125', {'tmask': None}); await pw.wait_for_timeout(500)
         req('PATCH', f'/e/{K}/d/config/plan/cars/125/over', {'a500': {'d': 'Henry Salmén', 'el': 30000}}); await pw.wait_for_timeout(900)
         orp = await pw.evaluate("()=>[...document.querySelectorAll('#plans .bad')].map(e=>e.innerText).find(t=>/ei osu enää/.test(t))||''")
@@ -607,6 +607,28 @@ async def main():
         n0 = len(gets); req('PATCH', f'/e/{K6}/d/session', {'ts': time.time()}); await co.wait_for_timeout(2500)
         check('hitaampi' in tx[0] and tx[1] >= 11 and len(gets) == n0 <= 4 and not ec, 'X 3.20: Coach hakee telemetrian hakemiston ja vain valitut kierrokset kerran', f"{tx[0][:60]} | {[u.split('/p/')[1][:50] for u in gets]} {ec[:2]}")
         await co.close()
+        # 3.23: ennuste renkaittain, vain kuluneet renkaat stint planiin, rengasvalinta valikosta ja mitattu kuluma laskuriin
+        K7 = 'e2e-ty-' + str(int(time.time())); now = time.time(); C4 = ('LF', 'RF', 'LR', 'RR')
+        req('PUT', f'/e/{K7}/d', {'config': {'name': 'Rengas', 'raceLen': 21600, 'start': '14:00', 'cars': {'7': {'crew': 'A', 'cls': 'GT3', 'drivers': ['Aino', 'Bea'], 'tank': 75, 'lap': 90, 'fpl': 2.7}}},
+            'session': {'type': 'Race', 'state': 4, 'sn': 0, 'ts': now, 'len': 21600, 'remain': 14000, 'tod': 57600},
+            'cars': {'7': {'ts': now, 'num': '7', 'laps': 82, 'stint': 1, 'pct': 0.1, 'fuel': 72, 'fpl': 2.7, 'nFpl': 5, 'tank': 75, 'last': 90, 'avg3': 90, 'avg5': 90, 'best': 89}},
+            'pits': {'7': {f'l{l}': {'ts': now, 'lap': l, 'stintStart': l - 27, 'stintLaps': 27, 'wear': {'LF': 69, 'RF': 79, 'LR': 74, 'RR': 83}, 'age': {c: 27 for c in C4}, 'changed': list(C4), 'fuelAdded': 72, 'track': 22} for l in (27, 54, 81)}}})
+        ty7 = await b.new_page(viewport={'width': 1400, 'height': 900}); e7t = []
+        ty7.on('pageerror', lambda e: e7t.append(str(e)[:200]))
+        await ty7.goto(SITE + '/?auto=7#k=' + K7); await ty7.wait_for_timeout(3000)
+        fc7 = await ty7.inner_text('#fc')
+        await ty7.goto(SITE + '/?view=plan&auto=7&x=1#k=' + K7); await ty7.wait_for_timeout(3000)
+        PM = "()=>[...document.querySelectorAll('#plans table.uni select.rb')].map(x=>x.selectedOptions[0].textContent)"
+        pm = await ty7.evaluate(PM)
+        check('Seuraava pitti' in fc7 and 'Vaihda viimeistään' in fc7 and pm[0] == '–' and pm[1].startswith('LF') and 'Kaikki' not in pm, 'Z 3.23: ennuste renkaittain, stint plan vaihtaa vain kuluneet renkaat', str(pm))
+        await ty7.select_option('#plans select.rb >> nth=0', '10'); await ty7.wait_for_timeout(900)
+        ot = [o.get('t') for o in (req('GET', f'/e/{K7}/d/config/plan/cars/7/over') or {}).values() if isinstance(o, dict)]
+        check(ot == [10] and (await ty7.evaluate(PM))[0] == 'Oikea', 'Z 3.23: renkaat valitaan stint planissa', str(ot))
+        f7 = await tac_frame(ty7); m7 = await f7.evaluate("()=>document.getElementById('measT').innerText")
+        await f7.evaluate("()=>document.getElementById('measB').click()"); await ty7.wait_for_timeout(1200)
+        s7 = await f7.evaluate("()=>[V('sLF'),V('sRR'),F.corner,document.getElementById('measT').innerText]")
+        check('Mitattu tästä kisasta (3 stinttiä)' in m7 and float(s7[0]) > 30 and float(s7[1]) < 20 and s7[2] and 'Käytössä' in s7[3] and not e7t, 'Z 3.23: mitattu kuluma renkaittain Taktiikka-paneeliin', f'{s7[:3]} {e7t[:1]}')
+        await ty7.close()
         check(not e3, 'E Pitwall: ei JS-virheitä', '; '.join(e3[:2]))
         await b.close()
     print(f'\n{len(FAILS)} virhettä' if FAILS else '\nKaikki e2e-testit OK')

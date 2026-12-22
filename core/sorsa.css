@@ -103,7 +103,7 @@ table.uni{border-collapse:separate;border-spacing:0;font-size:13.5px;width:100%;
 .uni tr td.past{opacity:.55}
 .uni tr td.cur{box-shadow:inset 0 2px var(--acc),inset 0 -2px var(--acc)}
 .uni .rb{min-height:26px;min-width:30px;border-radius:5px;border:1px solid var(--line);background:none;color:var(--mute);font-size:12px;font-weight:700;padding:0 6px}
-.uni .rb[aria-pressed=true]{background:var(--warn);border-color:var(--warn);color:#111}
+.uni .rb[aria-pressed=true],.uni .rb[data-on="1"]{background:var(--warn);border-color:var(--warn);color:#111}
 .uni td.man select.pc,.pcard .man select.pc{font-style:italic}
 .pcards{display:none}
 .pcar h4{margin:10px 0 6px;font:600 17px "Barlow Condensed",sans-serif}
@@ -116,9 +116,11 @@ table.uni{border-collapse:separate;border-spacing:0;font-size:13.5px;width:100%;
 .pcard select.pc.none{background:var(--panel2);color:var(--mute);font-weight:400}
 .pcard .pv{display:inline-block;padding:2px 8px;border-radius:4px;font-weight:600;color:#111}
 .pcard .rb{min-height:30px;min-width:34px;border-radius:5px;border:1px solid var(--line);background:none;color:var(--mute);font-size:12px;font-weight:700}
-.pcard .rb[aria-pressed=true]{background:var(--warn);border-color:var(--warn);color:#111}
+.pcard .rb[aria-pressed=true],.pcard .rb[data-on="1"]{background:var(--warn);border-color:var(--warn);color:#111}
 @media (max-width:700px){.pwide{display:none}.pcards{display:block}}
 .uni input.lapin{width:3.6em;min-height:30px;padding:0 4px;text-align:center;background:var(--panel2);border:1px solid var(--line);border-radius:4px;color:inherit;font:inherit}
 
 /* kosketusnäyttö: avattavat osiot ja pienet valinnat vähintään ~40 px korkeiksi */
 @media (pointer:coarse){summary{padding:10px 0}select{min-height:40px}}
+
+select.rb{width:auto;max-width:86px;text-align:left}select.rb option{background:var(--panel2);color:var(--ink)}

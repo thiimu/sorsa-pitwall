@@ -86,6 +86,17 @@ async def main():
     ix = {k[len("p:telx/3/7/"):]: v for k, v in fk.db.items() if k.startswith("p:telx/")}
     ok = set(ix) == {"Aino_A/last", "Aino_A/best", "Bea_B/last", "Bea_B/best"} and all(abs(fk.db["p:tel/3/7/" + k]["t"][-1] - v["lt"]) < 0.3 and fk.db["p:tel/3/7/" + k]["lt"] == v["lt"] for k, v in ix.items())
     check(ok and ix["Bea_B/best"]["lt"] < ix["Bea_B/last"]["lt"], "Bridge: telemetria oikealle kuskille (sama iRacing-tunnus), paras ja viimeisin, hakemisto", str({k: (v["n"], v["lt"]) for k, v in ix.items()}))
+    # 3.23: renkaanvaihto renkaittain: vasemmat kuluvat enemmän (IEC-kuluma) → oikeita vaihdetaan harvemmin, eikä raja ylity
+    import subprocess as _sp
+    js = """const vm=require('vm'),fs=require('fs'),w={};w.window=w;vm.createContext(w);vm.runInContext(fs.readFileSync(process.argv[1],'utf8'),w);
+const L=[26,27,27,27,27,27,27,27,20],rate=[1.14,.78,.95,.62],r=w.SorsaModels.tyreMasks({L,rem:[100,100,100,100],rate,tl:35,K:0,cost:(i,m)=>5*[1,2,4,8].filter(b=>m&b).length});
+const n=c=>r.ms.filter(m=>m&(1<<c)).length;let ok=!r.bad;for(let c=0;c<4;c++){let x=100;L.forEach((l,i)=>{if(i&&r.ms[i-1]&(1<<c))x=100;x-=rate[c]*l;if(x<35-1e-6)ok=false})}
+console.log(JSON.stringify({ok,l:n(0),r:n(1),ms:r.ms}))"""
+    try:
+        tj = json.loads(_sp.run(["node", "-e", js, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core", "sorsa-models.js")], capture_output=True, text=True, timeout=30).stdout)
+        check(tj["ok"] and tj["l"] > tj["r"], "Renkaanvaihto renkaittain: vasemmat useammin kuin oikeat, raja pitää", str(tj))
+    except FileNotFoundError:
+        pass   # ei Nodea
     # 3.21: black boxin tilaus ja korjausaika vain ajavalta koneelta (katsojalla iRacing antaa nollia)
     po = _sb.Pusher.pit_order
     check(po({"IsOnTrack": True, "PitSvFuel": 75.0, "PitSvFlags": 63, "FastRepairAvailable": 1, "OnPitRoad": True, "PitOptRepairLeft": 96.6}) == {"svF": 75.0, "svB": 63, "opt": 97, "frA": 1}

@@ -6,10 +6,10 @@
 <title>Sorsa Pitwall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="core/sorsa.css?v=3.22">
-<script src="core/sorsa-core.js?v=3.22"></script>
-<script src="core/sorsa-models.js?v=3.22"></script>
-<script src="core/sorsa-plan.js?v=3.22"></script>
+<link rel="stylesheet" href="core/sorsa.css?v=3.23">
+<script src="core/sorsa-core.js?v=3.23"></script>
+<script src="core/sorsa-models.js?v=3.23"></script>
+<script src="core/sorsa-plan.js?v=3.23"></script>
 </head>
 <body>
 
@@ -147,7 +147,7 @@ details.phist{margin-top:8px}details.phist summary{cursor:pointer;font-size:14px
     <div class="legend" id="mapLeg"></div>
   </section>
   <section class="panel" aria-label="Rengasennuste" data-sec="fc">
-    <h2>Rengasennuste <span class="mute" style="font:400 13px Barlow,sans-serif">heikoin rengas, % jäljellä</span></h2>
+    <h2>Rengasennuste <span class="mute" style="font:400 13px Barlow,sans-serif">% jäljellä pittiin tultaessa, jos renkaita ei vaihdeta</span></h2>
     <div id="fc"></div>
     <p class="mute" style="font-size:13px;margin:6px 0 0" id="fcNote"></p>
     <details style="font-size:14px;margin-top:8px"><summary style="cursor:pointer;font-weight:600">Miten ennuste lasketaan</summary>
@@ -295,6 +295,7 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 <li><b>Kisaraportti:</b> alussa oman luokan yhteenveto: pittiaika yhteensä ja ero luokan kärkeen, täyden stintin pituus ja vauhti. Tulosta / PDF tallentaa raportin.</li>
 <li><b>Seurattavat:</b> 2–4 kilpailijaa yhdellä rivillä: ero meihin, stintti, ennustettu pitti (stinttien mediaani), täysien stinttien pituus, vauhti- ja Vmax-ero. Oletuksena luokassa edellä ja takana oleva; lisää tai poista paneelista (tallentuu selaimeen). Kun seurattava pittaa, hälytysrivi ja ääni (Äänet päällä).</li>
 <li><b>Sorsa Driver, varoitukset:</b> nopeamman luokan auto alle 5 s takana näkyy palkkina ja paksuna reunakehyksenä kaikissa näkymissä. Äänimerkit (liikenne, turva-auto, tiimin viesti) valitaan Driverin Äänet-painikkeesta tai mykistetään kokonaan.</li>
+<li><b>Rengasennuste:</b> jokainen rengas erikseen seuraavissa piteissä, jos mitään ei vaihdeta, ja viimeinen pitti, jossa rengas pitää vaihtaa. Jos taktiikkaa ei ole, stint plan vaihtaa vain renkaat, jotka eivät kestä seuraavaa stinttiä (esim. vasemmat). Renkaat voi valita stint planin R-sarakkeesta. Laske loppu uudelleen ja Taktiikka-paneeli etsivät nopeimman vaihdon renkaittain; Taktiikka-paneelin Renkaat-välilehden nappi ottaa käyttöön tästä kisasta mitatun kuluman. Tulos riippuu siitä, paljonko vanha rengas hidastaa: jos hidastus on suuri, kaikkien vaihto joka pitissä voi olla nopeampi.</li>
 <li><b>Yhteydet:</b> paina yläpalkin yhteystilaa. Jokaisesta koneesta näkyy, missä kohdassa vika on: kone hiljeni, iRacing kiinni, lähetys jumittaa tai pilvi hylkäsi tietoa. Mukana ovat iRacing-yhteyden ping ja laatu (minuutin keskiarvo, varoitus alle 98 % tai yli 150 ms), viimeisin katko ja arvio datankulutuksesta. Jos usealla koneella on sama vika yhtä aikaa, Pitwall kertoo syyn olevan todennäköisesti yhteinen.</li>
 <li><b>Pitin tarkistus:</b> Bridge lukee iRacingin black boxista tilatun bensan ja renkaat. Kaksi viimeistä kierrosta ennen pittiä Pitwall ja Driver varoittavat, jos tilaus ei vastaa stint planiin (esim. bensaa ei ole tilattu). Pitin jälkeen kortti kertoo, mihin asti tankattu bensa riittää ja jäikö kuskinvaihto kirjaamatta.</li>
 <li><b>Korjaus:</b> kun auto on varikolla ja iRacing ilmoittaa korjausajan, kortissa näkyvät pakollinen ja valinnainen aika, jäljellä olevat fast repairit, arvioitu luokkasija molemmilla vaihdoilla ja raja, jonka yli vaurion pitää hidastaa (s/krs), jotta loppuun korjaaminen kannattaa.</li>
@@ -578,26 +579,20 @@ function renderWear(){
     const cfg=S.config.cars[num],c=S.cars[num]||{},{model,st}=fitWear(num);
     if(!st.length){FCLOW[num]=null;return`<div class="fct"><h3>#${esc(num)} ${esc(cfg.crew)}</h3><p class="mute" style="margin:0;font-size:14px">Ei vielä pittejä, joista kulumaa voisi laskea.</p></div>`}
     if(CORN.some(k=>model[k]?.b!=null))anyB=true;
-    const last=st[st.length-1],cur=rotation(num).cur,sinceLaps=Math.max(0,(c.laps??last.lap)-last.lap);
-    const tod0=(ss.tod??0)+(now-(ss.ts||now)),T0=fcTemp(tod0)??last.track??25;
-    let rem={};CORN.forEach(k=>{const base=(last.changed||[]).includes(k)?100:last.wear?.[k]??100;rem[k]=base-(rateAt(model[k],cur,T0)||0)*sinceLaps});
-    const {sl,lt}=carP(num),rows=[];
-    const showT=anyB||!!S.config?.forecast?.length;   // lämpötilasarake vain, kun se vaikuttaa ennusteeseen
-    const cell=(r)=>{const k=CORN.reduce((a,b)=>r[a]<r[b]?a:b),v=Math.max(0,Math.min(100,r[k]));return`<td class="${v<35?'low':v<55?'mid':''}">${v<35?'⚠ ':v<55?'! ':''}${v.toFixed(0)} % <span class="mute">${k}</span></td>`};
-    rows.push(`<tr><td class="l">Nyt</td>${cell(rem)}${showT?`<td>${T0!=null?Sorsa.dec(T0,1)+' °C':'–'}</td>`:''}</tr>`);
-    let t=tod0,r={...rem},firstLow=null;
-    const fixed=Sorsa.mandatoryStop(R(),effCls(num));
-    for(let i=1;i<=(fixed?1:3);i++){
-      const left=i===1?Math.max(1,sl-(c.stint||0)):sl;t+=left*lt;const T=fcTemp(t-left*lt/2)??T0;
-      CORN.forEach(k=>r[k]-= (rateAt(model[k],i===1?cur:null,T)||0)*left);
-      if(firstLow==null&&Math.min(...CORN.map(k=>r[k]))<35)firstLow=i;
-      rows.push(`<tr><td class="l">+${i} stintti <span class="mute">(~${fmtHMS(t%86400).slice(0,-3)})</span></td>${cell(r)}${showT?`<td>${T!=null?Sorsa.dec(T,1)+' °C':'–'}</td>`:''}</tr>`);
-    }
-    FCLOW[num]=fixed?null:firstLow;
-    const rec=fixed?['mute','Säännöt: renkaat vaihdetaan ja tankki täytetään joka pitissä']:firstLow===1?['bad','⚠ Vaihda renkaat seuraavassa pitissä']:firstLow===2?['warn','! Renkaat kestävät vielä yhden stintin, vaihto sitä seuraavassa pitissä']:['ok','✓ Renkaat kestävät vielä ainakin kaksi stinttiä'];
-    return`<div class="fct"><h3>#${esc(num)} ${esc(cfg.crew)} <span class="mute" style="font-weight:400">· stintti ~${sl} krs</span></h3><div class="scroll"><table><thead><tr><th class="l">Ajankohta</th><th>Heikoin</th>${showT?'<th>Rata</th>':''}</tr></thead><tbody>${rows.join('')}</tbody></table></div><p class="rec" style="color:var(--${rec[0]})">${rec[1]}</p></div>`;
+    const fc=PL.tyreFc(num),fixed=Sorsa.mandatoryStop(R(),PL.ruleCls(num));
+    if(!fc){FCLOW[num]=null;return`<div class="fct"><h3>#${esc(num)} ${esc(cfg.crew)}</h3><p class="mute" style="margin:0;font-size:14px">Kulumaa ei ole vielä mitattu kaikista renkaista.</p></div>`}
+    const showT=anyB||!!S.config?.forecast?.length,tl=fc.tl;   // lämpötilasarake vain, kun se vaikuttaa ennusteeseen
+    const cell=v0=>{const v=Math.max(0,Math.min(100,v0));return`<td class="${v<tl?'low':v<tl+20?'mid':''}">${v<tl?'⚠ ':v<tl+20?'! ':''}${v.toFixed(0)}</td>`};
+    const row=(t,r,T)=>`<tr><td class="l">${t}</td>${CORN.map(k=>cell(r[k])).join('')}${showT?`<td>${T!=null?Sorsa.dec(T,1)+' °C':'–'}</td>`:''}</tr>`;
+    const nm=['Seuraava pitti','2. pitti','3. pitti'],R3=fc.rows.slice(0,fixed?1:3);
+    const rows=[row('Nyt',fc.now,S.session?.track),...R3.map((x,i)=>row(`${x.last?'Maali':nm[i]} <span class="mute">(${fmtHMS(((x.tod%86400)+86400)%86400).slice(0,-3)})</span>`,x.rem,x.T))];
+    if(!fixed&&fc.rows.length>1)rows.push(`<tr><td class="l"><b>Vaihda viimeistään</b></td>${CORN.map(k=>`<td><b>${fc.need[k]==null?'–':fc.need[k]===1?'seuraava':fc.need[k]+'. pitti'}</b></td>`).join('')}${showT?'<td></td>':''}</tr>`);
+    const nmT=m=>{const t=PL.tyName(m),c=CORN.filter((k,i)=>m&(1<<i)).join(' ');return t===c||m===15?t:`${t} (${c})`},rest=15&~fc.must;
+    FCLOW[num]=fixed?null:fc.miss;
+    const rec=fixed?['mute','Säännöt: renkaat vaihdetaan ja tankki täytetään joka pitissä']:fc.rows.length<2?['ok','✓ Ei enää pittejä: renkaat maaliin asti']:fc.must?[fc.miss?'bad':'warn',`${fc.miss?'⚠':'!'} Seuraavassa pitissä vaihda ${nmT(fc.must)}${rest?`, muut kestävät vähintään yhden stintin lisää`:''}${fc.miss?`. Stint planissa: ${nmT(fc.planMask)}`:''}`]:['ok',CORN.every(k=>fc.need[k]==null)?'✓ Kaikki renkaat kestävät maaliin asti':'✓ Kaikki renkaat kestävät vielä seuraavankin stintin'];
+    return`<div class="fct"><h3>#${esc(num)} ${esc(cfg.crew)} <span class="mute" style="font-weight:400">· ${fc.n} mitattua stinttiä</span></h3><div class="scroll"><table><thead><tr><th class="l">Ajankohta</th>${CORN.map(k=>`<th>${k}</th>`).join('')}${showT?'<th>Rata</th>':''}</tr></thead><tbody>${rows.join('')}</tbody></table></div><p class="rec" style="color:var(--${rec[0]})">${rec[1]}</p></div>`;
   }).join('');
-  $('fcNote').textContent=(anyB?'Ennuste huomioi radan lämpötilan vaikutuksen kulumaan'+(S.config?.forecast?.length?' (kilpailunjohdon ennuste). ':'. '):'Ennuste käyttää keskimääräistä kulumaa. ')+'⚠ = alle 35 %, ! = alle 55 %.';
+  $('fcNote').textContent=(anyB?'Ennuste huomioi radan lämpötilan vaikutuksen kulumaan'+(S.config?.forecast?.length?' (kilpailunjohdon ennuste). ':'. '):'Ennuste käyttää keskimääräistä kulumaa. ')+'Raja (⚠) tulee auton Taktiikka-paneelista, oletus 35 %. ! = alle 20 %-yksikköä rajasta. Stintit stint planista. – = kestää maaliin.';
   $('dw').innerHTML=nums.map(num=>{
     const cfg=S.config.cars[num],{st}=fitWear(num),agg={};
     st.forEach(s=>Object.entries(s.by).forEach(([d,l])=>{const o=agg[d]||(agg[d]={l:0,T:0,r:{}});o.l+=l;o.T+=l*(s.track??0);CORN.forEach(k=>{if(s.rate[k]!=null)o.r[k]=(o.r[k]||0)+l*s.rate[k]})}));
@@ -702,20 +697,19 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-reop
   if(!confArm('reopt:'+b.dataset.reopt))return;
   const num=b.dataset.reopt,r=PL.reoptPlan(num);if(!r){alert0('Optimia ei voi laskea: bensa- tai kierrostieto puuttuu.');return}
   const P=JSON.parse(JSON.stringify(S.config?.plan||{}));P.cars=P.cars||{};const q=P.cars[num]=P.cars[num]||{};
-  q.stints=r.stints;q.tyres=r.tyres;q.tmask=null;q.lit=null;q.src='Optimi loppukisaan '+klo(timing(num).tod0).replace('klo ','klo ');q.drivers=null;
+  q.stints=r.stints;q.tyres=r.tyres;q.tmask=r.tmask;q.lit=null;q.src='Optimi loppukisaan '+klo(timing(num).tod0).replace('klo ','klo ');q.drivers=null;
   Object.entries(q.over||{}).forEach(([k,o])=>{if(o&&/^\d+$/.test(k)&&+k>pastStints(num).length){delete o.t;if(!Object.keys(o).length)delete q.over[k]}});   // tulevien stinttien rengasvalinnat optimista
   await savePlan(P)});
 document.addEventListener('change',e=>{const f=e.target.closest('[data-plan] select[data-f]');if(f)setOver(f)});
 /* osumaton käsin valittu kuski pois */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-orphan]');if(!b)return;const num=b.dataset.orphan,P=JSON.parse(JSON.stringify(S.config?.plan||{})),ov=P.cars?.[num]?.over;
   if(ov&&ov[b.dataset.k]){delete ov[b.dataset.k].d;if(!ov[b.dataset.k].s&&ov[b.dataset.k].t==null)delete ov[b.dataset.k];savePlan(P)}});
-document.addEventListener('click',e=>{const f=e.target.closest('[data-plan] button[data-f="t"]');if(f)setOver(f)});
 /* Käsin tehdyt valinnat: renkaat stintin numerolla (kuuluvat taktiikkaan), kuski ja spotteri suunniteltuun alkuaikaan (el, sekuntia kisan alusta),
    jotta ylimääräinen pysähdys ei siirrä niitä väärille stinteille. */
 function setOver(el){
   const num=el.dataset.num,n=el.dataset.n,f=el.dataset.f,P=JSON.parse(JSON.stringify(S.config?.plan||{}));
   P.cars=P.cars||{};P.cars[num]=P.cars[num]||{};const ov=P.cars[num].over=P.cars[num].over||{};
-  if(f==='t'){const o=ov[n]=ov[n]||{},nv=el.getAttribute('aria-pressed')!=='true';if(String(nv)===el.dataset.auto)delete o.t;else o.t=nv;if(!Object.keys(o).length)delete ov[n]}
+  if(f==='t'){const o=ov[n]=ov[n]||{},v=el.value;if(v==='')delete o.t;else o.t=+v===15?true:+v===0?false:+v;if(!Object.keys(o).length)delete ov[n]}
   else{const v=el.value,elv=el.dataset.el===''?null:+el.dataset.el,k=el.dataset.k||(elv!=null?'a'+Math.round(elv/60):n);
     if(ov[n]&&ov[n].el==null){delete ov[n][f];if(!Object.keys(ov[n]).length)delete ov[n]}   // vanha numeroon sidottu valinta pois
     const o=ov[k]=ov[k]||{};if(v)o[f]=v;else delete o[f];if(elv!=null)o.el=elv;
@@ -819,7 +813,7 @@ function renderAlerts(){
     if(isRace()){(PL.pitCheck(num)?.W||[]).forEach(w=>out.push([w.lv,w.lv>=3?'bad':'warn',`#${num}: ${w.t}`]));(PL.pitReport(num)?.W||[]).forEach(w=>out.push([w.lv,'warn',`#${num}: ${w.t}`]))}
     const left=Math.min(r.lc-r.cons,r.lt-(r.tot[r.cur]||0));
     if(isFinite(left)&&left<=3)out.push([left<=1?3:2,left<=1?'bad':'warn',`#${num}: ${r.cur} ${left<=0?'rajalla':left+' krs rajaan'}`]);
-    if(FCLOW[num]===1)out.push([2,'warn',`#${num}: vaihda renkaat seuraavassa pitissä`]);
+    if(FCLOW[num])out.push([2,'warn',`#${num}: ${PL.tyName(FCLOW[num])==='kaikki'?'kaikki renkaat':CORN.filter((k,i)=>FCLOW[num]&(1<<i)).join(' ')} ei kestä seuraavaa stinttiä, vaihto puuttuu stint planista`]);
     {const u=PL.unknownDrivers(num);if(u.length)out.push([2,'warn',`#${num}: kuski ${u.join(', ')} ei ole Asetusten kuskilistassa (kierto ja ajorajat)`])}
     const rows=S.field?.rows||[],me=rows.find(x=>String(x.num)===String(num));
     if(me){const cl=rows.filter(x=>x.cls===me.cls),k=cl.indexOf(me);[[cl[k-1],'edellä'],[cl[k+1],'takana']].forEach(([x,l])=>{if(x&&x.onPit)out.push([1,'info',`#${num}: ${l} oleva #${x.num} varikolla`])})}

@@ -148,5 +148,30 @@
     return { Ls, ms, last: N - Ls.reduce((x, y) => x + y, 0), cost: best, first: L0 };
   }
 
-  window.SorsaModels = { lapModel, fairPace, Kalman, monteCarlo, shrink, wls, med, dpStints };
+  /* 3.23: mitkä renkaat missäkin pitissä. L = stintit (nykyisen loput, …, viimeinen), rem = renkaat nyt [LF, RF, LR, RR] %, rate = kuluma %/krs,
+     tl = raja %, K = hidastus s/krs yhtä neljän renkaan keskimääräistä kulumaprosenttia kohden, cost(i, maski) = pitin i kesto.
+     Renkaat ovat toisistaan riippumattomia muuten kuin pitin kestossa: ensin renkaittain dynaaminen ohjelmointi, sitten tarkennus koko pitin kestolla. */
+  function tyreMasks(o) {
+    const L = o.L, p = L.length - 1; if (p < 1) return { ms: [], cost: 0, bad: false };
+    const K = Math.max(o.K || 0, 1e-5) / 4, seg = (c, w0, l) => { const e = w0 + o.rate[c] * l, x = e - (100 - o.tl); return K * (w0 * l + o.rate[c] * l * l / 2) + (x > 1e-6 ? 1e4 + 100 * x : 0) };
+    const odd = m => [0, 15, 5, 10, 3, 12].includes(m) ? 0 : 0.3;   // tasatilanteessa selkeä vaihto (vasemmat, oikeat, etu, taka, kaikki)
+    const total = ms => { let t = 0; for (let i = 0; i < p; i++) t += o.cost(i, ms[i]) + odd(ms[i]); for (let c = 0; c < 4; c++) { let w = 100 - o.rem[c]; for (let s = 0; s <= p; s++) { if (s && ms[s - 1] & (1 << c)) w = 0; t += seg(c, w, L[s]); w += o.rate[c] * L[s] } } return t };
+    const ind = Array(p).fill(0);
+    for (let c = 0; c < 4; c++) {   // paras vaihtojono yhdelle renkaalle: tila = viimeisin vaihto
+      let B = [{ w: 100 - o.rem[c], v: seg(c, 100 - o.rem[c], L[0]), m: [] }]; B[0].w += o.rate[c] * L[0];
+      for (let s = 1; s <= p; s++) { const d = o.cost(s - 1, 1 << c) - o.cost(s - 1, 0), b = B.reduce((x, y) => y.v < x.v ? y : x), nw = { w: o.rate[c] * L[s], v: b.v + d + seg(c, 0, L[s]), m: [...b.m, s - 1] };
+        B = B.map(x => ({ w: x.w + o.rate[c] * L[s], v: x.v + seg(c, x.w, L[s]), m: x.m })); B.push(nw) }
+      B.reduce((x, y) => y.v < x.v ? y : x).m.forEach(i => ind[i] |= 1 << c);
+    }
+    let best = null;
+    for (const st of [ind, Array(p).fill(15), Array(p).fill(0), ...(o.ms ? [o.ms] : [])]) { const m = st.slice(); let v = total(m);
+      for (let pass = 0; pass < 6; pass++) { let imp = false;
+        for (let i = 0; i < p; i++) { const keep = m[i]; let b = keep; for (let x = 0; x < 16; x++) { m[i] = x; const q = total(m); if (q < v - 1e-9) { v = q; b = x; imp = true } } m[i] = b }
+        for (let i = 0; i + 1 < p; i++) for (const g of [1, 2, 4, 8, 5, 10, 3, 12, 15]) { const a = m[i], b = m[i + 1], x = a & g, y = b & g; if (x === y) continue; m[i] = a & ~g | y; m[i + 1] = b & ~g | x; const q = total(m); if (q < v - 1e-9) { v = q; imp = true } else { m[i] = a; m[i + 1] = b } }
+        if (!imp) break }
+      if (!best || v < best.cost - 1e-9) best = { ms: m, cost: v } }
+    return { ...best, bad: best.cost >= 1e4 };
+  }
+
+  window.SorsaModels = { tyreMasks, lapModel, fairPace, Kalman, monteCarlo, shrink, wls, med, dpStints };
 })();

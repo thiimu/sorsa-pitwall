@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sorsa Planner</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.22">
-<script src="../core/sorsa-core.js?v=3.22"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.23">
+<script src="../core/sorsa-core.js?v=3.23"></script>
 <script>/* Kisan linkillä suunnittelu tehdään Pitwallin Stint plan -näkymässä, johon Planner on upotettu (?embed=1). Erillinen Planner-sivu on kisatonta käyttöä varten. Rigin Bridge (localhost) palvelee vain Planneria, joten siellä ei ohjata. */
 (function(){const emb=/[?&]embed=1/.test(location.search);if(emb){document.documentElement.classList.add("embed");return}
   if(window.Sorsa&&Sorsa.KEY&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)){const a=new URLSearchParams(location.search).get("auto");location.replace("../?view=plan"+(a?"&auto="+encodeURIComponent(a):"")+location.hash)}})();</script>
-<script src="../core/sorsa-models.js?v=3.22"></script>
-<script src="../core/sorsa-plan.js?v=3.22"></script>
-<script src="../core/ibt.js?v=3.22"></script>
+<script src="../core/sorsa-models.js?v=3.23"></script>
+<script src="../core/sorsa-plan.js?v=3.23"></script>
+<script src="../core/ibt.js?v=3.23"></script>
 <style>
 :root{--in:var(--panel2);--inInk:var(--ink);--hl:#2a2a1c;--hov:var(--panel2);--trk:var(--panel2);--st1:#3c4853;--st2:#4a5763;--stInk:var(--ink);--save:#8a6420;--scb:var(--warn);
 padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -179,11 +179,12 @@ ul.plain{margin:6px 0;padding-left:18px}
 <div class="r"><label for="wl">Pienin sallittu rengasta jäljellä</label><input class="in" id="wl" value="20" inputmode="decimal"><span class="u">%</span></div>
 <div class="r"><span class="k"><b>Rengas kestää</b></span><span class="v" id="o_wm"></span><span class="u"></span></div>
 <div class="r"><span class="k">Rengasta jäljellä täyden stintin jälkeen</span><span class="v" id="o_ws"></span><span class="u">%</span></div>
+<div id="measT" class="note" style="margin:8px 0" hidden></div>
 <div data-f="corner">
 <h3>Kuluman jakautuminen renkaille</h3>
 <div class="corners"><label>VE <input class="in" id="sLF" value="25" inputmode="decimal" aria-label="Vasen etu, osuus kulumasta">%</label><label>OE <input class="in" id="sRF" value="25" inputmode="decimal" aria-label="Oikea etu, osuus kulumasta">%</label><label>VT <input class="in" id="sLR" value="25" inputmode="decimal" aria-label="Vasen taka, osuus kulumasta">%</label><label>OT <input class="in" id="sRR" value="25" inputmode="decimal" aria-label="Oikea taka, osuus kulumasta">%</label></div>
 <div class="r"><span class="k">Kulunein rengas kestää</span><span class="v" id="o_wc"></span><span class="u"></span></div>
-<p class="note">Osuus koko kulumasta, esim. pittilukemien erotuksista. Live-datasta osuudet saa Kisa-välilehdeltä.</p>
+<p class="note">Osuus koko kulumasta. Laskuri valitsee joka pittiin vain ne renkaat, jotka kannattaa vaihtaa (esim. vasemmat), joten osuuksien pitää vastata oikeaa kulumaa. Kisan aikana ne saa mitatusta datasta yllä olevasta napista.</p>
 </div>
 </section>
 
@@ -366,7 +367,7 @@ let DEF_DRV=["Kuski 1","Kuski 1","Kuski 1","Kuski 2","Kuski 2","Kuski 2","Kuski 
 /* Kuskit syötetään vain Pitwallin asetuksiin (auton kuskit). Kisan kanssa Planner valitsee stinttien kuskit niistä. */
 let ROSTER=[];
 const FEATS=[["sc","Turva-autot"],["traf","Muut luokat (liikenne)"],["save","Bensansäästö"],["corner","Yksittäisten renkaiden vaihto"],["mand","Pitsäännöt"],["cal","Kierrosaikamittaukset"],["drv","Kuskit ja incidentit"]];
-const FDEF={sc:true,traf:true,save:true,corner:false,mand:false,cal:false,drv:true};
+const FDEF={sc:true,traf:true,save:true,corner:true,mand:false,cal:false,drv:true};
 let F={...FDEF},I={},D={},TACS=[],BASE=null,ALL=[],names={},tselKey="",SCHD=[],SPLAY=null;
 /* kisatila (Planner avattu kisan linkistä): ks. kisatila-osio lopussa */
 const RACE=!!(window.Sorsa&&Sorsa.KEY),EMBED=document.documentElement.classList.contains("embed");
@@ -712,12 +713,12 @@ function renderLive(){
 }
 
 // ---- ratakohtaiset arvot ----
-const LMP2F={sc:true,traf:true,save:true,corner:false,mand:false,cal:false,drv:true};
+const LMP2F={sc:true,traf:true,save:true,corner:true,mand:false,cal:false,drv:true};
 const TRACKS={
   bcn:{f:LMP2F,note:"IEC Round 1, Barcelona Historic 6 h. Pohjana Road Atlantan LMP2-data (tankki 75 l, tankkaus 1,85 l/s, renkaat). ARVIO: kierros 1:31 ja kulutus 3,09 l/krs (Road Atlantan kulutus sekunnissa), pit lane loss 27 s. Tarkenna harjoituksen IBT:llä (Opeta IBT-tiedostosta).",v:{mp:"0",race:"360",lap:"1:31.000",f:"3.09",tank:"75",pl:"27",rate:"1.85",tr:"5",to:"0",sim:"Ei",tsl:"0.75",tw:"68",fs:"0.45",cl:"0.04",cl2:"0.20",d3:"2.4",dg:"5.6",sct:"148",scf:"43",scp:"8",p0:"40",p1:"40",p2:"20"},wear:[["30","90"]]},
   ra:{f:LMP2F,note:"Mitattu kisasta 14.11.2026 (Teemun ajovuoro, 63 krs).",v:{mp:"0",race:"240",lap:"1:11.000",f:"2.41",tank:"75",pl:"27",rate:"1.85",tr:"5",to:"0",sim:"Ei",tsl:"0.75",tw:"68",fs:"0.45",cl:"0.04",cl2:"0.20",d3:"2.4",dg:"5.6",sct:"148",scf:"43",scp:"8",p0:"40",p1:"40",p2:"20"},wear:[["30","90"]]},
   il:{f:LMP2F,note:"Mitattu kisasta 24.10.2026: kierros 1:27,3, kulutus 2,38 l/krs, pit lane loss 17 s + tankkaus 1,85 l/s + renkaat 20 s, turva-auto 179 s / 49 %, renkaat 79 % (14 krs) ja 62 % (31 krs).",v:{mp:"0",race:"240",lap:"1:27.300",f:"2.38",tank:"75",pl:"17",rate:"1.85",tr:"5",to:"0",sim:"Ei",tsl:"1.5",tw:"47",fs:"0.7",cl:"0.05",cl2:"0.25",d3:"3",dg:"7",sct:"179",scf:"49",scp:"8",p0:"40",p1:"40",p2:"20"},wear:[["14","79"],["31","62"]]},
-  nc:{f:{sc:false,traf:true,save:true,corner:false,mand:false,cal:false,drv:true},note:"RT24h-rata. Kierrosaika ja kulutus mitattu harjoituksesta (McLaren 720S GT3 Evo, 2 kierrosta 25.12.2025): kierros 8:10, kulutus 15,4 l/krs. Tankin koko vaihtelee autoittain (BoP): se tulee iRacingista live-datasta tai IBT:stä, joten pohja ei aseta sitä. ARVIO: pit lane loss 50 s, tarkennetaan kun pitti on mitattu (Opeta IBT-tiedostosta).",v:{race:"1440",lap:"8:10.000",f:"15.36",pl:"50"},wear:[]},
+  nc:{f:{sc:false,traf:true,save:true,corner:true,mand:false,cal:false,drv:true},note:"RT24h-rata. Kierrosaika ja kulutus mitattu harjoituksesta (McLaren 720S GT3 Evo, 2 kierrosta 25.12.2025): kierros 8:10, kulutus 15,4 l/krs. Tankin koko vaihtelee autoittain (BoP): se tulee iRacingista live-datasta tai IBT:stä, joten pohja ei aseta sitä. ARVIO: pit lane loss 50 s, tarkennetaan kun pitti on mitattu (Opeta IBT-tiedostosta).",v:{race:"1440",lap:"8:10.000",f:"15.36",pl:"50"},wear:[]},
   okc:{f:{sc:false,traf:false,save:false,corner:true,mand:true,cal:false,drv:true},note:"Mitattu R1-kisasta 29.11.2026 (Teemu, 137 krs): kierros 1:44,2, kulutus 1,09 l/krs, pit lane loss 21,5 s, tankkaus noin 0,97 l/s, renkaat tankkauksen jälkeen (noin 9,1 s per rengas + 4,2 s), kuluma: VE 1,1–1,5, OE 0,9–1,2, VT 0,25 ja OT 0,2 %/krs. Renkaan hidastus arvioitu kisan stinteistä. Clicran säännöt: 3 pakollista pittiä, ei turva-autoja.",v:{mp:"3",sLF:"46",sRF:"37",sLR:"9",sRR:"7",race:"240",lap:"1:44.200",f:"1.09",tank:"60",pl:"21.5",rate:"0.97",tr:"9.1",to:"4.2",sim:"Ei",tsl:"1.0",tw:"67",fs:"1.0",cl:"0.06",cl2:"0.30",d3:"0",dg:"0",sct:"214",scf:"45",scp:"8"},wear:[["41","67.4"]]},
   se:{f:LMP2F,note:"Mitattu harjoituksesta 5.12.2026 (Henry, 8 lentävää krs, 12:00, rata 30,6 °C): kierros 1:49,1, kulutus 3,51 l/krs (täysi tankki noin 21 krs), pit lane loss noin 31 s, tankkaus 1,87 l/s ja renkaat sen jälkeen noin 21 s (5,3 s/rengas). Kuluma 10 krs:ssa: VE 10,6, OE 8,4, VT 11,5 ja OT 8,8 %. Bensan ja renkaan vaikutusta ei voitu erottaa: kierrosajat pysyivät tasaisina, mikä sopii yhteen arvioiden kanssa. Turva-auto- ja liikennearvot ovat arvioita.",v:{mp:"0",sLF:"27",sRF:"21",sLR:"30",sRR:"22",race:"360",lap:"1:49.150",f:"3.51",tank:"75",pl:"31",rate:"1.87",tr:"5.3",to:"0",sim:"Ei",tsl:"1.8",tw:"50",fs:"0.85",cl:"0.06",cl2:"0.30",d3:"3.7",dg:"8.7",sct:"223",scf:"45",scp:"10",p0:"40",p1:"40",p2:"20"},wear:[["10","90.2"]]},
   mi:{f:LMP2F,note:"ARVIO ennen telemetriaa. Pitkät suorat nostavat kulutusta. Sileä asfaltti, kuuma keli: keskitason kuluma.",v:{mp:"0",race:"240",lap:"1:46.000",f:"3.60",tank:"75",pl:"22",rate:"1.85",tr:"5",to:"0",sim:"Ei",tsl:"1.75",tw:"50",fs:"0.8",cl:"0.06",cl2:"0.30",d3:"3.6",dg:"8.5",sct:"217",scf:"45",scp:"8",p0:"40",p1:"40",p2:"20"},wear:[["20","78"]]},
@@ -942,9 +943,16 @@ function onRace(){clearTimeout(RACET);RACET=setTimeout(()=>{const cars=RS?.confi
   // käytössä oleva taktiikka (stintit ja renkaat, Pitwallissa käsin tehdyt rengasvalinnat mukaan)
   const q=RS.config?.plan?.cars?.[num]||{},ty=(q.tyres||[]).map(Boolean);Object.entries(q.over||{}).forEach(([n,o])=>{if(o&&o.t!=null&&/^\d+$/.test(n))ty[+n-1]=!!o.t});
   const ls=(q.stints||[]).map(Number).filter(x=>x>0),ssig=JSON.stringify([num,ls,ty,q.tmask||null]);
-  if(ssig!==SPSIG){if(EMBED&&PVSAME)PVINIT=true;if(SPSIG&&EMBED&&Date.now()-XFERTS>5000)$("xferMsg").textContent="";SPSIG=ssig;SPLAY=ls.length?{Ls:ls,ms:ls.map((_,i)=>{const o=q.over?.[i+1];return o&&o.t!=null?(o.t?15:0):ty[i]===true?(+(q.tmask?.[i])||15):ty[i]===false?0:null}),src:q.src||""}:null;if(PROFREADY)need=true}
-  if(need)calc();else if(PROFREADY&&EMBED)postPreview();else if(PROFREADY&&!$("pvBox").hidden)renderPV();
+  if(ssig!==SPSIG){if(EMBED&&PVSAME)PVINIT=true;if(SPSIG&&EMBED&&Date.now()-XFERTS>5000)$("xferMsg").textContent="";SPSIG=ssig;SPLAY=ls.length?{Ls:ls,ms:ls.map((_,i)=>{const o=q.over?.[i+1];return o&&o.t!=null?(o.t===true?15:+o.t||0):ty[i]===true?(+(q.tmask?.[i])||15):ty[i]===false?0:null}),src:q.src||""}:null;if(PROFREADY)need=true}
+  measUI();if(need)calc();else if(PROFREADY&&EMBED)postPreview();else if(PROFREADY&&!$("pvBox").hidden)renderPV();
   activeInfo()},300)}
+/* 3.23: kuluma renkaittain tämän kisan piteistä: yhdellä napilla laskuriin (kuluma, osuudet ja yksittäisten renkaiden vaihto) */
+function measWear(){if(!PLP||!RS)return null;try{const {model,st}=PLP.fitWear(curCar()),r=PLP.CORN.map(k=>model[k]?.a0);return st.length&&r.every(x=>x>0)?{r,n:st.length}:null}catch(e){return null}}
+function measUI(){const el=$("measT");if(!el)return;const m=measWear();el.hidden=!m;if(!m)return;const s=m.r.reduce((a,b)=>a+b,0),sh=m.r.map(x=>x/s*100),cur=CID.map(id=>N(id)),cs=cur.reduce((a,b)=>a+b,0)||1,same=F.corner&&sh.every((x,i)=>Math.abs(x-cur[i]/cs*100)<1.5)&&Math.abs(+V("wp0").replace(",",".")-(100-30*s/4))<1.5&&V("wa0")==="30";
+  const h=`Mitattu tästä kisasta (${m.n} ${m.n===1?"stintti":"stinttiä"}): ${m.r.map((x,i)=>`${CORN[i]} <b>${fx(x,2)}</b>`).join(" · ")} %/krs. ${same?'<span class="ok">Käytössä laskurissa.</span>':'<button type="button" class="ghost" id="measB">Käytä mitattua kulumaa</button>'}`;if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}}
+document.addEventListener("click",e=>{if(e.target.id!=="measB")return;const m=measWear();if(!m)return;const s=m.r.reduce((a,b)=>a+b,0);
+  CID.forEach((id,i)=>$(id).value=(m.r[i]/s*100).toFixed(1));$("wa0").value="30";$("wp0").value=(100-30*s/4).toFixed(1);for(let i=1;i<4;i++){$("wa"+i).value="";$("wp"+i).value=""}
+  F.corner=true;PVHOLD=false;applyF();calc();measUI()});
 /* Kisan pituus, alku ja säännöt Pitwallin asetuksista (lukittuina). Kutsutaan avattaessa ja aina, kun asetukset muuttuvat. */
 function applyRace(cfg,num){const c=cfg.cars?.[num]||{};
   if(cfg.raceLen>0){$("race").value=String(Math.round(cfg.raceLen/60));$("race").disabled=true;$("race").title="Kisan pituus tulee Pitwallin asetuksista"}
