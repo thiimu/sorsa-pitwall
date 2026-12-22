@@ -7,10 +7,11 @@
 <title>Sorsa Driver</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.29">
-<script src="../core/sorsa-core.js?v=3.29"></script>
-<script src="../core/sorsa-models.js?v=3.29"></script>
-<script src="../core/sorsa-plan.js?v=3.29"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.30">
+<script src="../core/sorsa-core.js?v=3.30"></script>
+<script src="../core/sorsa-models.js?v=3.30"></script>
+<script src="../core/sorsa-runs.js?v=3.30"></script>
+<script src="../core/sorsa-plan.js?v=3.30"></script>
 <style>
 /* Kuskin näyttö rigin vieressä: iso, rauhallinen, vain olennainen. Värit vain kun jotain pitää tehdä. */
 html,body{height:100%}
@@ -138,6 +139,7 @@ header.top.alert #sndBtn{background:rgba(0,0,0,.08);color:#111;border-color:rgba
   <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" id="sndTest" class="ghost">Kokeile</button><button type="button" id="sndClose" class="ghost">Sulje</button></div></dialog>
 <main id="main"></main>
 <div class="nextdrv" id="nextDrv" hidden role="dialog" aria-labelledby="ndTitle"><b id="ndTitle">Kuka ajaa seuraavaksi?</b><div id="ndBtns"></div><span class="mute" id="ndNote"></span></div>
+<div class="nextdrv" id="whoDlg" hidden role="dialog" aria-labelledby="whoT"><b id="whoT">Kuka ajaa?</b><div id="whoBtns" style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"></div><span class="mute">Harjoitusajon kulutus ja vauhti kirjataan tälle kuskille. Vastaus koskee myös tämän koneen seuraavia ajoja.</span></div>
 <footer class="fbbar" id="fbBar" hidden><span>Palaute tiimille:</span></footer>
 <script>
 const $=id=>document.getElementById(id), esc=Sorsa.esc;
@@ -215,6 +217,12 @@ function nextDrvUI(me,laps,curName,cfg){const el=$('nextDrv');if(!el)return;
   el.hidden=!show;if(!show)return;
   setH($('ndBtns'),ds.map(d=>`<button type="button" data-nd="${esc(d)}" class="${d===curName?'cur':''}">${esc(d)}${d===curName?' (jatkaa)':''}</button>`).join(''));
   $('ndNote').textContent=`Kirjataan kierrokselle ${laps}. Korjaus: Pitwall → Korjaa vaihdot.`}
+/* Harjoitus ja Test Drive: Bridge kirjaa ajot, Driver kysyy kerran, kuka ajaa. Vastaus koskee koneen seuraavia ajoja (3 h) ja sen voi vaihtaa. */
+function myRun(){if(!window.SorsaRuns||!S.runs)return null;const now=Sorsa.now();return SorsaRuns.list(S).find(r=>now-(r.te||r.ts)<1800&&(WMK?r.m===WMK:String(r.num)===String(car)))||null}
+function whoUI(){const el=$('whoDlg');if(!el)return;const r=!isRace()&&Sorsa.KEY?myRun():null,ds=r?[...new Set([...(S.config?.cars?.[car]?.drivers||[]),...SorsaRuns.roster(S)])]:[],show=!!(r&&ds.length&&(WHOASK||!r.d)&&!(S.runw?.[r.id]?.d===''));
+  el.hidden=!show;if(!show)return;el.dataset.id=r.id;setH($('whoBtns'),ds.map(d=>`<button type="button" data-who="${esc(d)}" class="${d===r.d?'cur':''}">${esc(d)}</button>`).join('')+'<button type="button" data-who="">Ei tiedossa</button>')}
+let WHOASK=false;
+document.addEventListener('click',async e=>{if(e.target.closest('#whoChg')){WHOASK=true;whoUI();return}const b=e.target.closest('[data-who]');if(!b)return;const id=$('whoDlg').dataset.id;WHOASK=false;S.runw={...(S.runw||{}),[id]:{...(S.runw?.[id]||{}),d:b.dataset.who}};render();try{await Sorsa.patch('runw/'+id,{d:b.dataset.who})}catch(x){}});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-nd]');if(!b||!car)return;
   const name=b.dataset.nd,c=S.cars?.[car]||{},me=(S.field?.rows||[]).find(r=>String(r.num)===car),lap=c.laps??me?.laps??0,sw=swaps(car);
   ND_DONE=car;$('nextDrv').hidden=true;
@@ -222,7 +230,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-nd]'
   const e2={lap,name,ts:Date.now(),src:'driver'};S.drivers=S.drivers||{};S.drivers[car]={...(S.drivers[car]||{}),swaps:[...sw,e2]};render();
   try{await Sorsa.put(`drivers/${car}/swaps/k${lap}_${Sorsa.slugify(name).slice(0,40)||'kuski'}`,e2)}catch(x){ND_DONE='';render()}});
 function render(){
-  scInfo();
+  scInfo();whoUI();
   /* tiimin autot sekä autot, joita rigin Bridge ajaa, vaikka numeroa ei olisi kisan asetuksissa (oma harjoitusauto) */
   const team=cars(),rig=rigCars(),list=[...team,...rig.map(b=>b.car).filter(n=>!team.includes(n))];
   if(!car||!list.includes(car)&&!KEEPCAR)car=team[0]||list[0]||null;else if(!list.includes(car))list.push(car);

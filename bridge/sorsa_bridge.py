@@ -163,7 +163,7 @@ class LiveSource:
         if upd != self._info_upd:
             self._info_upd = upd
             self._info = {}
-            for key in ("WeekendInfo", "SessionInfo", "DriverInfo"):
+            for key in ("WeekendInfo", "SessionInfo", "DriverInfo", "CarSetup"):
                 try:
                     self._info[key] = self.ir[key] or {}
                 except Exception:
@@ -721,7 +721,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.22"
+VERSION = "3.23"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -1577,6 +1577,171 @@ class Sectors:
         return round(_median(meds), 2) if len(meds) >= 3 else None
 
 
+def setup_print(cs):
+    """Setupista vain siipi ja tunniste (sama setup = sama tunniste), ei nimeä eikä arvoja. Ajossa muuttuvat luvut jätetään pois."""
+    leaf, wing = [], None
+
+    def walk(o, path):
+        nonlocal wing
+        if isinstance(o, dict):
+            for k, v in o.items():
+                walk(v, path + (str(k),))
+        elif not re.search(r"last|tread|hot|update|fuel", path[-1] if path else "", re.I):
+            leaf.append("/".join(path) + "=" + str(o))
+            if wing is None and re.search(r"wing", path[-1], re.I) and re.search(r"\d", str(o)):
+                wing = str(o)[:20]
+    walk(cs if isinstance(cs, dict) else {}, ())
+    return (hashlib.md5("|".join(sorted(leaf)).encode()).hexdigest()[:8] if leaf else None), wing
+
+
+class Runs:
+    """3.23: yksi rivi jokaisesta ajosta (lähtö varikolta → pitti tai ESC) harjoituksissa, Test Drivessa ja kisassa. Avain = kone + lähtöaika, joten
+    ajot eivät nollaudu eivätkä sekoitu, vaikka kuskit ajaisivat eri numeroilla ja missä järjestyksessä tahansa. Kisan muuhun dataan ei kosketa."""
+    MIN_DIST = 0.9                                       # alle kierroksen siirtymiä ei kirjata
+
+    def __init__(self, machine):
+        self.mid = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in machine)
+        self.cur = self.tail = None
+        self.age, self.lastw, self.key, self.pp = {c: None for c in CORNERS}, None, None, None
+
+    @staticmethod
+    def wear(src):
+        out = {}
+        for c in CORNERS:
+            v = [x for x in (src.get(f"{c}wear{p}") for p in "LMR") if isinstance(x, (int, float))]
+            if not v:
+                return None
+            out[c] = round(sum(v) / len(v) * 100, 2)
+        return out
+
+    def tyres(self, w):
+        """Uudet renkaat: pintaa on enemmän kuin viimeksi. Palauttaa vaihdetut renkaat."""
+        if not w:
+            return []
+        new = [c for c in CORNERS if (self.lastw and w[c] > self.lastw[c] + 0.5) or (self.lastw is None and w[c] >= 99.9)]
+        for c in new:
+            self.age[c] = 0.0
+        self.lastw = dict(w)
+        return new
+
+    def finish(self, why, t):
+        r, self.cur = self.cur, None
+        r["end"], r["_t1"] = why, t
+        self.tail = r
+        return self.row(r)
+
+    def row(self, r):
+        if r["_dist"] < self.MIN_DIST and not r["laps"]:
+            return None
+        return r["_id"], {**{k: v for k, v in r.items() if not k.startswith("_") and v is not None}, "dist": round(r["_dist"], 2)}
+
+    def step(self, src, info, sn, now):
+        """Palauttaa kirjoitettavat rivit [(id, rivi)]."""
+        wk, drv = info.get("WeekendInfo") or {}, info.get("DriverInfo") or {}
+        out, t = [], src.get("SessionTime")
+        if not isinstance(t, (int, float)):
+            return out
+        on = bool(src.get("IsOnTrack", False)) and not src.get("IsSpectator", False)
+        stall, onpit = bool(src.get("PlayerCarInPitStall", False)), bool(src.get("OnPitRoad", False))
+        fuel, done, pct = src.get("FuelLevel"), src.get("LapCompleted", 0) or 0, src.get("LapDistPct")
+        flags = int(src.get("SessionFlags", 0) or 0)
+        w, key = self.wear(src), (wk.get("SubSessionID"), sn)
+        if key != self.key:
+            if self.cur:
+                out.append(self.finish("sessio", t))
+            self.key, self.tail = key, None
+            if key[0] != getattr(self, "sub", None):     # uusi palvelin: auto ja renkaat ovat uudet
+                self.age, self.lastw, self.sub = {c: None for c in CORNERS}, None, key[0]
+        r = self.cur
+        if r is None and self.tail:                      # ajon jälkeen: varikkoruudun aika, tankkaus, renkaat ja kuluma
+            q = self.tail
+            if q["end"] == "pit" and on:
+                if stall:
+                    q["_out"] = t
+                    if isinstance(fuel, (int, float)):
+                        q["_fmax"] = max(q.get("_fmax", fuel), fuel)
+                    if w and q.get("_ws") and sum(w.values()) < sum(q["_ws"].values()) - 0.05:
+                        q["_ws"] = dict(w)               # kuluma päivittyy vasta ruudussa
+            if q["end"] != "pit" and w and t - q["_t1"] < 20:
+                q["_ws"] = dict(w)
+            ws, w0 = q.get("_ws"), q.get("w0")
+            if ws and w0 and "w1" not in q and sum(ws.values()) < sum(w0.values()) - 0.05 and t - q["_t1"] > 2:
+                q["w1"], q["wsrc"] = {c: round(ws[c], 1) for c in CORNERS}, q["end"]
+                self.lastw = dict(ws)
+                out.append(self.row(q))
+        if r is None:
+            if not (on and not stall):
+                self.pp = None
+                return [x for x in out if x]
+            q, chg = self.tail, self.tyres(w)
+            if q and q["end"] == "pit" and q.get("_out"):
+                add = round(q["_fmax"] - q["f1"], 2) if q.get("_fmax") is not None and q.get("f1") is not None else None
+                q["pit"] = {"stall": round(q["_out"] - q["_t1"], 1), "add": add if add and add > 0.3 else 0, "ch": chg}
+                out.append(self.row(q))
+            me = next((d for d in drv.get("Drivers") or [] if d.get("CarIdx") == drv.get("DriverCarIdx")), {})
+            ses = (info.get("SessionInfo") or {}).get("Sessions") or []
+            sh, wing = setup_print(info.get("CarSetup"))
+            self.cur = r = {"_id": f"{self.mid}-{int(now)}", "_dist": 0.0, "_done": done, "_lt": None, "_lf": fuel, "_pit": True, "_cau": False, "_prev": q if q and q["end"] == "pit" else None, "_tin": None,
+                 "v": VERSION, "m": self.mid, "ts": int(now), "te": int(now), "car": me.get("CarScreenName"), "num": str(me.get("CarNumber") or ""), "user": me.get("UserName"),
+                 "tid": wk.get("TrackID"), "track": wk.get("TrackDisplayName"), "st": (ses[sn] if isinstance(sn, int) and 0 <= sn < len(ses) else {}).get("SessionType"), "sub": wk.get("SubSessionID"), "sn": sn,
+                 "f0": round(fuel, 2) if isinstance(fuel, (int, float)) else None, "w0": {c: round(w[c], 1) for c in CORNERS} if w else None,
+                 "age0": {c: (round(a, 2) if a is not None else None) for c, a in self.age.items()} if any(a is not None for a in self.age.values()) else None,
+                 "chg": chg or None, "prev": q["_id"] if q and q["end"] == "pit" else None,
+                 "tank": num(drv.get("DriverCarFuelMaxLtr")), "tp": num(drv.get("DriverCarMaxFuelPct")), "wp": num(me.get("CarClassWeightPenalty")), "wing": wing, "sh": sh,
+                 "tt": src.get("TrackTempCrew"), "air": src.get("AirTemp"), "laps": []}
+            if q and q["end"] == "pit" and q.get("_lt") is not None and done - q["_done"] in (0, 1):   # pittikierros jatkuu: aika mukaan pit lane lossia varten
+                r["_done"], r["_lt"] = q["_done"], q["_lt"]
+            self.tail, self.pp = None, None
+        # ajettu matka (renkaiden ikä)
+        if isinstance(pct, (int, float)) and pct >= 0:
+            if self.pp is not None:
+                d = pct - self.pp
+                d += 1 if d < -0.5 else 0
+                if 0 < d < 0.2:
+                    r["_dist"] += d
+                    for c in CORNERS:
+                        if self.age[c] is not None:
+                            self.age[c] += d
+            self.pp = pct
+        # varikkotien aika edellisestä pitistä (sisään → ulos)
+        if onpit and r["_tin"] is None and r["_dist"] > 0.5:
+            r["_tin"] = t
+        elif not onpit:
+            q = r["_prev"]
+            if q and q.get("_tin") is not None and q.get("pit") and "lane" not in q["pit"]:
+                q["pit"]["lane"] = round(t - q["_tin"], 1)
+                out.append(self.row(q))
+            r["_prev"] = None
+            if not stall:
+                r["_tin"] = None
+        r["_pit"] = r["_pit"] or onpit
+        r["_cau"] = r["_cau"] or bool(flags & CAUTION)
+        new = False
+        if done > r["_done"]:
+            if r["_lt"] is not None and done == r["_done"] + 1:
+                used = r["_lf"] - fuel if isinstance(fuel, (int, float)) and isinstance(r["_lf"], (int, float)) else None
+                wet = src.get("TrackWetness")
+                r["laps"].append([round(t - r["_lt"], 3), round(used, 3) if used and used > 0 else None, 1 if r["_pit"] else 2 if r["_cau"] else 0, wet if isinstance(wet, int) else None])
+                r["laps"], new = r["laps"][-60:], True
+            r["_done"], r["_lt"], r["_lf"], r["_pit"], r["_cau"] = done, t, fuel, onpit, bool(flags & CAUTION)
+        elif done < r["_done"]:                          # reset: auto palautettiin, uusi ajo alkaa
+            out.append(self.finish("reset", t))
+            self.tail = None
+            return [x for x in out if x]
+        r["te"] = int(now)
+        if isinstance(fuel, (int, float)):
+            r["f1"] = round(fuel, 2)
+        if stall or not on:
+            r["_ws"] = dict(w) if w else None
+            tin = r["_tin"]
+            x = self.finish("pit" if stall else "esc", t)
+            self.tail["_tin"] = tin
+            out.append(x)
+        elif new:
+            out.append(self.row(r))
+        return [x for x in out if x]
+
+
 class Pusher:
     """Lähettää datan Sorsa Pitwalliin (Firebase). Oma auto 2 s, kenttä 5 s, sessio 10 s välein."""
 
@@ -2139,9 +2304,25 @@ class Pusher:
             self.stint = {"start": lc, "seen": True, "tt": [], "air": [], "fuel_in": None, "cs": None, "nread": len(tr.corner_readings)}
         self.stall = stall
 
+    def run_rows(self, src, info, sn):
+        """Ajot talteen myös silloin, kun kone ei ole kisan sessiossa (Test Drive, oma harjoitus). Vain kisan radalta."""
+        trk = self.fetch("config/track", 60)
+        tid, rt = (info.get("WeekendInfo") or {}).get("TrackID"), trk.get("tid") if isinstance(trk, dict) else None
+        if rt and tid and rt != tid:
+            return
+        if not hasattr(self, "runs"):
+            self.runs = Runs(self.machine)
+        for rid, row in self.runs.step(src, info, sn, wall()):
+            self.put(f"runs/{rid}", row)
+
     def step(self, src, info, tr, field, sn):
         if not field.__dict__.get("sn") == sn:
             return
+        try:
+            self.run_rows(src, info, sn)
+        except Exception as e:
+            if self.due("runerr", 60):
+                log(f"Ajon kirjaus epäonnistui: {e}")
         wk = info.get("WeekendInfo") or {}
         drv = info.get("DriverInfo") or {}
         drivers = [d for d in drv.get("Drivers") or [] if not d.get("CarIsPaceCar") and not d.get("IsSpectator")]
@@ -2294,7 +2475,8 @@ class Pusher:
             lnum = next((str(d.get("CarNumber")) for d in drivers if d.get("CarIdx") == me), None)
             if lnum:
                 self.put(f"laps/{lnum}/l{l['n']}", {"t": l["t"], "ok": bool(l["valid"]), "fuel": l["fuel"],
-                                                   "tod": src.get("SessionTimeOfDay"), "tt": src.get("TrackTempCrew")})
+                                                   "tod": src.get("SessionTimeOfDay"), "tt": src.get("TrackTempCrew"),
+                                                   "wet": wt >= 3 if isinstance(wt := src.get("TrackWetness"), int) and wt > 0 else None})   # märkä rata: suunnitelman kulutus ja vauhti alkavat alusta
             self.sent_lap = l["n"]
         mk = bool(src.get("DriverMarker"))        # iRacingin "Mark Event In Telemetry" -nappi (ratissa) kuittaa Pitwallin viestin
         if mk and not getattr(self, "mk_prev", False):

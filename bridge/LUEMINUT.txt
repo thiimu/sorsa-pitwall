@@ -1,4 +1,4 @@
-SORSA BRIDGE v3.22 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
+SORSA BRIDGE v3.23 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
 ======================================================================
 
 HELPOIN TAPA: SorsaBridge.exe
@@ -138,6 +138,11 @@ ratakartta). Tiimin bensa, renkaat, suunnitelmat ja viestit eivät mene sinne.
 v3.9: Viestin kuittaus ratin napilla. Sido iRacingin ohjainasetuksissa "Mark Event In Telemetry"
 (oletuksena M-näppäin) ratin nappiin. Kun kuski painaa sitä, kuskinäkymän viesti poistuu ja
 Pitwall näyttää viestin kuitatuksi.
+
+v3.23: Harjoitusajot. Bridge kirjaa jokaisesta ajosta (lähtö varikolta - pitti tai ESC) yhden rivin: kierrosajat, kulutus,
+kuluma, tankkaus, renkaat, siipi ja setupin tunniste (ei nimeä eikä arvoja). Toimii myös Test Drivessa ja millä numerolla tahansa,
+kunhan rata on sama kuin kisassa. Kisan muuhun dataan ei kosketa. Sorsa Driver kysyy, kuka ajaa, ja Planner laskee ajoista automallin
+arvot. Kierroksiin tallentuu myös, oliko rata märkä.
 
 v3.22: Yhteysvahti. Bridge lähettää Pitwalliin iRacing-yhteyden pingin ja laadun, lähetysjonon tilan,
 hylätyt tiedot, viimeisimmän katkon ja arvion datankulutuksesta. Näkyy Pitwallin yläpalkin yhteystilasta.
