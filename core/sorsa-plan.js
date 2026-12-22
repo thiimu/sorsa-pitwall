@@ -272,9 +272,59 @@
         const inPit = !!c.onPit;   // varikolla: tankattava määrä nykyisestä bensasta seuraavaan stinttiin
         return { lap: cur.to, inLaps: Math.max(0, cur.to - now), min: Math.max(0, (cur.end - T.tod0) / 60), tod: cur.end, inPit, est: !!c.fuelEst || !!c.field,
           fuel: inPit && c.fuel != null && cur.need != null ? Math.max(0, cur.need - c.fuel) : cur.pitFuel ?? null, res: nx.isLast ? carP(num).res || 0 : 0, finish: !!nx.isLast, tyres: cur.tyre ? CORN.filter((k2, j) => (cur.tmask || 15) & (1 << j)) : [],
-          d: cur.d, next: nx.d, change: nx.d !== cur.d, save: cur.save,
+          d: cur.d, next: nx.d, change: nx.d !== cur.d, save: cur.save, need: cur.need, nextTo: nx.to,
           turn: { laps: Math.max(0, turnEnd.to - now), min: Math.max(0, (turnEnd.end - T.tod0) / 60), last: turnEnd.isLast } };
       } catch (e) { return null }
+    }
+    /* 3.21: pitin tarkistus. Ennen pittiä (enintään 2 krs): vastaako iRacingin black boxiin tilattu bensa ja rengasvaihto stint plania.
+       PitSvFuel = lisättävät litrat (rajautuu tankkiin), PitSvFlags: 1 LF, 2 RF, 4 LR, 8 RR, 16 bensa, 64 fast repair. */
+    function pitCheck(num, np) {
+      const S = St(), c = S.cars?.[num], p = np || nextPit(num); if (!c || c.svF == null || c.onPit || !p || p.fuel == null || p.inPit || p.inLaps > 2 || p.est) return null;
+      if (Sorsa.KEY && Sorsa.now() - (c.ts || 0) > 60) return null;
+      const cp = carP(num), fpl = cp.fpl || c.fpl || 0, bits = c.svB || 0, tank = c.tank || cp.tank, left = Math.max(0, (p.need ?? 0) - p.fuel), on = !!(bits & 16), l = v => Math.round(v) + ' l';
+      const eff = on ? Math.min(c.svF, tank > 0 ? Math.max(0, tank - left) : c.svF) : 0, plan = p.fuel, have = CORN.filter((k, i) => bits & (1 << i)), W = [];
+      const ty = a => !a.length ? 'ei renkaita' : a.length === 4 ? '4 rengasta' : a.join(' ');
+      if (plan > 1 && !on) W.push({ lv: 3, k: 'fuel', t: `bensaa ei ole tilattu, suunnitelma ${l(plan)}` });
+      else if (eff < plan - Math.max(1, fpl * 0.5)) W.push({ lv: 3, k: 'fuel', t: `bensaa tilattu ${l(eff)}, suunnitelma ${l(plan)}` });
+      else if (eff > plan + Math.max(2, fpl)) W.push({ lv: 2, k: 'fuel', t: `bensaa tilattu ${c.svF > eff + 1 ? 'täyteen, ' : ''}${l(eff)}, suunnitelma ${l(plan)} (pitti pitenee)` });
+      if (have.join() !== p.tyres.join()) W.push({ lv: 2, k: 'tyre', t: `renkaat: tilattu ${ty(have)}, suunnitelma ${ty(p.tyres)}` });
+      return { inLaps: p.inLaps, W, ord: `${!on ? 'ei bensaa' : c.svF > eff + 1 ? `täyteen (~${l(eff)})` : l(eff)} · ${ty(have)}` };
+    }
+    /* 3.21: korjaus varikolla. Pakollinen on ajettava loppuun, valinnaisen voi jättää kesken: paljonko se maksaa ja mihin sijaan palataan. */
+    function repair(num) {
+      const S = St(), c = S.cars?.[num]; if (!c || !c.onPit || !(c.rep > 0 || c.opt > 0) || S.session?.state >= 6 || Sorsa.KEY && Sorsa.now() - (c.ts || 0) > 60) return null;
+      const rep = c.rep || 0, opt = c.opt || 0, T = timing(num), lt = carP(num).lt, n = isRace() && lt > 0 ? Math.floor(Math.max(0, T.remain) / lt) : null, sc = Sorsa.pitState(S).sc;
+      const at = t => isRace() && !sc ? Sorsa.rejoin(S, num, { t }, 0) : null;
+      return { rep, opt, fr: c.frA, frOn: !!((c.svB || 0) & 64), now: at(rep), full: opt > 0 ? at(rep + opt) : null, be: opt > 0 && n > 0 ? opt / n : null, n };
+    }
+    /* 3.21: paluusija, jos pitataan tämän, seuraavan tai sitä seuraavan kierroksen lopussa. Vain kierrokset, joihin bensa riittää. */
+    function rejoins(num) {
+      const S = St(), c = carNowOf(num), T = timing(num); if (!isRace() || preRace() || S.session?.state >= 5 || !c || c.onPit || c.laps == null) return null;
+      if (Sorsa.pitState(S).sc) return { sc: true };
+      const p = nextPit(num); if (!p || p.fuel == null || p.need == null) return null;
+      const cp = carP(num), fpl = cp.fpl || c.fpl || 0, f = Sorsa.lapFrac(c), out = [];
+      for (let n = 0; n < 3; n++) { const left = c.fuel != null && fpl > 0 ? c.fuel - (1 - f + n) * fpl : null; if (left != null && left < 0) break;
+        if ((1 - f + n) * cp.lt > T.remain) break;
+        const lit = left != null ? Math.max(0, p.need - left) : p.fuel, r = Sorsa.rejoin(S, num, n, pitTime(num, lit, p.tyres.length ? CORN.reduce((m, k, i) => m | (p.tyres.includes(k) ? 1 << i : 0), 0) : 0)); if (r) out.push({ n, lap: c.laps + 1 + n, ...r }) }
+      return out.length ? { L: out, inLaps: p.inLaps } : null;
+    }
+    /* Pitin jälkeen (2 kierrosta): riittikö tankkaus suunnitelmaan ja kirjattiinko kuskinvaihto. Suunnitelma jää selaimen muistiin varikolle ajettaessa. */
+    const PK = 'sorsa-pitplan-' + (Sorsa.KEY || 'demo'); let PPL = null;
+    function pitReport(num) {
+      const S = St(), c = S.cars?.[num]; if (!c || c.laps == null || !isRace()) return null;
+      if (!PPL) { try { PPL = JSON.parse(localStorage.getItem(PK) || '{}') || {} } catch (e) { PPL = {} } }
+      const o = PPL[num], sn = S.session?.sn ?? 0, save = v => { PPL[num] = v; try { localStorage.setItem(PK, JSON.stringify(PPL)) } catch (e) { } };
+      if (c.onPit) {
+        if (o && o.sn === sn && o.pit && c.laps - o.lap <= 1) return null;               // suunnitelma jäädytetään, kun auto tulee varikolle
+        const p = nextPit(num); if (p && p.need != null && !p.est) save({ sn, lap: c.laps, pit: 1, need: p.need, to: Sorsa.lapFrac(c) >= 0.5 ? p.nextTo : c.laps + p.nextTo - p.lap, next: p.next, d: p.d, change: p.change });
+        return null;
+      }
+      if (!o || o.sn !== sn || !o.pit || c.laps - o.lap > 3 || c.laps < o.lap || c.fuel == null || c.fuelEst) return null;
+      const cp = carP(num), fpl = cp.fpl || c.fpl; if (!(fpl > 0)) return null;
+      const reach = c.laps + Math.floor(Sorsa.lapFrac(c) + c.fuel / fpl + 1e-6), W = [], sw = swapsOf(num), last = sw[sw.length - 1], who = last?.name || '';
+      if (o.to != null && reach < o.to) W.push({ lv: 2, k: 'fuel', t: `tankattu bensa riittää krs ${reach} asti, suunnitelma ${o.to}` });
+      if (o.change && who !== o.next && !(last && last.lap >= o.lap - 1)) W.push({ lv: 2, k: 'drv', t: `kuskinvaihto kirjaamatta, suunnitelmassa ${o.next}` });
+      return { lap: o.lap, W, t: `bensa riittää krs ${reach} asti (suunnitelma ${o.to ?? '–'}) · kuski ${who || '–'}` };
     }
     /* Kuskien vuorolista: ajettu aika, seuraava vuoro ja lepo ennen sitä. */
     function rota(num, plan, chip) {
@@ -366,7 +416,7 @@
       <p class="mute" style="font-size:13px;margin:8px 0 0">${o.editable ? 'Himmeät rivit on ajettu, ▶ = nyt ajossa. Keltainen reuna = valittu käsin (pysyy samassa kellonajassa, vaikka pittejä tulisi lisää), "(auto)" = kierron mukaan. ' : ''}⚠ = kuski ylittäisi ajorajan. Krs-sarakkeen l/krs = stintti vaatii bensansäästöä (tavoitekulutus). Arvioitu kisan loppu: ${(e => klo(e) + (irl(e) ? ` (irl ${irl(e)})` : ''))(nums.length ? plans[nums[0]].rows.slice(-1)[0]?.end : null)}. Ajat ovat simun kellonaikoja (radan kello)${realOff() != null ? ', irl = oikea kellonaika' : '. Oikea kellonaika (irl) näkyy, kun kisa on käynnissä tai Asetuksissa on kisan alku oikeana aikana'}.</p>`;
     }
 
-    return { fuelTarget, realOff, irl, modelKey, modelOf, modelProf, carCfg, reoptPlan, CORN, R, isRace, effCls, ruleCls, roster, swapsOf, lapsByDriver, rotation, unknownDrivers, similarNames, changedAt, stintWear, fitWear, rateAt, tyreLimit, fcTemp, colorMap, otherCars, carP, scStops, raceLen, carRate, pitTime, preRace, startTod, timing, raceLapsEst, pitsDone, mandPits, spotAuto, pastStints, buildPlan, nextDriver, nextPit, rota, optLine, html, klo };
+    return { pitCheck, pitReport, repair, rejoins, fuelTarget, realOff, irl, modelKey, modelOf, modelProf, carCfg, reoptPlan, CORN, R, isRace, effCls, ruleCls, roster, swapsOf, lapsByDriver, rotation, unknownDrivers, similarNames, changedAt, stintWear, fitWear, rateAt, tyreLimit, fcTemp, colorMap, otherCars, carP, scStops, raceLen, carRate, pitTime, preRace, startTod, timing, raceLapsEst, pitsDone, mandPits, spotAuto, pastStints, buildPlan, nextDriver, nextPit, rota, optLine, html, klo };
   }
   window.SorsaPlan = { make, CORN, klo };
 })();

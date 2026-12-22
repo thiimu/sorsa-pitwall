@@ -7,10 +7,10 @@
 <title>Sorsa Driver</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.20">
-<script src="../core/sorsa-core.js?v=3.20"></script>
-<script src="../core/sorsa-models.js?v=3.20"></script>
-<script src="../core/sorsa-plan.js?v=3.20"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.21">
+<script src="../core/sorsa-core.js?v=3.21"></script>
+<script src="../core/sorsa-models.js?v=3.21"></script>
+<script src="../core/sorsa-plan.js?v=3.21"></script>
 <style>
 /* Kuskin näyttö rigin vieressä: iso, rauhallinen, vain olennainen. Värit vain kun jotain pitää tehdä. */
 html,body{height:100%}
@@ -263,9 +263,12 @@ function render(){
 
   if(FIELD){renderField({rows,me,c,fpl,fl,laps,stintEnd,why,pw,lapsLeft,k,cl,np});renderMsg();return}
   const tyTxt=p=>!p.tyres.length?'ei renkaita':p.tyres.length===4?'4 rengasta':p.tyres.join(' ');
-  const pitCard=np&&np.inPit&&np.fuel!=null?`<div class="t pitnow"><h2>Pitissä nyt</h2><div class="big warn">~${Math.round(np.fuel)}<small>l vielä</small></div><div class="sub">${tyTxt(np)}${np.change?` · seuraavaksi <b>${esc(np.next)}</b>`:' · sama kuski jatkaa'}</div></div>`:np&&!(np.finish&&np.fuel==null)?`<div class="t ${np.inLaps<=1?'pitnow':''}"><h2>Pittiin</h2><div class="big ${np.inLaps<=2?'warn':''}">${np.inLaps<=1?'TÄLLÄ':np.inLaps}<small>${np.inLaps<=1?'kierroksella':'krs'}</small></div>
+  /* 3.21: black boxin tilaus suhteessa stint planiin, 2 viimeistä kierrosta ennen pittiä */
+  const chk=np&&DPL.pitCheck(car,np),chkTxt=chk?(chk.W.length?chk.W.map(w=>`<div class="sub"><b class="${w.lv>=3?'bad':'warn'}">⚠ ${esc(w.t[0].toUpperCase()+w.t.slice(1))}</b></div>`).join(''):`<div class="sub">✓ Tilattu: ${esc(chk.ord)}</div>`):'';
+  const rp=DPL?.repair(car),ms=x=>Math.floor(x/60)+':'+String(Math.round(x)%60).padStart(2,'0'),repTxt=rp?`<div class="sub">Korjaus: pakollinen <b>${ms(rp.rep)}</b> · valinnainen <b>${ms(rp.opt)}</b></div>`:'';
+  const pitCard=np&&np.inPit&&np.fuel!=null?`<div class="t pitnow"><h2>Pitissä nyt</h2><div class="big warn">~${Math.round(np.fuel)}<small>l vielä</small></div><div class="sub">${tyTxt(np)}${np.change?` · seuraavaksi <b>${esc(np.next)}</b>`:' · sama kuski jatkaa'}</div>${repTxt}</div>`:np&&!(np.finish&&np.fuel==null)?`<div class="t ${np.inLaps<=1?'pitnow':''}"><h2>Pittiin</h2><div class="big ${np.inLaps<=2?'warn':''}">${np.inLaps<=1?'TÄLLÄ':np.inLaps}<small>${np.inLaps<=1?'kierroksella':'krs'}</small></div>
     <div class="sub">nyt krs <b>${laps+1}</b> → pitti krs <b>${np.lap}</b> · tankkaa <b>~${Math.round(np.fuel)} l</b> · ${tyTxt(np)}${np.change?` · seuraavaksi <b>${esc(np.next)}</b>`:' · jatkat'}</div>
-    <div class="sub">stintti ${me?.stint??c.stint??'–'} krs ajettu${pwTxt}</div></div>`
+    <div class="sub">stintti ${me?.stint??c.stint??'–'} krs ajettu${pwTxt}</div>${chkTxt}</div>`
    :np&&np.finish?`<div class="t"><h2>Maaliin</h2><div class="big">${np.inLaps}<small>krs</small></div><div class="sub">Ei enää pittejä · stintti ${me?.stint??c.stint??'–'} krs ajettu</div></div>`:null;
   $('main').innerHTML=`
   <div class="t"><h2>Bensa</h2><div class="big ${fl!=null&&fl<=2?'bad':fl!=null&&fl<=5?'warn':''}">${fl??'–'}<small>krs</small></div>
@@ -334,7 +337,8 @@ function renderField(x){
 function renderMsg(){const m=S.msg?.[car],hd=document.querySelector('header.top'),el=$('hmsg'),now=Sorsa.now(),fresh=m&&m.t&&now-(m.ts||0)<300&&!(m.ack>=m.ts);
   const show=(txt,src,key,ack)=>{if(hd.dataset.ts!==key){hd.dataset.ts=key;hd.classList.remove('flash');void hd.offsetWidth;hd.classList.add('flash')}if(MSGHEARD!==key){MSGHEARD=key;tone('msg')}
     hd.classList.add('alert');setH(el,`${esc(txt)}<small>${src}</small>${ack?'<button class="ack" id="ackBtn" type="button">OK</button>':''}`)};
-  if(!fresh){const a=car&&!stale()?Sorsa.alerts(S,car).find(x=>x.lv>=3):null;if(a){show(a.t.toUpperCase(),'Sorsa','a'+a.k,false);return}hd.classList.remove('alert','flash');hd.dataset.ts='';setH(el,'');return}
+  if(!fresh){const a=car&&!stale()?Sorsa.alerts(S,car).find(x=>x.lv>=3):null,w=car&&!stale()&&isRace()&&DPL?DPL.pitCheck(car)?.W.find(x=>x.lv>=3):null;   // väärä bensatilaus samaan palkkiin (ääni kerran)
+    if(a||w){show([a&&a.t,w&&w.t].filter(Boolean).join(' · ').toUpperCase(),'Sorsa','a'+(a?a.k:'')+(w?w.k+'sv':''),false);return}hd.classList.remove('alert','flash');hd.dataset.ts='';setH(el,'');return}
   const touch=true;   // sama kaikissa tiloissa: ratin Mark Event -nappi tai OK hiirellä
   show(m.t,`${m.auto?'Sorsa':'Pitwall'} ${new Date(m.ts*1000).toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'})} · kuittaus: Mark Event`,String(m.ts),touch);
   if(touch)$('ackBtn').onclick=()=>{const x=S.msg?.[car];if(!x)return;x.ack=Sorsa.now();renderMsg();if(Sorsa.KEY)Sorsa.put('msg/'+car+'/ack',x.ack).catch(()=>{})}}

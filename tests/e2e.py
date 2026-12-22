@@ -558,6 +558,20 @@ async def main():
             npl.append(await pw5.evaluate("()=>(document.querySelector('#cars .np')||{}).innerText||''"))
         lp = [re.search(r'Pitti krs\s+(\d+)', x, re.I) for x in npl]; fu3 = [re.search(r'~(\d+) l', x) for x in npl]
         check(all(lp) and len({m.group(1) for m in lp}) == 1 and all(fu3) and len({m.group(1) for m in fu3}) == 1, 'W 3.20: seuraava pitti ei vaihdu kesken kierroksen', str([(a and a.group(1), f and f.group(1)) for a, f in zip(lp, fu3)]))
+        # 3.21: black boxin tilaus, korjausaika varikolla ja pitin jälkeinen tarkistus
+        car7 = {'num': '7', 'laps': 10, 'fuel': 24.5, 'pct': 0.05, 'fpl': 10, 'nFpl': 5, 'tank': 100, 'last': 100, 'avg3': 100, 'estLap': 100, 'svF': 90, 'svB': 0}
+        async def st7(**k):
+            car7.update(k); req('PUT', f'/e/{K5}/d/cars/7', {**car7, 'ts': time.time()}); req('PATCH', f'/e/{K5}/d/session', {'ts': time.time()})
+            await pw5.wait_for_timeout(1700); await dv.wait_for_timeout(300)
+            return (await pw5.evaluate("()=>document.querySelector('#cars article').innerText+' ## '+document.getElementById('alerts').innerText")) + ' ## ' + await dv.evaluate("()=>document.getElementById('hmsg').innerText")
+        req('PATCH', f'/e/{K5}/d/session', {'flags': 0}); req('PUT', f'/e/{K5}/d/msg', None)   # viesti kuskille olisi palkissa ensin
+        o1 = await st7(); o2 = await st7(svB=16)
+        check('bensaa ei ole tilattu' in o1 and 'BENSAA EI OLE TILATTU' in o1 and 'ei ole tilattu' not in o2.lower() and 'Tilattu black boxissa' in o2, 'X 3.21: väärä bensatilaus näkyy Pitwallissa ja Driverissa', o1[-200:].replace('\n', ' '))
+        o3 = await st7(onPit=True, laps=12, pct=0.01, fuel=5.0, rep=45, opt=200, frA=0)
+        check('0:45' in o3 and '3:20' in o3 and 'ei fast repairia' in o3 and 's/krs' in o3, 'X 3.21: korjausaika varikolla', '')
+        for k in ('rep', 'opt'): car7.pop(k)
+        o4 = await st7(onPit=False, pct=0.1, fuel=30.0); o5 = await st7(fuel=99.0)
+        check('tankattu bensa riittää krs' in o4 and 'tankattu bensa riittää krs' not in o5, 'X 3.21: pitin jälkeen vajaa tankkaus huomataan', o4[-200:].replace('\n', ' '))
         # iRacing sulkee varikon: kiinni riippumatta merkinnästä
         req('PATCH', f'/e/{K5}/d/session', {'pitsOpen': False, 'ts': time.time()})
         req('PUT', f'/e/{K5}/d/pitlane', {'open': True, 'ts': time.time() + 2, 'by': 'testi'})

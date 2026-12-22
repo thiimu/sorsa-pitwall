@@ -86,6 +86,10 @@ async def main():
     ix = {k[len("p:telx/3/7/"):]: v for k, v in fk.db.items() if k.startswith("p:telx/")}
     ok = set(ix) == {"Aino_A/last", "Aino_A/best", "Bea_B/last", "Bea_B/best"} and all(abs(fk.db["p:tel/3/7/" + k]["t"][-1] - v["lt"]) < 0.3 and fk.db["p:tel/3/7/" + k]["lt"] == v["lt"] for k, v in ix.items())
     check(ok and ix["Bea_B/best"]["lt"] < ix["Bea_B/last"]["lt"], "Bridge: telemetria oikealle kuskille (sama iRacing-tunnus), paras ja viimeisin, hakemisto", str({k: (v["n"], v["lt"]) for k, v in ix.items()}))
+    # 3.21: black boxin tilaus ja korjausaika vain ajavalta koneelta (katsojalla iRacing antaa nollia)
+    po = _sb.Pusher.pit_order
+    check(po({"IsOnTrack": True, "PitSvFuel": 75.0, "PitSvFlags": 63, "FastRepairAvailable": 1, "OnPitRoad": True, "PitOptRepairLeft": 96.6}) == {"svF": 75.0, "svB": 63, "opt": 97, "frA": 1}
+          and po({"IsOnTrack": False, "PitSvFuel": 0.0, "PitSvFlags": 0}) == {}, "Bridge: tilattu pitti ja korjausaika")
     # 3.20: Firebasen kieltämä merkki kuskin nimessä (avaimena) ja hylätty arvo eivät saa pysäyttää lähetysjonoa
     sent = []
     def _http(m, url, body=None, timeout=8):

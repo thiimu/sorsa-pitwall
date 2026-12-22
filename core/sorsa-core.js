@@ -224,7 +224,7 @@
     fieldRows(st); keepField(st); mergeStops(st); fixSwaps(st);
     return st;
   }
-  const BRIDGE_VERSION = '3.20';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
+  const BRIDGE_VERSION = '3.21';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
   const vnum = v => String(v || '0').split('.').map(Number).reduce((a, x, i) => a + (x || 0) / Math.pow(100, i), 0);
   const isOnline = cfg => !!(cfg && cfg.type === 'online');
 
@@ -379,6 +379,24 @@
   function pitDur(st, num) {
     const v = Object.values((st.stops && st.stops[num]) || {}).filter(s => s && s.lap > 1 && s.loss > 0 && s.stall > 0).map(s => s.loss + s.stall);
     return v.length ? med(v) : null;
+  }
+  /* 3.21: mihin auto palaa pitistä. at = kierroksia ennen pittiä (0 = tämän kierroksen lopussa) tai { t } = sekuntia lähtöön, kun auto on jo varikolla.
+     loss = pitin ajanhukka (pit lane + palvelu). Kaikki autot siirretään omalla vauhdillaan paluuhetkeen; muiden ennustetut pitit sitä ennen vähennetään.
+     → { pos, cpos, cAhead, cBehind } : luokan naapurit, ajat sekunteina omalla vauhdilla.
+     IEC-kisan 207 pitillä (ei turva-autoa): luokkasija oikein ±1 67 %, ±2 80 %, paluuhetki mediaanina 4 s päässä. Turva-auton aikana ennuste ei päde.
+     Liikennettä paluukohdassa ei näytetä: samoilla piteillä ennuste ei osunut (korrelaatio 0,25). */
+  const paceOf = r => { const b = r.best > 0 ? r.best : null, a = r.avg3 || r.last || b; return a > 0 ? (b ? Math.min(a, 1.07 * b) : a) : null };
+  function rejoin(st, num, at, loss) {
+    const rows = ((st && st.field && st.field.rows) || []).filter(r => r && !r.away), me = rows.find(r => String(r.num) === String(num)), P = me && paceOf(me);
+    if (!P || me.prog == null || !(loss >= 0)) return null;
+    const box = typeof at === 'object', n = box ? 0 : at, frac = me.prog - Math.floor(me.prog), te = box ? Math.max(0, at.t) : (1 - frac) * P + n * P + loss, mine = box ? me.prog + 0.002 : Math.floor(me.prog) + 1 + n;
+    const durs = Object.keys(st.stops || {}).map(k => pitDur(st, k)).filter(v => v > 0), typ = durs.length ? med(durs) : loss;
+    const L = rows.filter(r => r !== me).map(r => {
+      const p = paceOf(r) || P, rp = rivalPit(st, r), dur = pitDur(st, r.num) || typ; let x = r.prog + te / p;
+      if (r.onPit) x -= Math.max(0, dur - (r.pitT || 0)) / p;   // molemmat pitissä: järjestys säilyy, joten vähennetään koko pitti
+      else if (rp && !rp.now && !rp.fin) { const ln = r.laps + Math.max(1, rp.in); if (x > ln) x -= dur / p }
+      return { r, x } });
+    return { pos: 1 + L.filter(o => o.x > mine).length, cpos: 1 + L.filter(o => o.x > mine && o.r.cls === me.cls).length, cAhead: (o => o ? { num: String(o.r.num), t: (o.x - mine) * P } : null)(L.filter(o => o.r.cls === me.cls && o.x > mine).sort((a, b) => a.x - b.x)[0]), cBehind: (o => o ? { num: String(o.r.num), t: (mine - o.x) * P } : null)(L.filter(o => o.r.cls === me.cls && o.x <= mine).sort((a, b) => b.x - a.x)[0]) };
   }
   /* Ero pittien jälkeen: nykyinen ero + oma pitti - kilpailijan pitti - vauhtiero kierroksilta ennen kilpailijan pittiä.
      gap > 0 = kilpailija edellä. Positiivinen tulos = kilpailija on yhä edellä. */
@@ -593,5 +611,5 @@
     if (dot) { dot.classList.toggle('on', s.k === 'on'); dot.classList.toggle('warn', s.k === 'warn' || s.k === 'wait'); dot.classList.toggle('off', s.k === 'off') }
     if (el) { el.textContent = short ? s.short || s.txt : s.txt; el.title = s.tip || '' }
   }
-  window.Sorsa = { now, fuelCall, lapFrac, setPitlane, reconcile, lossOk, posFeed, livePos, fieldRows, pitState, fixSwaps, mergeStops, keepField, classColor, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
+  window.Sorsa = { now, rejoin, paceOf, fuelCall, lapFrac, setPitlane, reconcile, lossOk, posFeed, livePos, fieldRows, pitState, fixSwaps, mergeStops, keepField, classColor, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
 })();

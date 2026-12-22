@@ -719,7 +719,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.20"
+VERSION = "3.21"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -1770,6 +1770,22 @@ class Pusher:
             self.tm_need = False
             log(f"Ratakartta tallennettu Pitwalliin ({wk.get('TrackDisplayName')}, {m['len']} m).")
 
+    @staticmethod
+    def pit_order(src):
+        """3.21: black boxiin tilattu pitti ajavalta koneelta: lisättävä bensa (l) ja valinnat (PitSvFlags). Katsojalla arvot ovat nollia."""
+        f, b = src.get("PitSvFuel"), src.get("PitSvFlags")
+        if not src.get("IsOnTrack", False) or not isinstance(f, (int, float)) or not isinstance(b, (int, float)):
+            return {}
+        o = {"svF": round(f, 1), "svB": int(b) & 0x7F}
+        for k, v in (("rep", "PitRepairLeft"), ("opt", "PitOptRepairLeft")):       # korjausaika sekunteina: iRacing kertoo sen, kun auto on varikolla
+            x = src.get(v)
+            if isinstance(x, (int, float)) and x > 0.5 and src.get("OnPitRoad", False):
+                o[k] = round(x)
+        fr = src.get("FastRepairAvailable")
+        if isinstance(fr, int):
+            o["frA"] = fr                                                          # jäljellä olevat fast repairit (255 = rajaton)
+        return o
+
     def new_session(self, num0, sess, known):
         mark = {"sub": sess[0], "sn": sess[1]}
         old = self.get(f"carsess/{num0}")
@@ -2279,6 +2295,7 @@ class Pusher:
                                       "wearPit": tr.corner_readings[-1] if tr.corner_readings else None,
                                       "stint": r["stint"], "prevStint": r["prevStint"], "pits": r["pits"], "onPit": r["onPit"],
                                       "inc": src.get("PlayerCarTeamIncidentCount"), "fr": src.get("FastRepairUsed"),
+                                      **self.pit_order(src),
                                       "gapA": gap(cls_rows[k - 1], r) if k > 0 else None,
                                       "gapB": -gap(r, cls_rows[k + 1]) if k + 1 < len(cls_rows) and gap(r, cls_rows[k + 1]) is not None else None})
 
