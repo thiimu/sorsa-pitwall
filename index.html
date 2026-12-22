@@ -6,11 +6,11 @@
 <title>Sorsa Pitwall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="core/sorsa.css?v=3.33">
-<script src="core/sorsa-core.js?v=3.33"></script>
-<script src="core/sorsa-models.js?v=3.33"></script>
-<script src="core/sorsa-runs.js?v=3.33"></script>
-<script src="core/sorsa-plan.js?v=3.33"></script>
+<link rel="stylesheet" href="core/sorsa.css?v=3.34">
+<script src="core/sorsa-core.js?v=3.34"></script>
+<script src="core/sorsa-models.js?v=3.34"></script>
+<script src="core/sorsa-runs.js?v=3.34"></script>
+<script src="core/sorsa-plan.js?v=3.34"></script>
 </head>
 <body>
 
@@ -55,7 +55,7 @@
 #evLog{max-height:420px;overflow:auto}#evLog .tabs{position:sticky;top:0;background:var(--panel);padding-bottom:6px;z-index:1}
 #fieldScroll{max-height:min(74vh,760px);overflow:auto}#fieldScroll thead th{position:sticky;top:0;background:var(--panel);z-index:1}
 /* omat autot: samat rivit kohdakkain vierekkäisissä korteissa */
-@media (min-width:701px){.cars.multi .car{grid-row:span 15;grid-template-rows:subgrid;row-gap:0;align-content:start}.cars.multi .car>*{margin-bottom:12px}.cars.multi .car>.sl:empty{margin:0}.cars.multi{row-gap:14px}}
+@media (min-width:701px){.cars.multi .car{grid-row:span 16;grid-template-rows:subgrid;row-gap:0;align-content:start}.cars.multi .car>*{margin-bottom:12px}.cars.multi .car>.sl:empty{margin:0}.cars.multi{row-gap:14px}}
 @media (max-width:700px){.kmenu-l{position:fixed;left:12px;right:12px;top:auto}#alWrap{top:0;max-height:26vh}}
 .alerts .bad{background:var(--bad);color:#111}.alerts .warn{background:var(--warn);color:#111}.alerts .info{background:var(--panel);border:1px solid var(--line)}
 [data-sec]{position:relative}
@@ -315,8 +315,8 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 <li><b>Kierrosaikakaavio:</b> <i>Katto</i> rajaa pystyakselin mediaanista (oletus 105 %). Katon yli menevät kierrokset (pitit, turva-auto, spinnit) näkyvät merkkinä yläreunassa, joten kaavio ei hajoa.</li>
 <li><b>Pittihistoria:</b> auton kortin <i>Pittihistoria</i> näyttää jokaisen pitin: kierros, kellonaika, kuski ulos → sisään, pit lane- ja ruutuaika, pit loss (varikkotien hidastus ilman ruutuaikaa) ja pitin kokonaishinta (Yht. = pit loss + ruutuaika), tankattu bensa (~ = arvio ruutuajasta), vaihdetut renkaat ja stintin pituus. Merkinnät-kenttään voi kirjoittaa huomion (esim. splash turva-auton takana), se tallentuu kisaan. Muiden autojen pitit ja stintit: klikkaa auton riviä kenttälistassa (Auton historia).</li>
 <li><b>Turva-auto ja varikko:</b> Sorsa tunnistaa iRacingin turva-auton itse, ja <i>Turva-auto</i>-painikkeella sen voi merkitä käsin (esim. sarjan oma SC). Kun turva-auto alkaa, varikko oletetaan kiinni, kunnes joku merkitsee järjestäjän pit openin: <i>Merkitse varikko AUKI</i> (paina kahdesti, toinen painallus vahvistaa) Pitwallissa tai Sorsa Driverissa, tai kuski painaa ratin varikkonappia (opetetaan Driverin <i>Varikkonappi</i>-painikkeella; vaatii Bridge 3.18:n). Merkintä näkyy heti kaikille saman kisan tiimeille, ja siinä lukee, kuka merkitsi ja milloin. iRacingin oma varikon tila näkyy erikseen; kun iRacing sulkee varikon, tila on kiinni merkinnästä riippumatta. Demossa <i>Simuloi turva-auto</i> näyttää toiminnan. Varikon ollessa kiinni Pitwall kertoo, montako kierrosta bensa riittää turva-auton vauhdilla (Asetukset: kulutus turva-auton aikana, oletus 60 %), ja alle 1,5 kierroksen kohdalla ehdottaa emergency pitiä.</li>
-<li><b>Mitattu arvo voittaa:</b> kun kisassa on ajettu tarpeeksi kierroksia, kulutus ja kierrosaika vaihtuvat suunnitelman arvoista mitattuihin. Jos täyden tankin kierrosmäärä muuttuu, siitä tulee viesti: <i>OK</i> kuittaa, <i>Pidä oma arvo</i> käyttää suunnitelman arvoa. Oma arvo on merkitty kortissa ja Driverissa, ja sen vapauttaa stint planin <i>Käytä mitattua</i>.</li>
-<li><b>Stint plan</b> seuraa toteutuneita pittejä. Jos stintti poikkeaa suunnitelmasta (esim. turva-auto), näkyviin tulee huomautus, ja <i>Laske loppu uudelleen</i> laskee loppukisan optimin nykytilasta. Punainen rivi kertoo, jos käsin valittu kuski ei enää osu mihinkään stinttiin.</li>
+<li><b>Mitattu arvo voittaa:</b> kun kisassa on ajettu tarpeeksi kierroksia, kulutus ja kierrosaika vaihtuvat suunnitelman arvoista mitattuihin. Jos täyden tankin kierrosmäärä muuttuu, siitä tulee viesti: <i>OK</i> kuittaa, <i>Pidä oma arvo</i> käyttää suunnitelman arvoa. Oma arvo on merkitty kortissa ja Driverissa, ja sen vapauttaa kortin tai stint planin <i>Käytä mitattua</i>.</li>
+<li><b>Stint plan</b> seuraa toteutuneita pittejä. Jos stintti poikkeaa suunnitelmasta (esim. turva-auto), näkyviin tulee huomautus, ja <i>Laske loppu uudelleen</i> laskee loppukisan optimin nykytilasta. Napin vieressä näkyy optimi, ja ennen vahvistusta vanha ja uusi rinnakkain (pitit, renkaat, säästö, maali). Bensansäästöä käytetään vain, jos säästön hinta on annettu tai mitattu Plannerissa. Punainen rivi kertoo, jos käsin valittu kuski ei enää osu mihinkään stinttiin.</li>
 <li><b>Pittiaikajana:</b> luokan autojen stintit palkkeina kierroksittain ja pitit merkkeinä (P = ilman renkaita, R4 / R2 = renkaat, ~ = päätelty). Luokka vaihtuu Pitit-paneelin valinnasta.</li>
 <li><b>Kisaraportti:</b> alussa oman luokan yhteenveto: pittiaika yhteensä ja ero luokan kärkeen, täyden stintin pituus ja vauhti. Tulosta / PDF tallentaa raportin.</li>
 <li><b>Seurattavat:</b> 2–4 kilpailijaa yhdellä rivillä: ero meihin, stintti, ennustettu pitti (stinttien mediaani), täysien stinttien pituus, vauhti- ja Vmax-ero. Oletuksena luokassa edellä ja takana oleva; lisää tai poista paneelista (tallentuu selaimeen). Kun seurattava pittaa, hälytysrivi ja ääni (Äänet päällä).</li>
@@ -651,7 +651,7 @@ function autoView(){newRace();if(VIEWSET||!S.config)return;if(PL.preRace())setVi
    stint planissa esikatseluna (samat laskut kuin käytössä olevalle), ja Ota käyttöön tallentaa sen kisaan. */
 let PVM=null,PVS=null,PVMSG='',PVCONF=false,PVDISM='',PVOLD=null,TACCAR='',PVBAD='';
 window.SorsaPW={state:()=>S,f:null,sub(f){this.f=f}};   // upotettu Planner saa kisan datan tästä (ei toista striimiä)
-const PLV=SorsaPlan.make(()=>PVS||S);
+const PLV=SorsaPlan.make(()=>PVS||S);let PRS=null;const PLR=SorsaPlan.make(()=>PRS||S);   // PLR: Laske loppu uudelleen -vertailu
 function tacInit(num){const d=$('tacDet'),f=$('tacFrame');if(!d)return;
   if(!KEY){$('tacNoKey').hidden=false;f.hidden=true;return}
   if(f.dataset.on){if(num)tacPost({type:'car',num});return}
@@ -795,11 +795,21 @@ function renderPlan(force){
 }
 /* Kaksivaiheiset napit (Laske loppu uudelleen, Poista taktiikka): vahvistustila säilyy, vaikka live-data piirtää taulukon uudelleen */
 const CONF={},CONFT={reopt:['Laske loppu uudelleen','Vahvista: korvaa loppukisan stintit'],unplan:['Poista taktiikka','Vahvista poisto']};
+/* Laske loppu uudelleen: optimi suunnitelmaan. Sama muutos vahvistuksen vertailuun ja tallennukseen. */
+function reoptApply(num,r){const P=JSON.parse(JSON.stringify(S.config?.plan||{}));P.cars=P.cars||{};const q=P.cars[num]=P.cars[num]||{};
+  q.stints=r.stints;q.tyres=r.tyres;q.tmask=r.tmask;q.lit=null;q.src='Optimi loppukisaan '+klo(timing(num).tod0).replace('klo ','klo ');q.drivers=null;delete q.man;
+  Object.entries(q.over||{}).forEach(([k,o])=>{if(o&&/^\d+$/.test(k)&&+k>Math.min(pastStints(num).length,PL.planMap(num).next-1)){delete o.t;if(!Object.keys(o).length)delete q.over[k]}});   // tulevien stinttien rengasvalinnat optimista
+  return P}
+/* vanha → uusi ennen vahvistusta: pitit, renkaat, seuraava pitti ja maali */
+function reoptCmp(num){try{const r=PL.reoptPlan(num);if(!r)return'';PRS={...S,config:{...S.config,plan:reoptApply(num,r)}};
+  const f=R=>{const N=R.filter(x=>!x.past),p=N.filter(x=>!x.isLast),l=R[R.length-1];return{p:p.length,t:p.filter(x=>x.tyre).length,s:p.length?p[0].to:null,sv:Math.max(0,...N.filter(x=>x.save).map(x=>(1-x.save/PL.carP(num).fpl)*100)),e:l?klo(l.end):'–',k:l?Math.round(l.to):null}},a=f(buildPlan(num).rows),n=f(PLR.buildPlan(num).rows);
+  const d=(t,x,y)=>`<span style="white-space:nowrap">${t} ${x===y?`<b>${x}</b>`:`${x} → <b>${y}</b>`}</span>`,sv=x=>x>0.5?'enintään '+Sorsa.dec(x,1)+' %':'ei';
+  return `<div style="color:var(--ink);display:flex;flex-wrap:wrap;gap:2px 14px">${[d('pittejä jäljellä',a.p,n.p),d('rengasvaihtoja',a.t,n.t),d('seuraava pitti krs',a.s==null?'–':Math.round(a.s),n.s==null?'–':Math.round(n.s)),d('säästö',sv(a.sv),sv(n.sv)),d('maali',a.e,n.e),d('kierroksia',a.k,n.k)].join('')}</div>`}catch(e){return''}finally{PRS=null}}
 function confShow(){const now=Date.now();document.querySelectorAll('#plans [data-reopt],#plans [data-unplan]').forEach(b=>{const t=b.dataset.reopt!=null?'reopt':'unplan',on=CONF[t+':'+b.dataset[t]]>now;
   b.dataset.ok=on?'1':'';b.textContent=CONFT[t][on?1:0];b.classList.toggle('bad',on&&t==='unplan');
   /* vahvistuksen aikana näkyy, mitkä käsin tehdyt muutokset katoavat */
-  const num=b.dataset[t],he=on?PL.handEdits(num):null,nx=b.parentElement.querySelector('.cfn');if(nx)nx.remove();if(he&&(he.lost.length||he.kept))b.insertAdjacentHTML('afterend',`<div class="cfn warn" style="font-size:13px;margin:4px 0">${he.lost.length?'Katoaa: '+esc(he.lost.join(', '))+'. ':''}${he.kept?`Käsin valitut kuskit ja spotterit säilyvät (${he.kept}).`:''} Voit perua Kumoa-napilla.</div>`)})}
-function confArm(k){if(CONF[k]>Date.now()){delete CONF[k];return true}CONF[k]=Date.now()+6000;confShow();setTimeout(confShow,6050);return false}
+  const num=b.dataset[t],he=on?PL.handEdits(num):null,cmp=on&&t==='reopt'?reoptCmp(num):'',nx=b.parentElement.querySelector('.cfn');if(nx)nx.remove();if(he&&(he.lost.length||he.kept||cmp))b.insertAdjacentHTML('afterend',`<div class="cfn warn" style="font-size:13px;margin:4px 0">${cmp}${he.lost.length?'Katoaa: '+esc(he.lost.join(', '))+'. ':''}${he.kept?`Käsin valitut kuskit ja spotterit säilyvät (${he.kept}).`:''} Voit perua Kumoa-napilla.</div>`)})}
+function confArm(k){if(CONF[k]>Date.now()){delete CONF[k];return true}const ms=/^reopt/.test(k)?20000:6000;CONF[k]=Date.now()+ms;confShow();setTimeout(confShow,ms+50);return false}   // vertailun ehtii lukea
 document.addEventListener('focusout',e=>{if(PLANWAIT&&e.target.closest?.('#plans select,#plans input'))setTimeout(()=>renderPlan(),50)});
 /* Lyhyt ilmoitus ruudun alareunaan (ei estä käyttöä) */
 function alert0(t){let d=$('note0');if(!d){d=document.createElement('div');d.id='note0';d.setAttribute('role','status');d.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--warn);padding:10px 14px;border-radius:8px;z-index:60;max-width:90vw;font-size:14px';document.body.appendChild(d)}{const b=$('pvBan');d.style.bottom=(b&&!b.hidden&&view==='plan'?b.offsetHeight+26:18)+'px'}d.textContent=t;d.hidden=false;clearTimeout(d._t);d._t=setTimeout(()=>d.hidden=true,7000)}
@@ -817,9 +827,7 @@ document.addEventListener('change',e=>{const el=e.target.closest('#plans input.l
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-reopt]');if(!b)return;
   if(!confArm('reopt:'+b.dataset.reopt))return;
   const num=b.dataset.reopt,r=PL.reoptPlan(num);if(!r){alert0('Optimia ei voi laskea: bensa- tai kierrostieto puuttuu.');return}
-  const P=JSON.parse(JSON.stringify(S.config?.plan||{}));P.cars=P.cars||{};const q=P.cars[num]=P.cars[num]||{};
-  q.stints=r.stints;q.tyres=r.tyres;q.tmask=r.tmask;q.lit=null;q.src='Optimi loppukisaan '+klo(timing(num).tod0).replace('klo ','klo ');q.drivers=null;delete q.man;
-  Object.entries(q.over||{}).forEach(([k,o])=>{if(o&&/^\d+$/.test(k)&&+k>Math.min(pastStints(num).length,PL.planMap(num).next-1)){delete o.t;if(!Object.keys(o).length)delete q.over[k]}});   // tulevien stinttien rengasvalinnat optimista
+  const P=reoptApply(num,r);
   await savePlan(P,`#${num} Laske loppu uudelleen`)});
 document.addEventListener('change',e=>{const f=e.target.closest('[data-plan] select[data-f]');if(f)setOver(f)});
 /* osumaton käsin valittu kuski pois */
@@ -1162,6 +1170,7 @@ function carCard(num,now){
    <div class="kpi ${fuelCls}"><span>Bensa riittää</span><span class="n">${lapsFuel==null?'–':Sorsa.dec(lapsFuel,1)}</span><small>krs · ${c.fuel!=null?Sorsa.dec(c.fuel,1)+' l':'–'} · ${fplU?Sorsa.dec(fplU,2)+' l/krs':''}${(o=>o?` <b class="warn">oma arvo</b>${(m=>m&&Math.abs(m.fpl-o)>0.005?` (mitattu ${Sorsa.dec(m.fpl,2)})`:'')(Sorsa.measured(S,num))}`:'')(Sorsa.ownVal(S,num,'fpl'))}${c.tank?' · tankki '+Sorsa.dec(c.tank,0)+' l':''}</small></div>
    <div class="kpi"><span>Stintti</span><span class="n">${c.stint??'–'}</span><small>krs ajettu · pittejä ${pitCount(num)}${c.prevStint!=null?' · ed. stintti '+c.prevStint:''}</small></div>
   </div>
+  <div class="sl">${(L=>L.length?`<div class="mute" style="font-size:13px">${L.map(x=>`Oma ${x.t} <b class="warn">${x.f(x.plan)}</b> · mitattu ${x.f(x.meas)} <button type="button" class="ghost" data-val="free" data-num="${esc(num)}" data-k="${x.k}" style="min-height:32px;padding:2px 10px;font-size:13px">Käytä mitattua</button>`).join('<br>')}</div>`:'')(PL.values(num).filter(x=>x.own&&x.meas))}</div>
   <div class="sl">${repairBox(num)}</div><div class="sl">${npBox(num)}</div><div class="sl">${repLine(num)}</div><div class="sl">${rejoinBox(num)}</div>
   <div class="sl">${(ft=>ft?`<div class="ftl" title="Fuel target: kulutus, jolla bensa (miinus varabensa ${Sorsa.dec(ft.res,1)} l) riittää">Fuel target ${ft.last?'maaliin':'krs '+ft.lap}: ${ft.plenty?`<b class="ok">✓</b> <span class="mute">${Sorsa.ownVal(S,num,'fpl')?'oma':'nyt'} ${Sorsa.dec(ft.cur,2)} l/krs</span>`:`<b class="${ft.cur>ft.t0?'warn':'ok'}">${ft.cur>ft.t0?'⚠ ':'✓ '}${Sorsa.dec(ft.t0,2)}</b> · ${ft.last?'maali +1':'+1 krs'}: <b>${ft.ok1?Sorsa.dec(ft.t1,2):'ei realistinen'}</b> <span class="mute">l/krs · ${Sorsa.ownVal(S,num,'fpl')?'oma':'nyt'} ${Sorsa.dec(ft.cur,2)}</span>`}${ft.plenty?` · <b class="ok">riittää, ylimääräistä ${Sorsa.dec(ft.surplus,1)} l</b>`:ft.beyond&&!ft.last?` · <span class="warn">suunnitelma krs ${ft.lap} vaatii säästöä ${Sorsa.dec(ft.save0,2)} l/krs, ilman säästöä krs ${ft.noSaveLap}</span>`:''}</div>`:'')(PL.fuelTarget(num))}</div>
   <div class="grid4">

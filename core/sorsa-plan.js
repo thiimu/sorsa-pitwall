@@ -157,7 +157,7 @@
     function valueLine(num, ed) {
       if (preRace()) return '';
       const V = values(num).map(x => { const u = x.use === 'meas' ? x.meas : x.plan, both = x.plan && x.meas && x.f(x.plan) !== x.f(x.meas);
-        return `<span style="white-space:nowrap">${x.t} <b>${x.f(u)}</b> ${x.own ? `<b class="warn">oma arvo</b>${x.meas ? ` · mitattu ${x.f(x.meas)}` : ''}${ed ? ` <button type="button" class="ghost" data-val="free" data-num="${esc(num)}" data-k="${x.k}" style="min-height:26px;padding:1px 8px;font-size:12px">Käytä mitattua</button>` : ''}` : x.use === 'meas' ? `mitattu${both ? ` (suunnitelma ${x.f(x.plan)})` : ''}` : 'suunnitelmasta'}</span>` });
+        return `<span style="white-space:${x.own ? 'normal' : 'nowrap'}">${x.t} <b>${x.f(u)}</b> ${x.own ? `<b class="warn">oma arvo</b>${x.meas ? ` · mitattu ${x.f(x.meas)}` : ''}${ed ? ` <button type="button" class="ghost" data-val="free" data-num="${esc(num)}" data-k="${x.k}" style="min-height:26px;padding:1px 8px;font-size:12px">Käytä mitattua</button>` : ''}` : x.use === 'meas' ? `mitattu${both ? ` (suunnitelma ${x.f(x.plan)})` : ''}` : 'suunnitelmasta'}</span>` });
       return V.length ? `<div class="mute" style="font-size:13px;margin-top:2px;display:flex;flex-wrap:wrap;gap:2px 14px">${V.join('')}</div>` : '';
     }
     /* Turva-autopitti: montako pittiä maaliin, jos pitataan nyt (täysi tankki) tai jatketaan nykyisellä bensalla. */
@@ -429,31 +429,42 @@
     function optShort(num) {
       optLine(num); const d = OPTD[num], L = St().cars[num]?.laps || 0; if (!d) return ''; if (!d.Ls.length) return 'optimi: ei pittejä';
       const o = L + d.first, n = nextPit(num), pl = n && !(n.finish && n.fuel == null) ? n.lap : null, np = buildPlan(num).rows.filter(x => !x.past && !x.isLast).length;
-      return `optimi: pitti krs ${o}${pl != null && pl !== o ? ` (suunnitelma ${pl})` : ''}, ${d.Ls.length} ${d.Ls.length === 1 ? 'pitti' : 'pittiä'}${np !== d.Ls.length ? ` (suunnitelma ${np})` : ''}`;
+      return `optimi: pitti krs ${o}${pl != null && pl !== o ? ` (suunnitelma ${pl})` : ''}, ${d.Ls.length} ${d.Ls.length === 1 ? 'pitti' : 'pittiä'}${np !== d.Ls.length ? ` (suunnitelma ${np})` : ''}${(s => s ? `, säästö enintään ${Sorsa.dec(s, 1)} %` : '')(optSave(d, carP(num), St().cars[num]?.fuel || 0))}`;
     }
     /* Optimi maaliin (dynaaminen ohjelmointi) nykytilasta: pittien ajoitus ja renkaat. Rengasraja ja pakolliset pitit samat kuin Plannerissa. */
     const OPTC = {};
+    /* Bensansäästön hinta ja tankin paino samoista arvoista kuin Plannerissa (auton profiili, muuten automalli). Ilman hintaa säästöä ei käytetä. */
+    function saveProf(num) {
+      const q = St().config?.planner?.[num] || {}, v = q.v || modelProf(num).p || {}, n = k => { const x = parseFloat(String(v[k] ?? '').replace(',', '.')); return isFinite(x) && x > 0 ? x : 0 };
+      return { cl: n('clp'), cl2: n('cl2p') || n('clp'), fs: n('fsp'), on: n('clp') > 0 && q.F?.save !== false };
+    }
+    /* suurin säästö (%), jonka optimin stintit vaativat */
+    const optSave = (d, cp, fuel) => { let left = fuel, mx = 0; [...d.Ls, d.last].forEach((L, i) => { const st = i ? cp.tank : left, av = Math.max(0, st - cp.res); if (L * cp.fpl > av + 1e-6) mx = Math.max(mx, (1 - av / (L * cp.fpl)) * 100) }); return mx > 0.5 ? mx : 0 };
     function optLine(num) {
       const S = St(); if (!window.SorsaModels?.dpStints || !isRace() || preRace()) return ''; const c = S.cars[num] || {}, cp = carP(num), T = timing(num); if (c.fuel == null || !(cp.fpl > 0) || !(cp.tank > 0)) return '';
       const N = Math.ceil(Math.max(0, T.remain) / cp.lt); if (N < 1) return '';
       const tl = tyreLimit(num), mp = Math.max(0, mandPits(num) - pitsDone(num));
-      const key = `${wearK(num)}|${c.laps}|${Math.round(c.fuel * 2)}|${N}|${cp.tank}|${Math.round(cp.fpl * 100)}|${tl}|${mp}`; if (OPTC[num]?.key === key) return OPTC[num].html;
+      const key = `${wearK(num)}|${c.laps}|${Math.round(c.fuel * 2)}|${N}|${cp.tank}|${Math.round(cp.fpl * 100)}|${tl}|${mp}|${JSON.stringify(saveProf(num))}`; if (OPTC[num]?.key === key) return OPTC[num].html;
       const { model } = fitWear(num), rate = Math.max(0, ...CORN.map(k => model[k]?.a0 || 0));
       const rem = remNowOf(num, model), remNow = Math.min(...CORN.map(k => rem[k]));
       const memo = new Map(), pc = (lit, t) => { const k = lit.toFixed(2) + '|' + (+t); let v = memo.get(k); if (v == null) { v = pitTime(num, lit, t); memo.set(k, v) } return v };
       const d = optCalc(num, { N, cp, c, tl, mp, model, rate, rem, remNow, pc }); OPTD[num] = d;
       const html = !d ? '' : !d.Ls.length ? `<div class="mute" style="font-size:13px">Optimi maaliin: ei pittejä</div>` :
-        `<div class="mute" style="font-size:13px">Optimi maaliin: pitti krs <b>${(c.laps || 0) + d.first}</b> (${d.first} krs päästä), ${d.Ls.length} ${d.Ls.length === 1 ? 'pitti' : 'pittiä'}, stintit ${[...d.Ls, d.last].join(' + ')}${d.ms.some(Boolean) ? ` · renkaat: ${d.ms.map((m, i) => m ? `pitti ${i + 1} ${tyName(m)}` : null).filter(Boolean).join(', ')}` : ''}</div>`;
+        `<div class="mute" style="font-size:13px">Optimi maaliin: pitti krs <b>${(c.laps || 0) + d.first}</b> (${d.first} krs päästä), ${d.Ls.length} ${d.Ls.length === 1 ? 'pitti' : 'pittiä'}, stintit ${[...d.Ls, d.last].join(' + ')}${(s => s ? `, vaatii säästöä enintään ${Sorsa.dec(s, 1)} %` : '')(optSave(d, cp, c.fuel))}${d.ms.some(Boolean) ? ` · renkaat: ${d.ms.map((m, i) => m ? `pitti ${i + 1} ${tyName(m)}` : null).filter(Boolean).join(', ')}` : ''}</div>`;
       OPTC[num] = { key, html }; return html;
     }
     function optCalc(num, { N, cp, c, tl, mp, model, rate, rem, remNow, pc }) {
       const fs = Sorsa.mandatoryStop(R(), ruleCls(num)), K = wearK(num), rv = CORN.map(k => model[k]?.a0 || 0), rm = rv.reduce((a, b) => a + b, 0) / 4;
-      const d = SorsaModels.dpStints({ N, fpl: cp.fpl, tank: cp.tank, res: 0, mp, fs: Sorsa.mandatoryStop(R(), ruleCls(num)), fuel0: c.fuel, age0: rate > 0 ? Math.max(0, Math.round((100 - remNow) / rate)) : 0,
-        pitCost: pc, tyreOk: (a, L) => !(rate > 0) || 100 - rate * (a + L) >= tl, tyreCost: K > 0 ? (a, L) => K * rm * (a * L + L * L / 2) : null });
+      const sp = saveProf(num), f = cp.fpl, slow = x => (x <= 0 ? 0 : x <= 1 ? sp.cl * x : sp.cl + sp.cl2 * (x - 1)) * cp.lt / 100, wpl = sp.fs / 100 * cp.lt / cp.tank;
+      /* tankin paino ja säästökierrosten hinta, sama kaava kuin Plannerissa */
+      const fuelCost = (st, L) => { const av = Math.max(0, st - cp.res) / f, rate = L > av ? Math.max(0, st - cp.res) / L : f; let x = 0; for (let j = 0; j < L; j++) x += Math.max(0, st - (j + .5) * rate); return wpl * x + (L > av ? L * slow(L - av) : 0) };
+      const O = { N, fpl: f, tank: cp.tank, mp, fs, fuel0: c.fuel, age0: rate > 0 ? Math.max(0, Math.round((100 - remNow) / rate)) : 0,
+        pitCost: pc, tyreOk: (a, L) => !(rate > 0) || 100 - rate * (a + L) >= tl, tyreCost: K > 0 ? (a, L) => K * rm * (a * L + L * L / 2) : null };
+      const d = SorsaModels.dpStints({ ...O, res: cp.res, save: sp.on ? 0.85 : 1, fuelCost }) || SorsaModels.dpStints({ ...O, res: 0 });   // tankki melkein tyhjä: varabensa käyttöön
       /* mitkä renkaat: esim. vain vasemmat, kun oikeat kestävät pidempään */
       if (d && d.Ls.length && !fs && rate > 0) {
-        const solve = all => { let left = c.fuel - all[0] * cp.fpl; const lit = []; for (let i = 1; i < all.length; i++) { const l = Math.max(0, Math.min(cp.tank, all[i] * cp.fpl + cp.res) - Math.max(0, left)); lit.push(l); left = Math.max(0, left) + l - all[i] * cp.fpl }
-          return { all, ...SorsaModels.tyreMasks({ L: all, rem: CORN.map(k => rem[k]), rate: rv, tl, K, cost: (i, m) => pc(lit[i], m), ms: all.length === d.ms.length + 1 ? d.ms : null }) } };
+        const solve = all => { let left = c.fuel - all[0] * cp.fpl; const lit = []; let fc = fuelCost(c.fuel, all[0]); for (let i = 1; i < all.length; i++) { const l = Math.max(0, Math.min(cp.tank, all[i] * cp.fpl + cp.res) - Math.max(0, left)); lit.push(l); fc += fuelCost(Math.max(0, left) + l, all[i]); left = Math.max(0, left) + l - all[i] * cp.fpl }
+          const T = SorsaModels.tyreMasks({ L: all, rem: CORN.map(k => rem[k]), rate: rv, tl, K, cost: (i, m) => pc(lit[i], m), ms: all.length === d.ms.length + 1 ? d.ms : null }); return { all, ...T, cost: T.cost + fc } };
         /* stinttien pituudet: optimi neljän renkaan vaihdoilla ja täydet tankit, kumpi on renkaittain nopeampi */
         const full = [Math.min(N, Math.max(1, Math.floor(c.fuel / cp.fpl + 1e-9)))]; let nl = N - full[0]; while (nl > 0) { const l = Math.min(cp.sl, nl); full.push(l); nl -= l }
         const C = [solve([...d.Ls, d.last])]; if (full.length > 1 && full.length - 1 >= mp) C.push(solve(full));

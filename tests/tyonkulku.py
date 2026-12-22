@@ -378,7 +378,7 @@ async def j6(b):
     check(abs(dv['Teemu A']['lap'] - 480) < 3 and abs(dv['Ville B']['fpl'] - 16) < 0.2 and abs(V['fpl'] - 15.5) < 0.35, 'J6: kuskien keskiarvo, ei yhden kuskin', str(dv) + str(V['fpl']))
     check(V.get('wear') and abs(V['wear']['rate'][0] - 4) < 0.6 and V.get('slow') and 0.2 < V['slow']['perLap'] < 1.0 and V.get('save') and V.get('loss') and V['loss'] > 10, 'J6: kuluma, renkaan hidastus ja säästön hinta saman kuskin peräkkäisistä ajoista', str({k: V.get(k) for k in ('wear', 'slow', 'save', 'loss', 'rate', 'tt')}))
     t = await fr.inner_text('#runBox'); check('Muuttuu:' in t and '→' in t and 'arvio, lyhyt ajo' in t, 'J6: vanha → uusi ja lyhyen ajon merkintä', t[:300])
-    b0 = json.dumps(cfg_of(K), sort_keys=True); await fr.evaluate("()=>document.getElementById('runUse').click()"); await A.wait_for_timeout(900)
+    b0 = json.dumps(cfg_of(K), sort_keys=True); await fr.evaluate("()=>{$('runUse').click();if(RUNC)$('runUse').click()}"); await A.wait_for_timeout(900)
     v = await fr.evaluate("()=>[V('f'),srcOf('f').k,VDIRTY]"); check(json.dumps(cfg_of(K), sort_keys=True) == b0 and v[1] == 'mitattu' and v[2] and abs(float(v[0]) - V['fpl']) < 0.02, 'J6: käyttö täyttää luonnoksen, ei kisaa', str(v))
     await fr.evaluate("()=>document.getElementById('runModel').click()"); await A.wait_for_timeout(1200); c2 = cfg_of(K); mk = [k for k in c2['models'] if 'mclaren' in k][0]
     check(json.dumps(c2['models']) != m0 and abs(c2['models'][mk]['fpl'] - V['fpl']) < 0.01 and c2['models'][mk].get('p', {}).get('tslp') and c2['cars'] == c['cars'], 'J6: yksi hyväksyntä päivittää automallin, autot ennallaan', str(c2['models'][mk])[:300])
@@ -406,6 +406,39 @@ async def j7(b):
         D = await show(b, f'driver/?auto=354#k={K}', w, h, True); ov = await D.evaluate("()=>[document.documentElement.scrollWidth<=innerWidth,[...document.querySelectorAll('#main>.t')].every(e=>e.scrollHeight<=e.clientHeight+2)]"); check(all(ov), f'J7: harjoitusnäkymä mahtuu {w}×{h}', str(ov)); await D.context.close()
 
 
+async def j8(b):
+    # Laske loppu uudelleen: säästö kuten Plannerissa ja vanha → uusi ennen vahvistusta
+    K = 'tk-j8-a1b2c3d4e5'; d = rt24.rt24(6.3); prof = {'v': {'clp': '0.500', 'cl2p': '0.700', 'fsp': '0.70', 'res': '0.3'}, 'F': {'save': True}}
+    for n in ('12', '14'):
+        d['config']['cars'][n].update(lap=493.5, fpl=15.7, tank=108.9, res=0.3, rate=1.85, tt=5, loss=50)
+    d['config']['planner'] = {'12': prof}; put(K, d); A = await show(b, f'?view=plan#k={K}')
+    s = await A.evaluate("()=>[PL.reoptPlan('12').stints,PL.reoptPlan('14').stints,document.querySelector('[data-reopt=\"12\"]').parentElement.innerText]")
+    check(max(s[0][8:]) >= 7 and max(s[1][8:]) <= 6 and len(s[0]) < len(s[1]) and 'säästö enintään' in s[2], 'J8: optimi säästää bensaa vain, kun säästön hinta tiedetään', str(s)[:400])
+    await A.click('[data-reopt="12"]'); await A.wait_for_timeout(300); t = await A.inner_text('.cfn')
+    check('pittejä jäljellä' in t and '→' in t and 'maali' in t and 'rengasvaihtoja' in t and not (cfg_of(K).get('plan') or {}).get('cars', {}).get('12', {}).get('stints'), 'J8: vanha ja uusi ennen vahvistusta', t[:300])
+    await A.wait_for_timeout(7000); check(await A.is_visible('.cfn'), 'J8: vertailun ehtii lukea')
+    await A.click('[data-reopt="12"]'); await A.wait_for_timeout(1200); check(cfg_of(K)['plan']['cars']['12']['stints'] == s[0], 'J8: vahvistus tallentaa saman optimin', str(cfg_of(K)['plan']['cars']['12']['stints'])); check(not A.errs, 'J8: ei JS-virheitä (Pitwall)', '; '.join(A.errs[:2]))
+    # oma arvo: Käytä mitattua auton kortissa
+    c = cfg_of(K)['cars']['12']; req('PATCH', f'/e/{K}/d/config/cars/12', {'fpl': 16.8, 'own': {**(c.get('own') or {}), 'fpl': time.time()}}); await A.goto(e2e.SITE + f'/?view=kisa#k={K}'); await A.reload(); await A.wait_for_timeout(3000)
+    q = await A.query_selector('#cars [data-val="free"][data-num="12"]'); check(q is not None and '16,80' in await A.inner_text('#cars'), 'J8: Käytä mitattua auton kortissa')
+    if q:
+        await q.click(); await A.wait_for_timeout(1200); check(not (cfg_of(K)['cars']['12'].get('own') or {}).get('fpl') and not await A.query_selector('#cars [data-val="free"][data-num="12"]'), 'J8: oma arvo vapautuu kortista')
+    await A.context.close()
+    # yli 30 % muutos: Planner vahvistaa, Driver sanoo tarkista; kuskikysymyksessä omat ensin
+    K = 'tk-j8b-a1b2c3d4e5'; c = rt24.rt24(0.1)['config']; tr = json.load(open(os.path.join(ROOT, 'templates', 'rt24h.json'), encoding='utf-8'))['track']; now = time.time(); W = lambda v: dict(zip(('LF', 'RF', 'LR', 'RR'), v)); C4 = ['LF', 'RF', 'LR', 'RR']
+    mk = next(iter(c['models'])); c['models'][mk].update(rate=1.85, tt=5, lap=493.5, fpl=15.7)
+    base = {'v': '3.24', 'm': 'RIG-1', 'car': 'McLaren 720S GT3 EVO', 'num': '12', 'user': 'LAN-tili', 'tid': 252, 'st': 'Offline Testing', 'sub': 1, 'sn': 0, 'tank': 110, 'w0': W([100] * 4), 'age0': W([0] * 4)}
+    r1 = {**base, 'ts': int(now - 3000), 'te': int(now - 900), 'f0': 100, 'laps': [[560, None, 1, 1], [493, 15.7, 0, 1], [494, 15.6, 0, 1], [493, 15.8, 0, 1]], 'f1': 37, 'end': 'pit', 'w1': W([84, 88, 86, 92]), 'wsrc': 'pit', 'used': W([16, 12, 14, 8]), 'wd': W([4] * 4), 'dist': 4.0, 'pit': {'stall': 160, 'add': 70, 'ft': 140, 'act': 160, 'ch': C4, 'lane': 195}}
+    r2 = {**base, 'user': 'Toinen tili', 'ts': int(now - 700), 'te': int(now), 'f0': 107, 'prev': 'RIG-1-1', 'chg': C4, 'laps': [[700, None, 1, 1], [493, 15.7, 0, 1]]}
+    put(K, {'config': {**c, 'name': 'J8', 'track': tr}, 'session': {'ts': now, 'type': 'Offline Testing', 'tid': 252, 'sn': 0, 'state': 4}, 'runs': {'RIG-1-1': r1, 'RIG-1-2': r2}, 'runw': {'RIG-1-1': {'d': 'Teemu A'}}, 'bridges': {'RIG-1': {'v': '3.24', 'ts': now, 'car': '12', 'user': 'LAN-tili', 'driving': True, 'ir': True}}})
+    D = await show(b, f'driver/?auto=12#k={K}', 1200, 800); t = await D.inner_text('#whoBtns'); check('Teemu A' in t and 'Anna G' not in t and 'Muut kuskit (7)' in t, 'J8: kuskikysymyksessä vain auton omat kuskit', t[:200])
+    await D.click('[data-whoall]'); await D.wait_for_timeout(300); check('#105' in await D.inner_text('#whoBtns'), 'J8: muut kuskit autoittain napin takana'); await D.click('[data-who="Teemu A"]'); await D.wait_for_timeout(700)
+    t = await D.inner_text('#main'); check('⚠ Tankkaus ja renkaat' in t and 'tarkista: automallissa 1,85 l/s' in t and '✓ Vauhti ja kulutus' in t, 'J8: selvästi poikkeava mittaus: tarkista', t[-500:]); check(not D.errs, 'J8: ei JS-virheitä (Driver)', '; '.join(D.errs[:2])); await D.context.close()
+    A = await show(b, f'?view=plan&auto=12#k={K}'); fr = await tac_frame(A); await fr.evaluate("()=>showTab('testi')"); await A.wait_for_timeout(700); r0 = await fr.evaluate("()=>V('rate')")
+    await fr.evaluate("()=>$('runUse').click()"); await A.wait_for_timeout(300); x = await fr.evaluate("()=>[V('rate'),$('runBox').innerText]"); check(x[0] == r0 and 'Yli 30 % muutos: tankkausnopeus' in x[1] and 'Vahvista: käytä' in x[1], 'J8: yli 30 % muutos kysyy vahvistuksen', str(x)[:400])
+    await fr.evaluate("()=>$('runUse').click()"); await A.wait_for_timeout(300); check(await fr.evaluate("()=>V('rate')") == '0.50', 'J8: vahvistettu arvo käyttöön'); check(not A.errs, 'J8: ei JS-virheitä (Planner)', '; '.join(A.errs[:2])); await A.context.close()
+
+
 # synteettinen .ibt: ulostulo, 1 täysi kierros 480 s, varikolle, kuluma päivittyy ruudussa
 IBT_JS = """async()=>{const V=[['SessionTime',5],['LapDistPct',4],['FuelLevel',4],['OnPitRoad',1],['Speed',4],['IsOnTrack',1],['Lap',2],...['LF','RF','LR','RR'].flatMap(c=>['L','M','R'].map(s=>[c+'wear'+s,4]))],SZ={1:1,2:4,4:4,5:8};let off=0;const vars=V.map(([n,t])=>{const o=off;off+=SZ[t];return{n,t,o}}),L=off,
  rows=[];let t=0,p=0.05,f=100;const D=1/480;for(;p<2.4;t+=0.25,p+=D*0.25){f-=15*D*0.25;const pit=p>2.3;rows.push([t,p%1,f,pit?1:0,pit&&p>2.35?0:50,1,Math.floor(p)+1,...[4,3,3.5,2].flatMap(w=>Array(3).fill(pit&&p>2.37?1-w*2.3/100:1))])}
@@ -429,6 +462,6 @@ async def main():
     sys.exit(1 if e2e.FAILS else 0)
 
 
-OSAT = {'nakyvyys': nakyvyys, 'j1': j1, 'j2': j2, 'j3': j3, 'j4': j4, 'j5': j5, 'j6': j6, 'j7': j7}
+OSAT = {'nakyvyys': nakyvyys, 'j1': j1, 'j2': j2, 'j3': j3, 'j4': j4, 'j5': j5, 'j6': j6, 'j7': j7, 'j8': j8}
 if __name__ == '__main__':
     asyncio.run(main())

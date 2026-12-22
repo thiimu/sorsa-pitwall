@@ -109,7 +109,7 @@ table.uni{border-collapse:separate;border-spacing:0;font-size:13.5px;width:100%;
 .pcar h4{margin:10px 0 6px;font:600 17px "Barlow Condensed",sans-serif}
 .pcard{border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:0 0 6px;display:grid;gap:4px}
 .pcard.past{opacity:.55}.pcard.cur{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}.pcard.warn{border-color:var(--bad)}
-.pcard .pc-h{display:flex;gap:10px;align-items:center;font-size:14px}.pcard .pc-h .pc-r{margin-left:auto}
+.pcard{min-width:0;grid-template-columns:minmax(0,1fr)}.pcard .pc-h{display:flex;gap:8px;align-items:center;font-size:14px;min-width:0}.pcard .pc-h .pc-r{flex:0 0 auto}.pcard .pc-h>*{min-width:0}.pcard .pc-h .pc-r{margin-left:auto}
 .pcard .pc-d,.pcard .pc-s{display:flex;gap:8px;align-items:center;font-size:13px}.pcard .pc-s .mute{min-width:3.2em}
 .pcard .man{box-shadow:inset 4px 0 var(--warn);padding-left:6px}
 .pcard select.pc{appearance:none;-webkit-appearance:none;border:0;border-radius:4px;min-height:34px;padding:0 8px;font-size:14px;font-weight:600;color:#111;flex:1}

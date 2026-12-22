@@ -7,11 +7,11 @@
 <title>Sorsa Driver</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.33">
-<script src="../core/sorsa-core.js?v=3.33"></script>
-<script src="../core/sorsa-models.js?v=3.33"></script>
-<script src="../core/sorsa-runs.js?v=3.33"></script>
-<script src="../core/sorsa-plan.js?v=3.33"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.34">
+<script src="../core/sorsa-core.js?v=3.34"></script>
+<script src="../core/sorsa-models.js?v=3.34"></script>
+<script src="../core/sorsa-runs.js?v=3.34"></script>
+<script src="../core/sorsa-plan.js?v=3.34"></script>
 <style>
 /* Kuskin näyttö rigin vieressä: iso, rauhallinen, vain olennainen. Värit vain kun jotain pitää tehdä. */
 html,body{height:100%}
@@ -227,14 +227,21 @@ function recRuns(){if(!window.SorsaRuns||!S.runs)return[];const now=Sorsa.now();
 function myRun(){const L=recRuns(),C=L.filter(r=>String(r.num)===String(car));return (WMK&&C.find(r=>r.m===WMK))||C[0]||(WMK&&L.find(r=>r.m===WMK))||null}
 /* sama autonumero kahdella koneella (Test Drive): kysytään kerran, kumpi on tämä */
 function twoRigs(){const m=[...new Set(recRuns().filter(r=>String(r.num)===String(car)&&!r.end).map(r=>r.m))];return m.length>1&&!m.includes(WMK)?m:null}
-function whoUI(){const el=$('whoDlg');if(!el)return;const r=prac()&&Sorsa.KEY?myRun():null,two=r?twoRigs():null,ds=r?[...new Set([...(S.config?.cars?.[car]?.drivers||[]),...SorsaRuns.roster(S)])]:[],show=!!(r&&(two||ds.length&&(WHOASK||!r.d&&S.runw?.[r.id]?.d!=='')));
+function whoUI(){const el=$('whoDlg');if(!el)return;const r=prac()&&Sorsa.KEY?myRun():null,two=r?twoRigs():null,all=r?SorsaRuns.roster(S):[],mineD=r?[...new Set([...(S.config?.cars?.[car]?.drivers||[]),...SorsaRuns.list(S).filter(q=>q.m===r.m&&q.d&&(!S.config?.cars?.[car]||q.d===r.d)).map(q=>q.d)])].filter(Boolean):[],ds=r?[...new Set([...mineD,...all])]:[],show=!!(r&&(two||ds.length&&(WHOASK||!r.d&&S.runw?.[r.id]?.d!=='')));
   el.hidden=!show;if(!show)return;const h2=el.querySelector('h2,h3,b,p');if(h2){h2.dataset.t=h2.dataset.t||h2.textContent;h2.textContent=two?`Autoa #${car} ajaa kaksi konetta. Kumpi on tämä?`:h2.dataset.t}
-  if(two){setH($('whoBtns'),two.map(m=>`<button type="button" data-rig="${esc(m)}">${esc(m)}</button>`).join(''));return}el.dataset.id=r.id;setH($('whoBtns'),ds.map(d=>`<button type="button" data-who="${esc(d)}" class="${d===r.d?'cur':''}">${esc(d)}</button>`).join('')+'<button type="button" data-who="">Ei tiedossa</button>')}
-let WHOASK=false;
+  if(two){setH($('whoBtns'),two.map(m=>`<button type="button" data-rig="${esc(m)}">${esc(m)}</button>`).join(''));return}el.dataset.id=r.id;
+  /* auton omat kuskit (tai tällä koneella ajaneet) ensin, muut napin takana; tuntematon autonumero: kuskit autoittain */
+  const bt=d=>`<button type="button" data-who="${esc(d)}" class="${d===r.d?'cur':''}">${esc(d)}</button>`,rest=ds.filter(d=>!mineD.includes(d)),open=WHOALL||!mineD.length,cr=Object.entries(S.config?.cars||{}).map(([n,q])=>[n,(q.drivers||[]).filter(d=>rest.includes(d))]).filter(([,L])=>L.length),oth=rest.filter(d=>!cr.some(([,L])=>L.includes(d)));
+  setH($('whoBtns'),mineD.map(bt).join('')+(rest.length&&!open?`<button type="button" class="ghost" data-whoall>Muut kuskit (${rest.length})</button>`:'')+'<button type="button" data-who="">Ei tiedossa</button>'+(open?[...cr.map(([n,L])=>[`#${esc(n)}`,L]),...(oth.length?[['Muut',oth]]:[])].map(([t,L])=>`<div style="flex-basis:100%;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center"><span class="mute">${t}</span>${L.map(bt).join('')}</div>`).join(''):''))}
+let WHOASK=false,WHOALL=false;
+document.addEventListener('click',e=>{if(!e.target.closest('[data-whoall]'))return;WHOALL=true;whoUI()});
 /* Harjoitus: mitä on mitattu, mitä puuttuu ja mitä seuraavassa pitissä tehdään. Luvut samoista ajoista kuin Plannerin Testiajo-välilehti. */
 function practiceUI(me,c,x){const r=myRun();if(!r||!window.SorsaRuns)return false;const now=Sorsa.now(),tid=S.config?.track?.tid||r.tid,V=SorsaRuns.values(S,{tid,mk:r.mk}),D=Sorsa.dec,live=now-(r.te||r.ts)<r.te-r.ts+900,run=!r.end,long=(r.lap||V.lap||c.estLap||0)>300,mine=r.d&&V.drivers[r.d];
   const old=mine?SorsaRuns.values({...S,runs:Object.fromEntries(Object.entries(S.runs||{}).filter(([id])=>id!==r.id))},{tid,mk:r.mk}).drivers[r.d]:null;
   const got=[['Vauhti ja kulutus',!!mine&&!!mine.fpl,mine?`${Sorsa.lap(mine.lap)}${mine.fpl?' · '+D(mine.fpl,2)+' l/krs':''}`:`${r.good.length}/${SorsaRuns.MIN} krs`],['Pit lane loss',!!V.loss,V.loss?D(V.loss,0)+' s':''],['Tankkaus ja renkaat',!!(V.rate&&V.tt),[V.rate?D(V.rate,2)+' l/s':'',V.tt?D(V.tt,1)+' s/rengas':''].filter(Boolean).join(' · ')],['Kuluma',!!V.wear,V.wear?`${D(Math.max(...V.wear.rate),1)} %/krs${V.wear.short?' (arvio, lyhyt ajo)':''}`:''],['Renkaan hidastus',!!V.slow,V.slow?D(V.slow.perLap,2)+' s/krs':''],['Säästön hinta',!!V.save,V.save?D(V.save.price,2)+' % aikaa / % bensaa':'']];
+  /* poikkeaako mittaus selvästi automallin arvosta (vauhti ja kulutus yli 10 %, muut yli 30 %): tarkista, älä kuittaa */
+  const M=S.config?.models?.[r.mk]||{},mp=M.p||{},pn=k=>{const v=parseFloat(String(mp[k]??'').replace(',','.'));return isFinite(v)&&v>0?v:null},far=(v,ref,lim)=>v>0&&ref>0&&Math.abs(v/ref-1)>lim,W0=pn('wa0')&&pn('wp0')?(100-pn('wp0'))/pn('wa0'):null,wm=V.wear?V.wear.rate.reduce((a,b)=>a+b,0)/4:null;
+  const chk=[[mine&&far(mine.lap,M.lap,.1)&&Sorsa.lap(+M.lap),mine&&far(mine.fpl,M.fpl,.1)&&D(+M.fpl,2)+' l/krs'],[far(V.loss,M.loss,.3)&&D(+M.loss,0)+' s'],[far(V.rate,M.rate,.3)&&D(+M.rate,2)+' l/s',far(V.tt,M.tt,.3)&&D(+M.tt,1)+' s/rengas'],[far(wm,W0,.3)&&'ka '+D(W0,1)+' %/krs']].map(L=>L.filter(Boolean).join(' · '));
   const need=Math.max(0,SorsaRuns.MIN-((mine&&mine.n)||r.good.length)),left=need>0?`Aja vielä ${need} kierros${need===1?'':'ta'} kisavauhtia.`:'';
   const box=!V.loss||!(V.rate&&V.tt)?'Tankkaa täyteen ja vaihda 4 rengasta':!V.slow?'Tankkaa täyteen, ÄLÄ vaihda renkaita':!V.save?'Tankkaa täyteen':'Ei pakollista: kaikki on mitattu';
   const after=!V.loss||!(V.rate&&V.tt)?'Aja pitin jälkeen vähintään 1 täysi kierros.':!V.slow?'Aja sama määrä kierroksia samoilla renkailla.':!V.save?'Aja vuorotellen: tavallinen kierros, noin 10 % säästävä kierros, ja sama uudelleen.':!V.wear?'Lopeta ajo radalla (ESC) tai pittiin: kuluma luetaan silloin.':'Voit lopettaa tai hioa setuppia.';
@@ -249,10 +256,10 @@ function practiceUI(me,c,x){const r=myRun();if(!r||!window.SorsaRuns)return fals
   ${(g=>{const bst=x.best||(g.length?Math.min(...g):null),k3=x.avg||(g.length>=3?(g[g.length-1]+g[g.length-2]+g[g.length-3])/3:null),gp=(q,v)=>q?`#${esc(q.num)} ${v&&v.t!=null?Sorsa.dec(v.t,2)+' s':'–'}`:'–';
     return bst||x.pos?`<div class="t wide1"><div class="meas"><div><span>Paras</span><b>${bst?Sorsa.lap(bst):'–'}</b></div><div><span>Ka 3 krs</span><b>${k3?Sorsa.lap(k3):'–'}</b></div>${x.pos?`<div><span>Sija luokassa</span><b>${x.pos}/${x.n}</b></div><div><span>Edellä</span><b>${gp(x.a,x.ga)}</b></div><div><span>Takana</span><b>${gp(x.b,x.gb)}</b></div>`:''}</div></div>`:''})(r.good.map(l=>l[0]))}
   ${dev&&!asked?`<div class="t wide1"><h2>Poikkesi aiemmista ajoistasi</h2><div class="sub" style="font-size:1.2em">Tämä ajo ${Sorsa.lap(r.lap)}${r.fpl?', '+D(r.fpl,2)+' l/krs':''}, aiemmin ${Sorsa.lap(old.lap)}${old.fpl?', '+D(old.fpl,2)+' l/krs':''}. Oliko tämä kisavauhtia? <button type="button" class="ghost" data-pace="0" style="min-height:48px;padding:0 1.2em">Kyllä</button> <button type="button" class="ghost" data-pace="1" style="min-height:48px;padding:0 1.2em">Ei, jätä pois</button></div></div>`:''}
-  <div class="t wide1"><h2>Mitattu tälle automallille (${V.runs} ${V.runs===1?'ajo':'ajoa'}, ${V.laps} krs)</h2><div class="meas">${got.map(([t,ok,v])=>`<div class="${ok?'':'no'}"><span>${ok?'✓':'○'} ${t}</span><b>${esc(v||'puuttuu')}</b></div>`).join('')}</div>${V.old&&got.some(g=>!g[1])?`<div class="sub">${V.old} ${V.old===1?'ajo':'ajoa'} on kirjattu vanhalla Bridgellä: niistä ei saa tankkausta, renkaanvaihtoa eikä kulumaa. Päivitä Bridge versioon ${Sorsa.BRIDGE_VERSION}.</div>`:''}</div>`);return true}
+  <div class="t wide1"><h2>Mitattu tälle automallille (${V.runs} ${V.runs===1?'ajo':'ajoa'}, ${V.laps} krs)</h2><div class="meas">${got.map(([t,ok,v],i)=>`<div class="${ok?'':'no'}"><span>${ok?chk[i]?'⚠':'✓':'○'} ${t}</span><b>${esc(v||'puuttuu')}</b>${ok&&chk[i]?`<span class="warn">tarkista: automallissa ${esc(chk[i])}</span>`:''}</div>`).join('')}</div>${V.old&&got.some(g=>!g[1])?`<div class="sub">${V.old} ${V.old===1?'ajo':'ajoa'} on kirjattu vanhalla Bridgellä: niistä ei saa tankkausta, renkaanvaihtoa eikä kulumaa. Päivitä Bridge versioon ${Sorsa.BRIDGE_VERSION}.</div>`:''}</div>`);return true}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-pace]');if(!b)return;const r=myRun();if(!r)return;const v=+b.dataset.pace;S.runw={...(S.runw||{}),[r.id]:{...(S.runw?.[r.id]||{}),x:v}};render();try{await Sorsa.patch('runw/'+r.id,{x:v})}catch(x){}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rig]');if(!b)return;WMK=b.dataset.rig;try{localStorage.setItem('sorsa-kuski-kone',WMK)}catch(x){}render()});
-document.addEventListener('click',async e=>{if(e.target.closest('#whoChg')){WHOASK=true;whoUI();return}const b=e.target.closest('[data-who]');if(!b)return;const id=$('whoDlg').dataset.id;WHOASK=false;S.runw={...(S.runw||{}),[id]:{...(S.runw?.[id]||{}),d:b.dataset.who}};render();try{await Sorsa.patch('runw/'+id,{d:b.dataset.who})}catch(x){}});
+document.addEventListener('click',async e=>{if(e.target.closest('#whoChg')){WHOASK=true;whoUI();return}const b=e.target.closest('[data-who]');if(!b)return;const id=$('whoDlg').dataset.id;WHOASK=WHOALL=false;S.runw={...(S.runw||{}),[id]:{...(S.runw?.[id]||{}),d:b.dataset.who}};render();try{await Sorsa.patch('runw/'+id,{d:b.dataset.who})}catch(x){}});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-nd]');if(!b||!car)return;
   const name=b.dataset.nd,c=S.cars?.[car]||{},me=(S.field?.rows||[]).find(r=>String(r.num)===car),lap=c.laps??me?.laps??0,sw=swaps(car);
   ND_DONE=car;$('nextDrv').hidden=true;
