@@ -129,7 +129,7 @@ async def main():
         ban = await pw.evaluate("()=>{const b=document.getElementById('pvBan');return b.hidden?'':b.innerText}")
         check(same([r['laps'] for r in pv], tac['st']) and tac['name'] in ban and await pw.evaluate("()=>!!document.querySelector('#plans .pvplan')"), 'A valittu taktiikka näkyy stint planissa esikatseluna', f"{[r['laps'] for r in pv]} vs {tac['st']} / {ban[:60]}")
         check('muutettu' not in await pl.inner_text('#activeTac'), 'A avattaessa ei väitetä auton arvoja muutetuiksi')
-        check(await pw.evaluate("()=>!document.querySelector('#plans input.lapin,#plans select[data-f]')"), 'A esikatselu ei ole muokattavissa (vain käytössä oleva suunnitelma)')
+        check(await pw.evaluate("()=>!!document.querySelector('#plans .pvplan input.lapin')&&!document.querySelector('#plans [data-reopt]')"), 'A esikatselu on muokattavissa (3.28), Laske loppu uudelleen vain käytössä olevassa')
         lk = await pl.evaluate("()=>['race','clock','mp','fsr','inc','cn3'].filter(id=>!$(id).disabled)")
         req('PATCH', f'/e/{K}/d/config', {'startReal': '12:30'}); await pw.wait_for_timeout(800)
         st1 = (await pw.evaluate("()=>[...document.querySelectorAll('#plans table.uni tbody tr td:nth-child(5)')].map(t=>t.innerText)"))[:1]
@@ -504,7 +504,7 @@ async def main():
             pg = await b.new_page(viewport={'width': 1500, 'height': 1000}); ev = []
             pg.on('pageerror', lambda e, ev=ev: ev.append(str(e)[:200]))
             sep = '&' if '?' in path else '?'
-            await pg.goto(SITE + path + ('?view=kisa#k=' + K4)); pages[nm] = (pg, ev)
+            await pg.goto(SITE + path + ('?view=kisa' if nm == 'pw' else '') + '#k=' + K4); pages[nm] = (pg, ev)
         await pages['pw'][0].wait_for_timeout(2500)
         txt = lambda pg: pg.evaluate("()=>document.body.innerText")
         t0 = {nm: await txt(pg) for nm, (pg, ev) in pages.items()}
