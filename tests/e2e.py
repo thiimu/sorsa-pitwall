@@ -68,7 +68,7 @@ def race(key, tpl, extra=None):
 
 def ROWS(sel='#plans'):
     return """()=>[...document.querySelectorAll('SEL table.uni tbody tr')].map(r=>{const td=[...r.querySelectorAll('td')];if(!td.length)return null;
-  const b=td[6].querySelector('.rb'),sl=td[0].querySelector('select');return{d:(sl?(sl.value||sl.options[0].textContent):td[0].innerText).replace(' (auto)','').trim(),man:td[0].classList.contains('man'),
+  const b=td[6].querySelector('.rb'),sl=td[0].querySelector('select');return{d:(sl?(sl.value||sl.options[0].textContent):td[0].innerText).replace('↻ ','').trim(),man:td[0].classList.contains('man'),
   laps:td[3].querySelector('input')?+td[3].querySelector('input').value:parseInt(td[3].innerText),end:td[5].innerText.trim(),r:b?(b.dataset.on||(b.getAttribute('aria-pressed')==='true'?'1':'0'))==='1':false,last:/maali/.test(td[6].innerText)}}).filter(Boolean)""".replace('SEL', sel)
 
 
@@ -114,8 +114,8 @@ async def main():
         u = rd.url
         check('view=plan' in u and '/planner/' not in u and await rd.evaluate("()=>!document.getElementById('vPlan').hidden"), 'K Planner kisan linkillä avaa Pitwallin Stint plan -näkymän', u[-60:])
         await rd.close()
-        pw, e1 = await open_page(b, '#k=' + K)
-        await pw.click('[data-view="plan"]')
+        pw, e1 = await open_page(b, '?view=kisa#k=' + K)
+        await pw.click('#snav a[href*="view=plan"]')
         pl = await tac_frame(pw)
         check(pl is not None, 'K Taktiikka-paneeli (upotettu laskuri) latautuu Stint plan -näkymään')
         await pw.wait_for_timeout(1200)
@@ -189,7 +189,7 @@ async def main():
         # C: kuskivalinta Pitwallissa sidotaan kellonaikaan; uusi taktiikka säilyttää kuskin ja nollaa rengasvalinnat
         await pw.wait_for_timeout(900)
         opts = await pw.evaluate("()=>[...document.querySelector('#plans select[data-f=\"d\"][data-n=\"3\"]').options].map(o=>o.text)")
-        who = [o for o in opts[1:] if o != opts[0].replace(' (auto)', '')][0]
+        who = [o for o in opts[1:] if o != opts[0].replace('↻ ', '')][0]
         await pw.select_option('#plans select[data-f="d"][data-n="3"]', index=opts.index(who, 1)); await pw.wait_for_timeout(500)
         await pw.select_option('#plans select.rb[data-n="1"]', '5'); await pw.wait_for_timeout(600)
         ov = req('GET', f'/e/{K}/d/config/plan/cars/125/over') or {}
@@ -265,12 +265,12 @@ async def main():
         check('täydet tankit' in at and 'valittu taktiikka on käytössä' not in at, 'M auton vaihdon jälkeen käytössä oleva -tila on uuden auton', at[:90])
         await pl.evaluate("()=>{$('xferCar').value='125';loadCar('125')}"); await pw.wait_for_timeout(800)
         req('PUT', f'/e/{K}/d/config/cars/126', None); await pw.wait_for_timeout(500)
-        await pw.click('[data-view="help"]'); await pw.wait_for_timeout(300)
+        await pw.evaluate("()=>document.getElementById('helpBtn').click()"); await pw.wait_for_timeout(300)
         check(await pw.evaluate("()=>!document.getElementById('vHelp').hidden&&document.getElementById('vPlan').hidden&&/Asenna Bridge/.test(document.getElementById('vHelp').innerText)&&/view=ohje/.test(location.search)"), 'K Ohje-välilehti näyttää käyttöohjeen')
-        await pw.click('[data-view="plan"]'); await pw.wait_for_timeout(300)
+        await pw.click('#snav a[href*="view=plan"]'); await pw.wait_for_timeout(300)
         # F: puhelimessa stint plan kortteina, sivu ei leviä
-        ph, e4 = await open_page(b, '#k=' + K, 390, 844)
-        await ph.click('[data-view="plan"]'); await ph.wait_for_timeout(700)
+        ph, e4 = await open_page(b, '?view=kisa#k=' + K, 390, 844)
+        await ph.click('#snav a[href*="view=plan"]'); await ph.wait_for_timeout(700)
         m = await ph.evaluate("()=>({cards:document.querySelectorAll('#plans .pcards .pcard').length,vis:getComputedStyle(document.querySelector('#plans .pcards')).display,ov:document.documentElement.scrollWidth-innerWidth})")
         check(m['cards'] >= 8 and m['vis'] != 'none' and m['ov'] <= 1, 'F puhelimessa stint plan kortteina ilman sivuttaisvieritystä', json.dumps(m))
         await ph.close()
@@ -295,12 +295,12 @@ async def main():
         now = time.time()
         req('PATCH', f'/e/{K2}/d/session', {'ts': now})
         req('PATCH', f'/e/{K2}/d/cars/54', {'ts': now})
-        pw, e3 = await open_page(b, '#k=' + K2)
+        pw, e3 = await open_page(b, '?view=kisa#k=' + K2)
         cal = await pw.evaluate("()=>{const c=pitCal();return{n:c.n,src:c.src,rate:PL.carRate('54')}}")
         check(cal['n'] >= 2 and cal['rate'] != 2, 'E omat pitit yhdistyvät pysähdyksiin (tankkausnopeus mitataan)', json.dumps(cal))
         own = await pw.evaluate("()=>[...document.querySelectorAll('#pitSum tr.own')].map(r=>r.innerText).join(' / ')")
         check('54' in own and '~' not in own.split('54')[-1][:80], 'E oman auton tankkaus mitattuna, ei arvauksena', own[:120])
-        await pw.click('[data-view="plan"]'); await pw.wait_for_timeout(500)
+        await pw.click('#snav a[href*="view=plan"]'); await pw.wait_for_timeout(500)
         rows = await pw.evaluate(ROWS())
         fut = [r for r in rows if r['laps'] and not r['last']]
         check(rows and all(r['laps'] >= 3 for r in rows if not r['last']), 'E ei lyhyitä välistinttejä', str([r['laps'] for r in rows]))
@@ -318,7 +318,7 @@ async def main():
         rows2 = await pw.evaluate(ROWS())
         check(not await pw.evaluate("()=>[...document.querySelectorAll('#plans .warn')].some(e=>/suunnitelmassa/.test(e.innerText))"), 'M Laske loppu uudelleen poistaa poikkeamahuomautuksen')
         check(str(q.get('src', '')).startswith('Optimi loppukisaan') and len(q.get('stints') or []) >= 2 and len(rows2) >= 3, 'I Laske loppu uudelleen tallentaa optimin suunnitelmaksi', f"{q.get('src')} {q.get('stints')} / {[r['laps'] for r in rows2]}")
-        await pw.click('[data-view="race"]'); await pw.wait_for_timeout(300)
+        await pw.click('#snav a[href*="view=kisa"]'); await pw.wait_for_timeout(300)
         await pw.evaluate("()=>document.getElementById('repBtn').click()"); await pw.wait_for_timeout(500)
         rep = await pw.inner_text('#repBody')
         check('24,7' in rep or '24.7' in rep, 'E kisaraportissa pitin tankkaus', rep[-200:].replace('\n', ' '))
@@ -330,8 +330,8 @@ async def main():
             check(abs(ft['t0'] - exp0) < 0.02 and abs(ft['t1'] - exp1) < 0.02 and ft['res'] == 0.3, 'M fuel target suunniteltuun pittiin ja +1 (varabensa mukana)', json.dumps(ft))
         else:
             check(False, 'M fuel target suunniteltuun pittiin ja +1 (varabensa mukana)', 'ei tulosta')
-        check('Fuel target' in await pw.evaluate("()=>{document.querySelector('[data-view=race]')?.click();return document.body.innerText}"), 'M fuel target näkyy Pitwallin auton kortissa')
-        await pw.evaluate("()=>document.querySelector('[data-view=plan]').click()"); await pw.wait_for_timeout(300)
+        check('Fuel target' in await pw.evaluate("()=>{document.querySelector('#snav a[href*=\"view=kisa\"]')?.click();return document.body.innerText}"), 'M fuel target näkyy Pitwallin auton kortissa')
+        await pw.evaluate("()=>document.querySelector('#snav a[href*=view\\\\=plan]').click()"); await pw.wait_for_timeout(300)
         # ratin nappi: Bridge kirjoittaa ui/{auto}/page, Driver vaihtaa sivua (vain uusista painalluksista)
         dv, e5 = await open_page(b, 'driver/#k=' + K2)
         await dv.evaluate("()=>{const s=document.getElementById('car');if(s){s.value='54';s.dispatchEvent(new Event('change'))}}"); await dv.wait_for_timeout(1200)
@@ -349,17 +349,17 @@ async def main():
         sk = await b.new_page(viewport={'width': 1440, 'height': 900}); e6 = []
         sk.on('pageerror', lambda e: e6.append(str(e)[:200]))
         await sk.add_init_script("(()=>{const O=Date,off=600000;class D extends O{constructor(...a){if(a.length)super(...a);else super(O.now()+off)}static now(){return O.now()+off}};window.Date=D})()")
-        await sk.goto(SITE + '/#k=' + K2); await sk.wait_for_timeout(2000)
+        await sk.goto(SITE + '/?view=kisa#k=' + K2); await sk.wait_for_timeout(2000)
         for _ in range(4):
             req('PATCH', f'/e/{K2}/d/session', {'ts': time.time()}); await sk.wait_for_timeout(300)
-        await sk.evaluate("()=>document.querySelector('[data-view=plan]').click()"); await pw.evaluate("()=>document.querySelector('[data-view=plan]').click()"); await sk.wait_for_timeout(800)
+        await sk.evaluate("()=>document.querySelector('#snav a[href*=view\\\\=plan]').click()"); await pw.evaluate("()=>document.querySelector('#snav a[href*=view\\\\=plan]').click()"); await sk.wait_for_timeout(800)
         CUR = "()=>{const r=document.querySelector('#plans table.uni tbody td.cur')?.closest('tr');return r?r.innerText:''}"
         ta, tb = await pw.evaluate(CUR), await sk.evaluate(CUR)
         ma, mb = _re.search(r'irl (\d{1,2})\.(\d{2})', ta), _re.search(r'irl (\d{1,2})\.(\d{2})', tb)
         dm = abs((int(ma[1]) * 60 + int(ma[2])) - (int(mb[1]) * 60 + int(mb[2]))) % 1440 if ma and mb else 99
         check(min(dm, 1440 - dm) <= 1 and not e6, 'O irl-aika palvelimen ajasta (selaimen kello 10 min pielessä)', f'{ma and ma[0]} / {mb and mb[0]} {e6[:1]}')
         await sk.close()
-        await pw.evaluate("()=>document.querySelector('[data-view=race]').click()")
+        await pw.evaluate("()=>document.querySelector('#snav a[href*=view\\\\=kisa]').click()")
         # incident-raja: iRacingin "unlimited" (0) ei ohita Asetusten rajaa; palvelimen raja voittaa, kun se on luku
         req('PATCH', f'/e/{K2}/d/config/rules', {'incidentLimit': 50}); req('PATCH', f'/e/{K2}/d/session', {'incLim': 0, 'ts': time.time()}); req('PATCH', f'/e/{K2}/d/cars/54', {'inc': 45, 'ts': time.time()})
         await pw.wait_for_timeout(1000)
@@ -427,7 +427,7 @@ async def main():
         check(fx == ['0Henry,59Ville,121Henry', 'Henry', 'Ville'], 'S kuskinvaihdon kierros 0 korjataan kirjausajasta', str(fx))
         check(ms == [3, 28, 3, 28, 3, 28, 2], 'S pittilista täydennetään pysähdyksistä (pittimäärä ja edellinen stintti)', str(ms))
         # pittihistoria: kortissa avattava taulukko, kenttälistan klikkaus avaa auton historian, turva-auto + varikko kiinni
-        await pw.evaluate("()=>{document.querySelector('[data-view=race]').click()}"); await pw.wait_for_timeout(500)
+        await pw.evaluate("()=>{document.querySelector('#snav a[href*=\"view=kisa\"]').click()}"); await pw.wait_for_timeout(500)
         await pw.evaluate("()=>{const d=document.querySelector('details.phist');d.open=true}"); await pw.wait_for_timeout(500)
         nph = await pw.evaluate("()=>document.querySelectorAll('details.phist table.ph tbody tr').length")
         await pw.evaluate("()=>document.querySelector('#field tr[data-hist]').click()"); await pw.wait_for_timeout(400)
@@ -504,7 +504,7 @@ async def main():
             pg = await b.new_page(viewport={'width': 1500, 'height': 1000}); ev = []
             pg.on('pageerror', lambda e, ev=ev: ev.append(str(e)[:200]))
             sep = '&' if '?' in path else '?'
-            await pg.goto(SITE + path + ('#k=' + K4)); pages[nm] = (pg, ev)
+            await pg.goto(SITE + path + ('?view=kisa#k=' + K4)); pages[nm] = (pg, ev)
         await pages['pw'][0].wait_for_timeout(2500)
         txt = lambda pg: pg.evaluate("()=>document.body.innerText")
         t0 = {nm: await txt(pg) for nm, (pg, ev) in pages.items()}
@@ -548,7 +548,7 @@ async def main():
         pl = json.loads(urllib.request.urlopen(DB + f'/e/{K5}/d/pitlane.json').read() or b'null') or {}
         check('Vahvista' in armed and pl.get('open') is True and '#7' in (pl.get('by') or ''), 'W 3.18: kuski merkitsee varikon auki (vahvistus) ja merkintä tallentuu kenen tekemänä', f'{armed} → {pl}')
         pw5 = await b.new_page(viewport={'width': 1400, 'height': 900})
-        await pw5.goto(SITE + '/#k=' + K5); await pw5.wait_for_timeout(2500)
+        await pw5.goto(SITE + '/?view=kisa#k=' + K5); await pw5.wait_for_timeout(2500)
         st5 = await pw5.evaluate("()=>document.getElementById('plState').textContent+' | '+document.getElementById('scTxt').textContent")
         check('✓ Varikko auki' in st5 and 'Aino' in st5 and 'iRacing: varikko auki' in st5, 'W 3.18: Pitwall näyttää merkinnän (kuka) ja iRacingin oman tilan erikseen', st5)
         # ratin varikkonappi: Bridge kirjoittaa ui/7/pit → Driver merkitsee kiinni kerran

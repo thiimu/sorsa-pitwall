@@ -63,7 +63,7 @@ async def nakyvyys(b):
                 check(await pg.evaluate("()=>document.querySelectorAll('#telfig path').length>=11"), f'Näkyvyys: telemetriavertailu piirtyy testiin {w}')
             r = await pg.evaluate(AUD); check(not r, f'Näkyvyys: Coach {n} {w}', ' | '.join(r[:4]))
         check(not pg.errs, f'Näkyvyys: Coach ei JS-virheitä {w}', '; '.join(pg.errs[:2])); await pg.context.close()
-        for n, p in (('Pitwall IEC', f'#k={IEC}'), ('Pitwall RT24h', f'#k={KISA}'), ('Standings', f'standings/#k={IEC}')):
+        for n, p in (('Pitwall IEC', f'?view=kisa#k={IEC}'), ('Pitwall RT24h', f'?view=kisa#k={KISA}'), ('Standings', f'standings/#k={IEC}')):
             pg = await show(b, p, w, h, m); await pg.evaluate(OPEN); await pg.wait_for_timeout(400)
             r = await pg.evaluate(AUD); check(not r and not pg.errs, f'Näkyvyys: {n} {w}', ' | '.join(r[:4] + pg.errs[:1])); await pg.context.close()
 
@@ -73,7 +73,7 @@ async def j1(b):
     d = rt24.rt24(6.3); d['config']['cars']['12'].update(lap=495, fpl=15.7, tank=108.9, res=5, rate=1.85, tt=5, loss=50)
     d['config']['cars']['14'].update(lap=495, fpl=15.7, tank=108.9)
     d['config']['plan'] = {'cars': {'12': {'stints': [6] * 7 + [8] * 15, 'tyres': [True] * 22, 'src': 'Testi'}}}
-    K = 'tk-j1-a1b2c3d4e5'; put(K, d); pg = await show(b, f'#k={K}')
+    K = 'tk-j1-a1b2c3d4e5'; put(K, d); pg = await show(b, f'?view=kisa#k={K}')
     v = await pg.evaluate("()=>{const p=PL.nextPit('12'),f=PL.fuelTarget('12');return[p&&p.save,f&&f.t0,p&&p.lap,f&&f.lap]}")
     check(v[0] and v[2] == v[3] and abs(v[0] - v[1]) < 0.03, 'J1: sama säästötavoite stint planissa ja Fuel targetissa (varabensa mukana)', str(v))
     # ajoraja: 14:n kuski Esa E valittu käsin peräkkäin yli rajan → varoitus
@@ -172,14 +172,14 @@ async def j2(b):
     # vanha avoin sivu pyytää päivittämään
     ctx = await b.new_context(viewport={'width': 1200, 'height': 800}); pg = await ctx.new_page()
     await pg.route('**/*', lambda r: r.fulfill(status=200, content_type='application/json', body='{"v":"9.9"}') if 'version.json' in r.request.url else r.continue_() if r.request.url.startswith((e2e.SITE, e2e.DB)) else r.abort())
-    await pg.goto(e2e.SITE + f'/#k={K}'); await pg.wait_for_timeout(6000); check(await pg.evaluate("()=>!!document.getElementById('verNote')"), 'J2: vanha avoin sivu pyytää päivittämään'); await ctx.close()
+    await pg.goto(e2e.SITE + f'/?view=kisa#k={K}'); await pg.wait_for_timeout(6000); check(await pg.evaluate("()=>!!document.getElementById('verNote')"), 'J2: vanha avoin sivu pyytää päivittämään'); await ctx.close()
 
 
 async def j3(b):
     # säännöt 2, 3 ja 7: mitattu voittaa kisassa, viesti pysyy vastaukseen asti, oma arvo näkyy mitatun vieressä
     d = rt24.rt24(6.3); K = 'tk-j3-a1b2c3d4e5'; d['config']['cars']['12'].update(lap=490, fpl=18, tank=108.9, res=0.3, rate=1.85, tt=5, loss=50, to=0, sim=0)
     d['config']['plan'] = {'cars': {'12': {'stints': [6] * 24, 'tyres': [True] * 24, 'src': 'Testi'}}}; put(K, d)
-    A = await show(b, f'#k={K}'); B = await show(b, f'?view=plan&auto=12#k={K}')
+    A = await show(b, f'?view=kisa#k={K}'); B = await show(b, f'?view=plan&auto=12#k={K}')
     P = "()=>{const c=PL.carP('12');return[+c.fpl.toFixed(2),c.sl,PL.buildPlan('12').rows.filter(x=>!x.past&&!x.cur).slice(0,3).map(x=>x.laps)]}"
     v = await A.evaluate(P); m = await A.inner_text('#valMsg')
     check(v[0] == 15.7 and v[2] == [6, 6, 6], 'J3: kisassa mitattu kulutus voittaa, suunnitelman stintit eivät muutu', str(v))
@@ -215,6 +215,56 @@ async def j3(b):
     check('Automalli vaihtui (Porsche 911 GT3 R' in t, 'J3: automallin vaihto huomataan', t[:200]); await A.context.close()
 
 
+async def j4(b):
+    c0 = rt24.rt24(0.1)['config']; tr = json.load(open(os.path.join(ROOT, 'templates', 'rt24h.json'), encoding='utf-8'))['track']
+    # pelkkä kisalinkki: ennen kisaa Planner, kisassa Pitwall; oma valinta voittaa
+    K = 'tk-j4-a1b2c3d4e5'; put(K, {'config': {**c0, 'name': 'J4', 'track': tr}})
+    A = await show(b, f'#k={K}'); t = await A.inner_text('header.top .brand'); nav = await A.evaluate("()=>[...document.querySelectorAll('#snav a')].map(a=>a.textContent)")
+    check('PLANNER' in t and await A.is_visible('#vPlan') and nav == ['Planner', 'Pitwall', 'Coach', 'Standings', 'Driver'] and await A.evaluate("()=>!document.getElementById('views')&&!!document.querySelector('.navsep')"), 'J4: kisalinkki avaa ennen kisaa Plannerin, valikko työjärjestyksessä', t + str(nav))
+    R = await show(b, f'#k={KISA}'); check('PITWALL' in await R.inner_text('header.top .brand') and await R.is_visible('#vRace'), 'J4: kisassa linkki avaa Pitwallin'); await R.context.close()
+    R = await show(b, f'?view=kisa#k={K}'); check(await R.is_visible('#vRace'), 'J4: itse valittu näkymä voittaa')
+    await R.click('#snav a[href*="view=plan"]'); await R.wait_for_timeout(300); check(await R.is_visible('#vPlan') and 'view=plan' in R.url, 'J4: valikko vaihtaa näkymän ilman latausta'); await R.context.close()
+    # seuraava askel ja pohja radan mukaan
+    s = await A.inner_text('#planStat'); check('Seuraavaksi: Valitse taktiikka autolle #12' in s and '#105' in s and 'Lähtötarkastus' in s, 'J4: Seuraavaksi-rivi ja kolmen auton tila', s[:200])
+    fr = await tac_frame(A); v = await fr.evaluate("()=>[$('trk').value,V('tslp'),V('lap'),V('f'),srcOf('f').k,$('trkNote').textContent]"); check(v[0] == 'nc' and v[1] == '0.48' and v[3] == '15.7' and v[4] == 'malli' and 'radan mukaan' in v[5], 'J4: pohja tulee radasta, automallin arvot voittavat', str(v)[:260])
+    await A.click('#planStat [data-nxt^="car:12:"]'); await A.wait_for_timeout(1500); bn = await A.inner_text('#pvBan'); check('Nopein: 2' in bn and 'vaatii säästöä' in bn, 'J4: Avaa #12 näyttää nopeimman taktiikan esikatseluna', bn[:200])
+    check(await A.evaluate("()=>{const f=document.getElementById('tacFrame').contentDocument;return getComputedStyle(f.getElementById('tac').closest('section')).display==='none'}"), 'J4: pitit ja vertailu vasta napista')
+    # muokattava esikatselu: kolme autoa, muutokset vasta käyttöönotossa
+    b0 = json.dumps(cfg_of(K), sort_keys=True); L = "#plans input.lapin[data-num='12'][data-n='2']"
+    await A.evaluate("(q)=>{const e=document.querySelector(q);e.value=5;e.dispatchEvent(new Event('change',{bubbles:true}))}", L); await A.wait_for_timeout(500)
+    await A.select_option("#plans select.rb[data-num='12'] >> nth=2", '5'); await A.wait_for_timeout(400)
+    ds = "#plans select[data-f='d'][data-num='12'][data-n='4']"; await A.select_option(ds, 'Olli D'); await A.wait_for_timeout(900)
+    check(json.dumps(cfg_of(K), sort_keys=True) == b0 and 'muokattu käsin' in await A.inner_text('#pvBan') and await A.evaluate("()=>document.querySelectorAll('#plans .uhead>div').length") == 3, 'J4: esikatselu on muokattava eikä tallennu')
+    for _ in range(2):
+        if await A.is_visible('#pvBan [data-pv=apply]'):
+            await A.click('#pvBan [data-pv=apply]'); await A.wait_for_timeout(1300)
+    q = cfg_of(K)['plan']['cars']['12']; check(q['stints'][1] == 5 and q['tmask'][2] == 5 and any(o.get('d') == 'Olli D' for o in q['over'].values()) and 'muokattu käsin' in q['src'], 'J4: käyttöönotto tallentaa käsin tehdyt muutokset', str({k: q[k] for k in ('stints', 'tmask', 'over', 'src')})[:300])
+    await A.wait_for_timeout(600); s = await A.inner_text('#planStat'); check('#14' in s.split('\n')[0] and '✓ käytössä' in s, 'J4: seuraava auto vuorossa', s[:160])
+    # saman mallin auto saa kopion
+    fr = await tac_frame(A); await A.click('#planStat .cars3 [data-nxt="car:14"]'); await A.wait_for_timeout(2500); v = await fr.evaluate("()=>[curCar(),$('trkNote').textContent,V('f')]"); check(v[0] == '14' and 'Kopio auton #12' in v[1], 'J4: saman automallin auto saa kopion arvoista', str(v)[:200])
+    # lähtötarkastus ei estä ja kertoo puutteet
+    await A.evaluate("()=>document.querySelector('#planStat details').open=true"); t = await A.inner_text('#planStat .chk'); check(all(x in t for x in ('Säännöt', 'Pituus ja alku', 'Automalli', 'ajorajat', 'Bensansäästö', 'Arviot', 'Taktiikat', 'Äänet')) and 'Laita päälle' in t, 'J4: lähtötarkastus', t[:300])
+    g = await fr.evaluate("()=>{showTab('testi');return document.getElementById('gaL').innerText+document.getElementById('gaT').innerText}"); check('2 lentävää' in g and 'min' in g, 'J4: testiajo-ohje radan pituuden mukaan', g[:120])
+    check(not A.errs, 'J4: ei JS-virheitä', '; '.join(A.errs[:2])); await A.context.close()
+    # kisassa stint plan ylimpänä, Taktiikka kiinni, ajetut taitettu
+    R = await show(b, f'?view=plan#k={KISA}'); v = await R.evaluate("()=>[document.getElementById('plans').getBoundingClientRect().top<document.getElementById('tacPanel').getBoundingClientRect().top,document.getElementById('tacDet').open,[...document.querySelectorAll('.pastrow')].filter(e=>e.offsetHeight).length,document.querySelectorAll('.pastrow').length]")
+    check(v[0] and not v[1] and v[2] == 0 and v[3] >= 6, 'J4: kisassa stint plan ylimpänä, Taktiikka kiinni, ajetut stintit taitettu', str(v)); await R.click('[data-pfold]'); await R.wait_for_timeout(300)
+    check(await R.evaluate("()=>[...document.querySelectorAll('.pastrow')].filter(e=>e.offsetHeight).length") >= 6, 'J4: ajetut stintit saa näkyviin'); await R.context.close()
+    # IBT: yksi kierros riittää pitkällä radalla, kuluma ja rengasaika mukaan, kisan tankki säilyy
+    ctx = await b.new_context(); pg = await ctx.new_page(); await pg.goto(e2e.SITE + '/planner/'); await pg.wait_for_timeout(1500)
+    r = await pg.evaluate(IBT_JS); check(r['nClean'] == 1 and abs(r['lap'] - 480) < 2 and r['wear'] and abs(r['wear']['rate'][0] - 4) < 0.5, 'J4: IBT: 1 kierros riittää pitkällä radalla, kuluma mukana', json.dumps({k: r[k] for k in ('nClean', 'lap', 'wear', 'fuel')})); await ctx.close()
+
+
+# synteettinen .ibt: ulostulo, 1 täysi kierros 480 s, varikolle, kuluma päivittyy ruudussa
+IBT_JS = """async()=>{const V=[['SessionTime',5],['LapDistPct',4],['FuelLevel',4],['OnPitRoad',1],['Speed',4],['IsOnTrack',1],['Lap',2],...['LF','RF','LR','RR'].flatMap(c=>['L','M','R'].map(s=>[c+'wear'+s,4]))],SZ={1:1,2:4,4:4,5:8};let off=0;const vars=V.map(([n,t])=>{const o=off;off+=SZ[t];return{n,t,o}}),L=off,
+ rows=[];let t=0,p=0.05,f=100;const D=1/480;for(;p<2.4;t+=0.25,p+=D*0.25){f-=15*D*0.25;const pit=p>2.3;rows.push([t,p%1,f,pit?1:0,pit&&p>2.35?0:50,1,Math.floor(p)+1,...[4,3,3.5,2].flatMap(w=>Array(3).fill(pit&&p>2.37?1-w*2.3/100:1))])}
+ const info='WeekendInfo:\\n TrackDisplayName: Testirata\\n TrackID: 252\\nDriverInfo:\\n DriverCarIdx: 1\\n DriverCarFuelMaxLtr: 120.0\\n DriverCarMaxFuelPct: 1.0\\n',IB=new TextEncoder().encode(info),vo=144,io=vo+vars.length*144,bo=io+IB.length,buf=new ArrayBuffer(bo+rows.length*L),d=new DataView(buf);
+ d.setInt32(8,4,true);d.setInt32(16,IB.length,true);d.setInt32(20,io,true);d.setInt32(24,vars.length,true);d.setInt32(28,vo,true);d.setInt32(36,L,true);d.setInt32(52,bo,true);d.setInt32(140,rows.length,true);
+ vars.forEach((v,i)=>{const o=vo+i*144;d.setInt32(o,v.t,true);d.setInt32(o+4,v.o,true);d.setInt32(o+8,1,true);[...v.n].forEach((c,k)=>d.setUint8(o+16+k,c.charCodeAt(0)))});new Uint8Array(buf).set(IB,io);
+ rows.forEach((r,i)=>vars.forEach((v,k)=>{const o=bo+i*L+v.o;v.t===5?d.setFloat64(o,r[k],true):v.t===4?d.setFloat32(o,r[k],true):v.t===2?d.setInt32(o,r[k],true):d.setUint8(o,r[k])}));
+ return SorsaIBT.analyze(new Blob([buf]))}"""
+
+
 async def main():
     from playwright.async_api import async_playwright
     e2e.serve(); seed(); sel = sys.argv[1:]
@@ -228,6 +278,6 @@ async def main():
     sys.exit(1 if e2e.FAILS else 0)
 
 
-OSAT = {'nakyvyys': nakyvyys, 'j1': j1, 'j2': j2, 'j3': j3}
+OSAT = {'nakyvyys': nakyvyys, 'j1': j1, 'j2': j2, 'j3': j3, 'j4': j4}
 if __name__ == '__main__':
     asyncio.run(main())

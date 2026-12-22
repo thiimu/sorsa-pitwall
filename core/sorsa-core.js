@@ -337,7 +337,8 @@
   const link = (path) => PUBLIC + path + (KEY ? '#k=' + KEY : '');
   /* Yhteinen näkymävalitsin kaikkiin näkymiin, aina samassa järjestyksessä. */
   /* Kisan linkillä Planner on Pitwallin Stint plan -näkymän Taktiikka-paneeli; ilman kisaa erillinen sivu. */
-  const VIEWS = [['', 'Pitwall'], ['coach/', 'Coach'], [KEY ? '?view=plan' : 'planner/', 'Planner'], ['standings/', 'Standings'], ['driver/', 'Driver']];
+  /* Työjärjestys: suunnittele, aja, analysoi | näytöt muille. ?view=kisa avaa Pitwallin aina; pelkkä kisalinkki avaa ennen kisaa Plannerin ja kisassa Pitwallin. */
+  const VIEWS = [[KEY ? '?view=plan' : 'planner/', 'Planner'], [KEY ? '?view=kisa' : '', 'Pitwall'], ['coach/', 'Coach'], ['standings/', 'Standings'], ['driver/', 'Driver']];
   /* Julkinen kisa katsojille: oma avain, jonne johtava Bridge kopioi vain ajanoton. Palauttaa julkisen avaimen. */
   async function createPublic(cfg) {
     if (!KEY) throw new Error('Ei kisaa');
@@ -353,7 +354,7 @@
     let bar = document.querySelector('.sbar');
     if (!bar) { bar = document.createElement('div'); bar.className = 'sbar'; document.body.prepend(bar) }
     bar.appendChild(el); bar.hidden = !!el.hidden;
-    el.innerHTML = VIEWS.map(([p, n]) => `<a href="${link(p)}"${p === cur ? ' aria-current="page"' : ''}>${n}</a>`).join('');
+    el.innerHTML = VIEWS.map(([p, n], i) => `${i === 3 ? '<span class="navsep" aria-hidden="true"></span>' : ''}<a href="${link(p)}"${p === cur ? ' aria-current="page"' : ''}>${n}</a>`).join('');
   }
   /* ---------- päätöstuki ---------- */
   /* Kulutuksen yläraja: 90 %:n kvantiili viimeisistä 12 kierroksesta (pittikierrokset pois). Turvallinen, ei optimistinen. */

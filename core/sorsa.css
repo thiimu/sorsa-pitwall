@@ -124,3 +124,8 @@ table.uni{border-collapse:separate;border-spacing:0;font-size:13.5px;width:100%;
 @media (pointer:coarse){summary{padding:10px 0}select{min-height:40px}}
 
 select.rb{width:auto;max-width:86px;text-align:left}select.rb option{background:var(--panel2);color:var(--ink)}
+
+/* näkymävalitsin: työvaiheet | näytöt */
+.snav .navsep{width:10px;background:var(--bg);border-left:1px solid var(--line);flex:none}.snav .navsep+a{border-left:1px solid var(--line)}
+/* ajetut stintit taitettuina */
+.uni.pfold .pastrow{display:none}

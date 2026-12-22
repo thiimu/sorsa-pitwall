@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sorsa Planner</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.27">
-<script src="../core/sorsa-core.js?v=3.27"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.28">
+<script src="../core/sorsa-core.js?v=3.28"></script>
 <script>/* Kisan linkillä suunnittelu tehdään Pitwallin Stint plan -näkymässä, johon Planner on upotettu (?embed=1). Erillinen Planner-sivu on kisatonta käyttöä varten. Rigin Bridge (localhost) palvelee vain Planneria, joten siellä ei ohjata. */
 (function(){const emb=/[?&]embed=1/.test(location.search);if(emb){document.documentElement.classList.add("embed");return}
   if(window.Sorsa&&Sorsa.KEY&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)){const a=new URLSearchParams(location.search).get("auto");location.replace("../?view=plan"+(a?"&auto="+encodeURIComponent(a):"")+location.hash)}})();</script>
-<script src="../core/sorsa-models.js?v=3.27"></script>
-<script src="../core/sorsa-plan.js?v=3.27"></script>
-<script src="../core/ibt.js?v=3.27"></script>
+<script src="../core/sorsa-models.js?v=3.28"></script>
+<script src="../core/sorsa-plan.js?v=3.28"></script>
+<script src="../core/ibt.js?v=3.28"></script>
 <style>
 :root{--in:var(--panel2);--inInk:var(--ink);--hl:#2a2a1c;--hov:var(--panel2);--trk:var(--panel2);--st1:#3c4853;--st2:#4a5763;--stInk:var(--ink);--save:#8a6420;--scb:var(--warn);
 padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -89,6 +89,7 @@ ul.plain{margin:6px 0;padding-left:18px}
 .tgs{display:inline-flex;gap:3px;flex-wrap:nowrap;vertical-align:middle}
 .legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--mute);margin:8px 0 0;align-items:center}
 .legend i.sw{display:inline-block;width:14px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:4px}
+.more{display:none}body.tmore .more:not(.hide){display:block}#moreRow{background:none;border:0;padding:0}#moreBtn{font:600 15px Barlow,sans-serif;border:1px solid var(--line);background:none;color:var(--ink);border-radius:6px;padding:8px 14px;min-height:40px;cursor:pointer}
 .srct{font:500 12px Barlow,sans-serif;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-left:4px;white-space:nowrap}.srct:empty{display:none}.srct.est{color:var(--ink);border-color:var(--warn,#ffc53d)}
 /* aikajana */
 .tl{display:grid;gap:2px;margin-top:6px}
@@ -110,6 +111,7 @@ ul.plain{margin:6px 0;padding-left:18px}
 .tlt::before{content:"";position:absolute;left:50%;top:-4px;height:4px;border-left:1px solid var(--line)}
 .tlhead{display:grid;grid-template-columns:minmax(170px,240px) minmax(0,1fr);gap:14px;padding:0 7px}
 @media (max-width:640px){.tlr,.tlhead{grid-template-columns:minmax(0,1fr)}.tlhead>span:first-child{display:none}.tln b{display:inline;margin-right:6px}}
+@media (max-width:640px){#tsel,#ssel,#tlsc{width:100%!important}.r:has(>#tsel),.r:has(>#ssel),.r:has(>#tlsc){display:block}.r>label[for=tsel]{display:block;margin-bottom:4px}}
 @media (max-width:520px){input,select{width:72px}input.w{width:96px}.chip.w2{grid-column:1/-1}.tabs{gap:4px}.tabs button{flex:1 1 auto;padding:7px 6px;font-size:14px}}
 </style>
 </head>
@@ -131,7 +133,7 @@ ul.plain{margin:6px 0;padding-left:18px}
 <style>html.embed header.top,html.embed .sbar,html.embed #intro,html.embed #liveBar,html.embed #tabs button[data-t="kisa"],html.embed [data-tab="kisa"],html.embed #midNote,html.embed #pvBox,html.embed #schBox,html.embed #incRow,html.embed #drvsum{display:none!important}html.embed #pvNote{display:block!important}html.embed body{background:transparent;overflow-x:hidden}html.embed main{padding:0 2px 8px;max-width:none}.in:disabled{opacity:.6;border-left-color:var(--line);cursor:not-allowed}.carbar{border:1px solid var(--line);border-radius:8px;padding:8px 10px}.carbar #xferBtn{border-color:var(--acc);font-weight:600}.carbar #xferBtn:disabled{opacity:.45;border-color:var(--line);cursor:not-allowed}.ibtbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 10px}.ibtbar .ghost{cursor:pointer}.ibtbar .in{width:auto}.ibtbar button{font:inherit;font-size:14px;border:1px solid var(--line);background:none;color:var(--ink);border-radius:6px;padding:6px 12px;min-height:36px;cursor:pointer}body.drop{outline:4px dashed var(--acc);outline-offset:-8px}</style>
 <div id="liveBar" class="chip hide" style="margin:0 0 10px;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center" aria-live="polite"></div>
 <div class="sum" id="sum"></div>
-<nav class="tabs" id="tabs"><button data-t="perus">Lähtötiedot</button><button data-t="renkaat">Renkaat ja ajo</button><button data-t="taktiikka">Taktiikka</button><button data-t="kisa">Kisa</button><button data-t="testi">Testiajo</button></nav>
+<nav class="tabs" id="tabs"><button data-t="perus">Auton arvot</button><button data-t="renkaat">Renkaat ja säästö</button><button data-t="testi">Testiajo</button><button data-t="taktiikka">Taktiikka</button><button data-t="kisa">Kisa</button></nav>
 <p class="note bad hide" id="err"></p>
 <div class="grid">
 
@@ -218,14 +220,15 @@ ul.plain{margin:6px 0;padding-left:18px}
 <!-- TAKTIIKKA -->
 <section class="wide rec" data-tab="taktiikka" id="rec"></section>
 
-<section class="wide" data-tab="taktiikka"><h2>Taktiikat kisan mitalla</h2>
+<div class="wide" data-tab="taktiikka" id="moreRow"><button type="button" id="moreBtn" class="ghost" aria-expanded="false">▸ Näytä pitit ja taktiikkavertailu</button></div>
+<section class="wide more" data-tab="taktiikka"><h2>Taktiikat kisan mitalla</h2>
 <div class="r" data-f="sc" style="border:0"><label for="tlsc">Skenaario</label><select id="tlsc" class="in" style="width:auto;text-align:left"><option value="0">Ei turva-autoa</option><option value="1">1 turva-auto (stintti 2)</option><option value="2">2 turva-autoa (stintit 2 ja 4)</option></select></div>
 <div id="tl"></div>
 <div class="legend" id="tlLeg"></div>
 <div id="tlDet" style="margin-top:12px"></div>
 </section>
 
-<section class="wide" data-tab="taktiikka"><h2>Taktiikkavertailu</h2>
+<section class="wide more" data-tab="taktiikka"><h2>Taktiikkavertailu</h2>
 <div class="scroll"><table><thead id="tacH"></thead><tbody id="tac"></tbody></table></div>
 <p class="note" id="tacNote"></p>
 </section>
@@ -249,11 +252,22 @@ ul.plain{margin:6px 0;padding-left:18px}
 </div>
 </section>
 
+<section class="wide" data-tab="taktiikka"><details><summary><b>Sanasto</b></summary><ul class="plain" style="line-height:1.6">
+<li><b>Pitti</b> = pysähdys varikolla. <b>Stintti</b> = kierrokset kahden pitin välissä.</li>
+<li><b>Pit lane loss</b> = aika, jonka varikkotien läpiajo maksaa ilman ruutuaikaa.</li>
+<li><b>Säästö</b> = kuinka monta prosenttia normaalia vähemmän bensaa kierroksella saa kulua, jotta stintti onnistuu.</li>
+<li><b>Fuel target</b> = kulutus (l/krs), jolla bensa riittää suunniteltuun pittiin. Näkyy kuskille ajon aikana.</li>
+<li><b>Varabensa</b> = bensa, joka jätetään aina tankkiin.</li>
+<li><b>Splash</b> = lyhyt tankkaus ilman renkaita. <b>Täysi pitti</b> = tankki täyteen ja neljä rengasta.</li>
+<li><b>Arvio</b> = arvo, jota ei ole mitattu tällä autolla. <b>Pohja</b> = arvot aiemmasta kisasta tai harjoituksesta samalla radalla.</li>
+<li><b>Luonnos</b> = muutokset, jotka näkyvät vain tässä selaimessa. <b>Käytössä</b> = suunnitelma, jota koko tiimi seuraa.</li>
+</ul></details></section>
+
 <!-- KISA -->
 <section class="wide" data-tab="kisa" id="liveSec"><h2>Live iRacing</h2>
 <p class="note" id="liveStatus" style="margin:0 0 8px">Yhdistetään Sorsa Bridgeen…</p>
 <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:8px">
-<button class="link" id="liveApply" type="button">Päivitä lähtötiedot live-datasta</button>
+<button class="link" id="liveApply" type="button">Päivitä auton arvot live-datasta</button>
 
 <label id="liveAutoL" style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" id="liveAuto" checked style="width:auto"> Päivitä "Kesken kisaa" automaattisesti</label>
 </div>
@@ -296,9 +310,9 @@ ul.plain{margin:6px 0;padding-left:18px}
 </section>
 <!-- TESTIAJO -->
 <section class="wide guide" data-tab="testi"><h2>Testiajo-ohje</h2>
-<p style="margin:0">Kaksi testiajoa antaa laskurille kaiken tarvittavan. <b>Ohjelma A</b> (30 min) antaa kierrosajan, kulutuksen ja kuluman. <b>Ohjelma B</b> (noin 2 h) lisää bensan ja renkaan vaikutuksen erikseen, tuplastintin ja bensan säästön hinnan. Kulumalukema päivittyy vain ruudussa, joten jokainen mittauspiste vaatii pysähdyksen.</p>
+<p style="margin:0">Kaksi testiajoa antaa laskurille kaiken tarvittavan. <b>Ohjelma A</b> (<span id="gaT2">30 min</span>) antaa kierrosajan, kulutuksen ja kuluman. <b>Ohjelma B</b> (<span id="gbT2">noin 2 h</span>) lisää bensan ja renkaan vaikutuksen erikseen, tuplastintin ja bensan säästön hinnan. Kulumalukema päivittyy vain ruudussa, joten jokainen mittauspiste vaatii pysähdyksen.</p>
 <div class="scroll" style="margin-top:10px"><table class="gt"><thead><tr><th>Laskurin arvo</th><th>Mistä</th><th>Ohjelma</th></tr></thead><tbody>
-<tr><td>Keskikierrosaika, bensankulutus</td><td>Lentävät kierrokset, vähintään 10</td><td>A</td></tr>
+<tr><td>Keskikierrosaika, bensankulutus</td><td>Lentävät kierrokset, vähintään <span id="gaN">10</span></td><td>A</td></tr>
 <tr><td>Rengaskuluma ja kulumaosuudet renkaittain</td><td>Lyhyet pitit 1 litralla, 3–6 mittauspistettä</td><td>A, B</td></tr>
 <tr><td>Pit lane loss</td><td>Lyhyiden pittien sisään- ja ulosajokierrokset</td><td>A</td></tr>
 <tr><td>Vanha rengas hitaampi kuin uusi, täysi tankki hitaampi kuin tyhjä</td><td>Tankkaus täyteen ilman renkaanvaihtoa</td><td>B</td></tr>
@@ -308,8 +322,8 @@ ul.plain{margin:6px 0;padding-left:18px}
 </tbody></table></div>
 </section>
 
-<section class="guide" data-tab="testi"><h2>Ohjelma A: 30 min</h2>
-<ol>
+<section class="guide" data-tab="testi"><h2>Ohjelma A: <span id="gaT">30 min</span></h2>
+<ol id="gaL">
 <li>Täysi tankki, uudet renkaat.</li>
 <li>6 kierrosta, pitti: 1 l, ei renkaita.</li>
 <li>5 kierrosta, sama pitti.</li>
@@ -317,8 +331,8 @@ ul.plain{margin:6px 0;padding-left:18px}
 </ol>
 </section>
 
-<section class="guide" data-tab="testi"><h2>Ohjelma B: noin 2 h</h2>
-<ol>
+<section class="guide" data-tab="testi"><h2>Ohjelma B: <span id="gbT">noin 2 h</span></h2>
+<ol id="gbL">
 <li>Täysi tankki, uudet renkaat. Pitit 1 litralla noin 6 ja 12 kierroksen kohdalla, sitten tankki lähes tyhjäksi.</li>
 <li>Pitti: <b>tankkaa täyteen, ei renkaita.</b> Tämä erottaa bensan ja renkaan vaikutuksen.</li>
 <li>Puoli tankillista samoilla renkailla, puolivälissä pitti 1 litralla.</li>
@@ -539,7 +553,7 @@ function runTac(d,k){
   return r;
 }
 function nameOf(d,r){
-  if(d.kind==="dp")return `Optimoitu (DP): ${r.np} ${r.np===1?"pitti":"pittiä"}${d.cap?`, stintit enintään ${d.cap} krs lyhyempiä (turva-autoille joustoa)`:", vaihtelevat stintit ja renkaat"}`;
+  if(d.kind==="dp")return `Laskettu optimi: ${r.np} ${r.np===1?"pitti":"pittiä"}${d.cap?`, stintit enintään ${d.cap} krs lyhyempiä (turva-autoille joustoa)`:", vaihtelevat stintit ja renkaat"}`;
   if(d.kind==="sp"){const nm=(SPLAY?.src||"").replace(/^Sorsa Planner: /,"").replace(/^Käytössä kisassa: /,"");return `Käytössä kisassa: ${nm&&!/^\d+ pitt/.test(nm)?nm:`${r.np} ${r.np===1?"pitti":"pittiä"}`}${r.np<I.mp?` (rikkoo sääntöä: vähintään ${I.mp} pittiä)`:""}`}
   if(d.fixed!=null)return d.kind==="full"?"Perus: täydet tankit, kaikki renkaat joka pitillä":"Perus: tasaiset stintit, täydet tankkaukset, kaikki renkaat joka pitillä";
   if(I.fsr&&!d.save)return r.np===0?"Ei pittejä":"Täysi pitti joka kerta (luokan sääntö)";
@@ -571,6 +585,7 @@ function build(){
   const seen=new Set();TACS=T.filter(x=>{if(seen.has(x.name))return false;seen.add(x.name);return true});
   if(!TACS.length)TACS=[mkT({kind:"full"})];
   TACS.sort((a,b)=>(+a.bad-+b.bad)||(a.ev-b.ev));
+  {const x=TACS[0],q=x.r[0],s=(1-q.tg/I.f)*100;if(x.kind!=="sp"&&q.np)x.name=`Nopein: ${q.np} ${q.np===1?"pitti":"pittiä"}${s>0.05?`, vaatii säästöä ${fx(s,1)} %`:""}`}
   ALL=[...TACS,BASE];if(!ALL.some(x=>x.key===tselKey))tselKey=TACS[0].key;
 }
 const bestIn=k=>TACS.filter(x=>!x.r[k].bad).sort((a,b)=>a.r[k].tot-b.r[k].tot)[0]||TACS[0];
@@ -729,11 +744,11 @@ function renderLive(){
 // ---- ratakohtaiset arvot ----
 const LMP2F={sc:true,traf:true,save:true,corner:true,mand:false,cal:false,drv:true};
 const TRACKS={
-  bcn:{name:"Barcelona",est:["lap", "f", "pl"],f:LMP2F,note:"IEC Round 1, Barcelona Historic 6 h. Pohjana Road Atlantan LMP2-data (tankki 75 l, tankkaus 1,85 l/s, renkaat). ARVIO: kierros 1:31 ja kulutus 3,09 l/krs (Road Atlantan kulutus sekunnissa), pit lane loss 27 s. MITATTU kisasta 19.12.2026: kuluma (LF 1,1, RF 0,8, LR 0,95 ja RR 0,65 %/krs) sekä renkaan ja bensan hidastus LMP2-kentän kierrosajoista (3 autoa, joten suuntaa antava).",v:{mp:"0",race:"360",lap:"1:31.000",f:"3.09",tank:"75",pl:"27",rate:"1.85",tr:"5",to:"0",sim:"Ei",sLF:"32",sRF:"22",sLR:"27",sRR:"19",tslp:"0.38",tw:"76",fsp:"0.60",clp:"0.044",cl2p:"0.220",d3:"2.4",dg:"5.6",sct:"148",scf:"43",scp:"8",p0:"40",p1:"40",p2:"20"},wear:[["27","76"]]},
+  bcn:{tid:349,car:"P217|LMP2|^P2",name:"Barcelona",est:["lap", "f", "pl"],f:LMP2F,note:"IEC Round 1, Barcelona Historic 6 h. Pohjana Road Atlantan LMP2-data (tankki 75 l, tankkaus 1,85 l/s, renkaat). ARVIO: kierros 1:31 ja kulutus 3,09 l/krs (Road Atlantan kulutus sekunnissa), pit lane loss 27 s. MITATTU kisasta 19.12.2026: kuluma (LF 1,1, RF 0,8, LR 0,95 ja RR 0,65 %/krs) sekä renkaan ja bensan hidastus LMP2-kentän kierrosajoista (3 autoa, joten suuntaa antava).",v:{mp:"0",race:"360",lap:"1:31.000",f:"3.09",tank:"75",pl:"27",rate:"1.85",tr:"5",to:"0",sim:"Ei",sLF:"32",sRF:"22",sLR:"27",sRR:"19",tslp:"0.38",tw:"76",fsp:"0.60",clp:"0.044",cl2p:"0.220",d3:"2.4",dg:"5.6",sct:"148",scf:"43",scp:"8",p0:"40",p1:"40",p2:"20"},wear:[["27","76"]]},
   ra:{name:"Road Atlanta",est:["clp", "cl2p"],f:LMP2F,note:"Mitattu kisasta 14.11.2026 (Teemun ajovuoro, 63 krs).",v:{mp:"0",race:"240",lap:"1:11.000",f:"2.41",tank:"75",pl:"27",rate:"1.85",tr:"5",to:"0",sim:"Ei",tslp:"1.06",tw:"68",fsp:"0.63",clp:"0.056",cl2p:"0.282",d3:"2.4",dg:"5.6",sct:"148",scf:"43",scp:"8",p0:"40",p1:"40",p2:"20"},wear:[["30","90"]]},
   il:{name:"Interlagos",est:["clp", "cl2p"],f:LMP2F,note:"Mitattu kisasta 24.10.2026: kierros 1:27,3, kulutus 2,38 l/krs, pit lane loss 17 s + tankkaus 1,85 l/s + renkaat 20 s, turva-auto 179 s / 49 %, renkaat 79 % (14 krs) ja 62 % (31 krs).",v:{mp:"0",race:"240",lap:"1:27.300",f:"2.38",tank:"75",pl:"17",rate:"1.85",tr:"5",to:"0",sim:"Ei",tslp:"1.72",tw:"47",fsp:"0.80",clp:"0.057",cl2p:"0.286",d3:"3",dg:"7",sct:"179",scf:"49",scp:"8",p0:"40",p1:"40",p2:"20"},wear:[["14","79"],["31","62"]]},
-  nc:{name:"Nürburgring Combined",est:["pl", "tslp", "fsp", "clp", "cl2p"],f:{sc:false,traf:true,save:true,corner:true,mand:false,cal:false,drv:true},note:"RT24h-rata. Kierrosaika ja kulutus mitattu harjoituksesta (McLaren 720S GT3 Evo, 2 kierrosta 25.12.2025): kierros 8:10, kulutus 15,4 l/krs. Tankin koko vaihtelee autoittain (BoP): se tulee iRacingista live-datasta tai IBT:stä, joten pohja ei aseta sitä. ARVIO: pit lane loss 50 s, tarkennetaan kun pitti on mitattu (Opeta IBT-tiedostosta). ARVIO: renkaan hidastus 0,48 % täyden stintin jälkeen ja täyden tankin 0,7 % ovat Barcelonan IEC-kisan GT3-autoista. Lisäkierros tankilla on 7 kierroksen stintillä iso säästö (noin 12 %), joten se maksaa enemmän kuin lyhyellä radalla.",v:{race:"1440",lap:"8:10.000",f:"15.36",pl:"50",tslp:"0.48",tw:"68",fsp:"0.70",clp:"0.500",cl2p:"0.700"},wear:[]},
-  okc:{name:"Okayama",est:["tslp", "fsp", "clp", "cl2p"],f:{sc:false,traf:false,save:false,corner:true,mand:true,cal:false,drv:true},note:"Mitattu R1-kisasta 29.11.2026 (Teemu, 137 krs): kierros 1:44,2, kulutus 1,09 l/krs, pit lane loss 21,5 s, tankkaus noin 0,97 l/s, renkaat tankkauksen jälkeen (noin 9,1 s per rengas + 4,2 s), kuluma: LF 1,1–1,5, RF 0,9–1,2, LR 0,25 ja RR 0,2 %/krs. Renkaan hidastus arvioitu kisan stinteistä. Clicran säännöt: 3 pakollista pittiä, ei turva-autoja.",v:{mp:"3",sLF:"46",sRF:"37",sLR:"9",sRR:"7",race:"240",lap:"1:44.200",f:"1.09",tank:"60",pl:"21.5",rate:"0.97",tr:"9.1",to:"4.2",sim:"Ei",tslp:"0.96",tw:"67",fsp:"0.96",clp:"0.058",cl2p:"0.288",d3:"0",dg:"0",sct:"214",scf:"45",scp:"8"},wear:[["41","67.4"]]},
+  nc:{tid:252,car:"",name:"Nürburgring Combined",est:["pl", "tslp", "fsp", "clp", "cl2p"],f:{sc:false,traf:true,save:true,corner:true,mand:false,cal:false,drv:true},note:"RT24h-rata. Kierrosaika ja kulutus mitattu harjoituksesta (McLaren 720S GT3 Evo, 2 kierrosta 25.12.2025): kierros 8:10, kulutus 15,4 l/krs. Tankin koko vaihtelee autoittain (BoP): se tulee iRacingista live-datasta tai IBT:stä, joten pohja ei aseta sitä. ARVIO: pit lane loss 50 s, tarkennetaan kun pitti on mitattu (Opeta IBT-tiedostosta). ARVIO: renkaan hidastus 0,48 % täyden stintin jälkeen ja täyden tankin 0,7 % ovat Barcelonan IEC-kisan GT3-autoista. Lisäkierros tankilla on 7 kierroksen stintillä iso säästö (noin 12 %), joten se maksaa enemmän kuin lyhyellä radalla.",v:{race:"1440",lap:"8:10.000",f:"15.36",pl:"50",tslp:"0.48",tw:"68",fsp:"0.70",clp:"0.500",cl2p:"0.700"},wear:[]},
+  okc:{tid:166,car:"Clio",name:"Okayama",est:["tslp", "fsp", "clp", "cl2p"],f:{sc:false,traf:false,save:false,corner:true,mand:true,cal:false,drv:true},note:"Mitattu R1-kisasta 29.11.2026 (Teemu, 137 krs): kierros 1:44,2, kulutus 1,09 l/krs, pit lane loss 21,5 s, tankkaus noin 0,97 l/s, renkaat tankkauksen jälkeen (noin 9,1 s per rengas + 4,2 s), kuluma: LF 1,1–1,5, RF 0,9–1,2, LR 0,25 ja RR 0,2 %/krs. Renkaan hidastus arvioitu kisan stinteistä. Clicran säännöt: 3 pakollista pittiä, ei turva-autoja.",v:{mp:"3",sLF:"46",sRF:"37",sLR:"9",sRR:"7",race:"240",lap:"1:44.200",f:"1.09",tank:"60",pl:"21.5",rate:"0.97",tr:"9.1",to:"4.2",sim:"Ei",tslp:"0.96",tw:"67",fsp:"0.96",clp:"0.058",cl2p:"0.288",d3:"0",dg:"0",sct:"214",scf:"45",scp:"8"},wear:[["41","67.4"]]},
   se:{name:"Sebring",est:["tslp", "fsp", "clp", "cl2p"],f:LMP2F,note:"Mitattu harjoituksesta 5.12.2026 (Henry, 8 lentävää krs, 12:00, rata 30,6 °C): kierros 1:49,1, kulutus 3,51 l/krs (täysi tankki noin 21 krs), pit lane loss noin 31 s, tankkaus 1,87 l/s ja renkaat sen jälkeen noin 21 s (5,3 s/rengas). Kuluma 10 krs:ssa: LF 10,6, RF 8,4, LR 11,5 ja RR 8,8 %. Bensan ja renkaan vaikutusta ei voitu erottaa: kierrosajat pysyivät tasaisina, mikä sopii yhteen arvioiden kanssa. Turva-auto- ja liikennearvot ovat arvioita.",v:{mp:"0",sLF:"27",sRF:"21",sLR:"30",sRR:"22",race:"360",lap:"1:49.150",f:"3.51",tank:"75",pl:"31",rate:"1.87",tr:"5.3",to:"0",sim:"Ei",tslp:"1.65",tw:"50",fsp:"0.78",clp:"0.055",cl2p:"0.275",d3:"3.7",dg:"8.7",sct:"223",scf:"45",scp:"10",p0:"40",p1:"40",p2:"20"},wear:[["10","90.2"]]},
   mi:{name:"Miami",est:["lap", "f", "tank", "pl", "rate", "tr", "to", "tslp", "fsp", "clp", "cl2p", "wa0"],f:LMP2F,note:"ARVIO ennen telemetriaa. Pitkät suorat nostavat kulutusta. Sileä asfaltti, kuuma keli: keskitason kuluma.",v:{mp:"0",race:"240",lap:"1:46.000",f:"3.60",tank:"75",pl:"22",rate:"1.85",tr:"5",to:"0",sim:"Ei",tslp:"1.65",tw:"50",fsp:"0.75",clp:"0.057",cl2p:"0.283",d3:"3.6",dg:"8.5",sct:"217",scf:"45",scp:"8",p0:"40",p1:"40",p2:"20"},wear:[["20","78"]]},
   co:{name:"COTA",est:["lap", "f", "tank", "pl", "rate", "tr", "to", "tslp", "fsp", "clp", "cl2p", "wa0"],f:LMP2F,note:"ARVIO ennen telemetriaa. Pitkä kierros, korkea kulutus kierrosta kohden. Kuluttava ja kuormittava rata.",v:{mp:"0",race:"360",lap:"1:55.000",f:"3.83",tank:"75",pl:"23",rate:"1.85",tr:"5",to:"0",sim:"Ei",tslp:"1.65",tw:"50",fsp:"0.78",clp:"0.061",cl2p:"0.287",d3:"3.9",dg:"9.2",sct:"236",scf:"45",scp:"8",p0:"40",p1:"40",p2:"20"},wear:[["19","70"]]},
@@ -766,7 +781,13 @@ function srcOf(id){const s=SRC[id];if(s)return s;const T=TRACKS[$("trk").value];
   if(T&&T.v[id]!=null&&T.v[id]===V(id))return{k:(T.est||[]).includes(id)?"arvio":"pohja"};return V(id)===HTML0[id]?{k:"arvio"}:{k:"oma"}}
 const srcTxt=s=>({oma:"oma",mitattu:"mitattu",pohja:"mitattu, pohjasta",malli:"automallista",arvio:"arvio"})[s.k]+(s.t&&(s.k==="mitattu"||s.k==="oma")?" "+new Date(s.t*1000).toLocaleDateString("fi-FI",{day:"numeric",month:"numeric"}):"");
 const estList=()=>[...new Set(SRCF.filter(id=>id!=="to"&&!((id==="clp"||id==="cl2p")&&!F.save)&&srcOf(id).k==="arvio").map(id=>SRCN[id]))];
-function srcUI(){SRCF.forEach(id=>{const lb=id==="wa0"?$("wearSrc"):document.querySelector(`label[for="${id}"]`);if(!lb)return;let e=id==="wa0"?lb:lb.querySelector(".srct");if(!e){e=document.createElement("small");e.className="srct";lb.append(" ",e)}
+/* Testiajo-ohje radan mukaan: 25 km:n radalla kolme kierrosta on jo 25 minuuttia */
+let GKEY="";const GA0=$("gaL").innerHTML,GB0=$("gbL").innerHTML;
+function guideUI(){const L=I.lap;if(!(L>0))return;const long=L>300,k=long+"|"+Math.round(L/5)+"|"+D.tlr;if(k===GKEY)return;GKEY=k;const tm=n=>{const m=Math.round(n*L/60/5)*5;return m>=90?`noin ${fx(m/60,1)} h`:`noin ${m} min`},tl=Math.max(2,D.tlr||6);
+  $("gaL").innerHTML=long?`<li>Täysi tankki, uudet renkaat. Aja 2 lentävää kierrosta kisavauhtia.</li><li>Pitti: tankki täyteen ja 4 uutta rengasta. Tästä saadaan pit lane loss, tankkausnopeus, renkaanvaihdon aika ja kuluma.</li><li>1 kierros ja lopetus radalla (ESC).</li>`:GA0;
+  $("gbL").innerHTML=long?`<li>Täysi tankki, uudet renkaat. Aja koko tankillinen (${tl} krs) kisavauhtia.</li><li>Pitti: <b>tankkaa täyteen, ei renkaita.</b> Tämä erottaa bensan ja renkaan vaikutuksen.</li><li>Toinen tankillinen samoilla renkailla. Aja 1–2 viimeistä kierrosta 10 % säästäen: siitä saadaan säästön hinta.</li>`:GB0;
+  const a=tm(long?4.5:17.5),b=tm(long?2*tl+1:2.2*(D.tlr||20)+15);["gaT","gaT2"].forEach(i=>set(i,a));["gbT","gbT2"].forEach(i=>set(i,b));set("gaN",long?"3":"10")}
+function srcUI(){guideUI();SRCF.forEach(id=>{const lb=id==="wa0"?$("wearSrc"):document.querySelector(`label[for="${id}"]`);if(!lb)return;let e=id==="wa0"?lb:lb.querySelector(".srct");if(!e){e=document.createElement("small");e.className="srct";lb.append(" ",e)}
   const s=!V(id)&&id!=="wa0"?null:srcOf(id);e.textContent=s?srcTxt(s):"";e.classList.toggle("est",!!s&&s.k==="arvio")})}
 function applyF(){
   document.querySelectorAll("[data-f]").forEach(e=>e.classList.toggle("off",!F[e.dataset.f]));
@@ -792,7 +813,7 @@ function calc(){
   if(!(I.lap>0))e.push("keskikierrosaika (m:ss.mmm)");if(!(I.f>0))e.push("bensankulutus");if(!(I.tank>I.res))e.push("tankin koko");if(!(I.race>0))e.push("kisan pituus");if(!(I.rate>0))e.push("tankkausnopeus");
   $("err").classList.toggle("hide",!e.length);BADIN=e.join(", ");
   if(e.length){$("err").textContent="Tarkista: "+BADIN+".";   // vanhoja tuloksia ei jätetä näkyviin, eikä puutteellista taktiikkaa voi ottaa käyttöön
-    $("sum").innerHTML="";$("rec").innerHTML=`<h2>Suositus</h2><p class="bad">Laskenta odottaa arvoja: ${esc(BADIN)}. Valitse Rata ja auto -esiasetus, syötä arvot Lähtötietoihin tai opeta kisan datasta.</p>`;["tl","tlLeg","tlDet","tac","tacH","tacNote","tsel"].forEach(id=>{if($(id))$(id).innerHTML=""});
+    $("sum").innerHTML="";$("rec").innerHTML=`<h2>Suositus</h2><p class="bad">Laskenta odottaa arvoja: ${esc(BADIN)}. Valitse Rata ja auto -esiasetus, syötä arvot kohtaan Auton arvot tai opeta kisan datasta.</p>`;["tl","tlLeg","tlDet","tac","tacH","tacNote","tsel"].forEach(id=>{if($(id))$(id).innerHTML=""});
     if(RACE){$("xferBtn").disabled=true;toPW({type:"preview",invalid:BADIN,num:curCar()});if($("activeTac"))activeInfo()}save();return}
   if(RACE&&$("xferBtn").disabled&&curCar())$("xferBtn").disabled=false;
   derive();build();render();srcUI();save();
@@ -803,6 +824,7 @@ function pick(key){PVHOLD=false;tselKey=key;save();renderTL();renderTac();render
 $("tl").addEventListener("click",e=>{const r=e.target.closest(".tlr");if(r)pick(r.dataset.key)});
 $("tl").addEventListener("keydown",e=>{const r=e.target.closest(".tlr");if(r&&(e.key==="Enter"||e.key===" ")){e.preventDefault();pick(r.dataset.key)}});
 $("tac").addEventListener("click",e=>{const r=e.target.closest("tr[data-key]");if(r)pick(r.dataset.key)});
+$("moreBtn").onclick=()=>{const on=document.body.classList.toggle("tmore");$("moreBtn").textContent=on?"▾ Piilota pitit ja taktiikkavertailu":"▸ Näytä pitit ja taktiikkavertailu";$("moreBtn").setAttribute("aria-expanded",on);if(on&&TACS.length&&!BADIN){renderTL();renderTac()}};
 const TABS=["perus","renkaat","taktiikka","kisa","testi"];
 function showTab(t){document.querySelectorAll("[data-tab]").forEach(e=>e.classList.toggle("hide",e.dataset.tab!==t));document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.t===t)));try{localStorage.setItem(KEY+(document.documentElement.classList.contains("embed")?"-tabe":"-tab"),t)}catch(e){}}
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.t));
@@ -888,15 +910,20 @@ if(!RACE)load();applyF();set("trkNote",(TRACKS[$("trk").value]||{}).note||OMA);c
 /* ---------- IBT-opetus ja tiimin kirjasto ---------- */
 let IBT=null;
 function ibtNote(r){const st=r.stops.length?` · ${r.stops.length} pittiä`:'';return`IBT: ${r.track||'?'} · ${r.car||'?'} · ${r.nClean} puhdasta krs${st}`}
-function ibtVals(r){const v={};if(r.lap)v.lap=lt(r.lap);if(r.fuel)v.f=r.fuel.toFixed(2);if(r.tank)v.tank=String(r.tank);if(r.pitLoss)v.pl=String(Math.round(r.pitLoss*10)/10);if(r.rate)v.rate=String(r.rate);return v}
-function useVals(v,note){Object.entries(v).forEach(([k,x])=>{if($(k)&&!$(k).disabled){$(k).value=x;if(SRCF.includes(k))setSrc(k,"mitattu")}});$("trk").value="oma";set("trkNote",note);calc()}
+function ibtVals(r){const v={};if(r.lap)v.lap=lt(r.lap);if(r.fuel)v.f=r.fuel.toFixed(2);if(r.tank&&!(RACE&&N("tank")>0))v.tank=String(r.tank);if(r.pitLoss)v.pl=String(Math.round(r.pitLoss*10)/10);if(r.rate)v.rate=String(r.rate);   // kisan tankki (BoP) ei vaihdu harjoitustiedoston arvoon
+  if(r.tyreTime){const to=N("to");v.tr=String(Math.round(Math.max(0.5,(r.tyreTime-to)/4)*10)/10)}
+  if(r.wear){const s=r.wear.rate.reduce((a,b)=>a+b,0),A=measAge(s);if(s>0){v.wa0=String(A);v.wp0=(100-A*s/4).toFixed(1);for(let i=1;i<4;i++){v["wa"+i]="";v["wp"+i]=""}CID.forEach((id,i)=>v[id]=(r.wear.rate[i]/s*100).toFixed(1))}}
+  return v}
+/* vanha → uusi, vain muuttuvat arvot */
+function valDiff(v){const n={lap:"kierrosaika",f:"kulutus",tank:"tankki",pl:"pit lane loss",rate:"tankkaus",tr:"renkaanvaihto s/rengas",wp0:"rengasta jäljellä"};return Object.entries(v).filter(([k])=>n[k]&&$(k)&&!$(k).disabled&&V(k)!==v[k]).map(([k,x])=>k==="wp0"?`${n[k]} ${V("wa0")||"–"} krs: ${V(k)||"–"} % → ${v.wa0} krs: ${x.replace(".",",")} %`:`${n[k]} ${V(k)||"–"} → ${x.replace(".",k==="lap"?".":",")}`)}
+function useVals(v,note){Object.entries(v).forEach(([k,x])=>{if($(k)&&!$(k).disabled){$(k).value=x;if(SRCF.includes(k)&&x!=="")setSrc(k,"mitattu")}});if(!RACE||!TRACKS[$("trk").value])$("trk").value="oma";set("trkNote",note);calc()}
 async function ibtFile(f){
   if(!f||!/\.ibt$/i.test(f.name)){$("ibtOut").textContent="Valitse iRacingin .ibt-tiedosto.";return}
   $("ibtOut").textContent="Luetaan "+f.name+"…";
   try{IBT=await SorsaIBT.analyze(f,p=>{$("ibtOut").textContent=`Luetaan ${f.name}… ${Math.round(p*100)} %`})}catch(e){$("ibtOut").textContent="Tiedostoa ei voitu lukea: "+e.message;return}
   const r=IBT;if(!r.lap){$("ibtOut").textContent=`${r.track||''}: tiedostossa ei ole tarpeeksi kokonaisia kierroksia (${r.laps.length}).`;return}
-  const v=ibtVals(r),parts=[`kierros ${lt(r.lap)}`,r.fuel?`${r.fuel.toFixed(2).replace(".",",")} l/krs`:null,r.tank?`tankki ${r.tank} l`:null,r.pitLoss?`pit lane loss ${String(r.pitLoss).replace(".",",")} s`:null,r.rate?`tankkaus ${String(r.rate).replace(".",",")} l/s`:null,r.tyreTime?`renkaat noin ${Math.round(r.tyreTime)} s`:null].filter(Boolean);
-  $("ibtOut").innerHTML=`<b>${esc(ibtNote(r))}</b>: ${esc(parts.join(", "))} <button type="button" id="ibtUse">Käytä arvoja</button>${window.Sorsa&&Sorsa.KEY?' <button type="button" id="ibtSave">Tallenna tiimin kirjastoon</button>':''}`;
+  const v=ibtVals(r),parts=[`kierros ${lt(r.lap)}`,r.fuel?`${r.fuel.toFixed(2).replace(".",",")} l/krs`:null,r.tank?`tankki ${r.tank} l`:null,r.pitLoss?`pit lane loss ${String(r.pitLoss).replace(".",",")} s`:null,r.rate?`tankkaus ${String(r.rate).replace(".",",")} l/s`:null,r.tyreTime?`renkaat noin ${Math.round(r.tyreTime)} s`:null,r.wear?`kuluma ${r.wear.rate.map((x,i)=>CORN[i]+" "+fx(x,2)).join(", ")} %/krs (${fx(r.wear.laps,0)} krs)`:null].filter(Boolean),df=valDiff(v),lack=[!r.fuel&&"kulutus",!r.pitLoss&&"pit lane loss",!r.rate&&"tankkausnopeus",!r.wear&&"rengaskuluma"].filter(Boolean);
+  $("ibtOut").innerHTML=`<b>${esc(ibtNote(r))}</b>: ${esc(parts.join(", "))}.${df.length?`<br><b>Muuttuu:</b> ${esc(df.join(" · "))}`:"<br>Samat arvot ovat jo käytössä."}${lack.length?`<br>Tiedostosta ei saatu: ${esc(lack.join(", "))} (nämä pysyvät ennallaan).`:""} <button type="button" id="ibtUse">Käytä arvoja</button>${window.Sorsa&&Sorsa.KEY?' <button type="button" id="ibtSave">Tallenna tiimin kirjastoon</button>':''}`;
   $("ibtUse").onclick=()=>useVals(v,ibtNote(r)+": "+parts.join(", ")+".");
   if($("ibtSave"))$("ibtSave").onclick=async()=>{const id=Sorsa.slugify((r.track||"rata")+"-"+(r.car||"auto"));
     try{await Sorsa.put("presets/"+id,{name:`${r.track||"?"} · ${r.car||"?"}`,note:ibtNote(r)+": "+parts.join(", ")+".",v,ts:Sorsa.now(),laps:r.nClean});$("ibtSave").textContent="Tallennettu";libLoad()}catch(e){$("ibtSave").textContent="Tallennus epäonnistui"}};
@@ -995,10 +1022,11 @@ function modelNote(){const el=$("modNote");if(!el||!PLP||!RS)return;const num=cu
   if(ch)el.innerHTML=`<b class="bad">⚠ Automalli vaihtui (${esc(PLP.modelOf(num))}), mutta auton #${esc(num)} arvot ovat edellisen mallin.</b> ${m&&(m.lap||m.fpl)?'<button type="button" id="modGet">Hae uuden automallin arvot</button>':"Uudelle mallille ei ole vielä arvoja: syötä ne tai opeta harjoituksesta."}`}
 document.addEventListener("click",e=>{if(e.target.id!=="modGet")return;const m=PLP.modelProf(curCar()),T={lap:["lap",lt],fpl:["f"],tank:["tank"],rate:["rate"],tt:["tr"],loss:["pl"],to:["to"],sim:["sim",x=>+x?"Kyllä":"Ei"]};
   Object.entries(T).forEach(([k,[id,f]])=>{if(m[k]!=null&&$(id)&&!$(id).disabled){$(id).value=f?f(+m[k]):String(+m[k]);if(SRCF.includes(id))setSrc(id,"malli")}});touchV();calc()});
+let APPLYOV=null;   // Pitwallin esikatselussa käsin tehdyt muutokset (stintit, renkaat, kuskit)
 const lostEdits=num=>PLP&&RS&&PLP.handEdits?PLP.handEdits(num):{lost:[],kept:0};
 async function xferInit(){if(RACE){$("midSec").hidden=true;$("midNote").hidden=false;$("liveAutoL").hidden=true;$("intro").textContent="Endurance-kisan taktiikat iRacingiin. Kisan linkistä avattuna arvot tallentuvat kisaan auton mukaan: auton arvot ja säännöt tulevat Pitwallin asetuksista, ja valittu taktiikka otetaan käyttöön Pitwallin stint planiin.";$("setdef").hidden=true}
   if(!RACE){$("xferBar").hidden=false;["xferCar","xferBtn"].forEach(i=>$(i).disabled=true);$("xferCar").innerHTML="<option>Ei kisaa</option>";
-    $("xferMsg").innerHTML='Erillinen laskuri ilman kisaa. Kisan taktiikka suunnitellaan Pitwallin Stint plan -näkymässä (Taktiikka-paneeli), jossa auton arvot ja taktiikka tallentuvat kisaan: <a href="../">avaa tai luo kisa Pitwallissa</a>.';return}
+    $("xferMsg").innerHTML='Erillinen laskuri ilman kisaa. Kisan taktiikka suunnitellaan Plannerissa kisan linkillä, jossa auton arvot ja taktiikka tallentuvat kisaan: <a href="../">avaa tai luo kisa Pitwallissa</a>.';return}
   // upotettuna Pitwallin data suoraan Pitwallilta (sama sivusto), ettei kisan dataa striimata kahdesti
   let pw=null;try{pw=EMBED&&parent!==window&&parent.SorsaPW}catch(e){}
   if(pw){pw.sub(st=>{RS=st;onRace()});if(pw.state()?.config){RS=pw.state();onRace()}}
@@ -1048,6 +1076,10 @@ function applyRace(cfg,num){const c=cfg.cars?.[num]||{};
   const others=Sorsa.classNames(rules).filter(x=>x&&x!==cls).slice(0,3);if(others.length){const rows=RS?.field?.rows||[],lapOf=k=>{const v=rows.filter(r=>(Sorsa.classOf(rules,r.num,r.cls)||r.cls)===k).map(r=>r.avg3||r.best).filter(x=>x>0);return v.length?Sorsa.med(v):null},own=lapOf(cls);
     [["cn3","d3"],["cng","dg"],["cn4","d4"]].forEach(([n,d],i)=>{const k=others[i];if(!k){if($(n).value&&!others.includes($(n).value)){$(d).value="0"}return}$(n).value=k;const o=lapOf(k);if(own&&o&&SRC[d]?.k!=="oma")$(d).value=(o-own).toFixed(1)})}}   // käsin annettu luokkaero säilyy
 let RULESIG="";
+/* Pohja radan ja auton mukaan: rata kisan asetuksista tai iRacingista. Toisen luokan auton pohjaa ei tarjota. */
+let AUTONOTE="";
+function trackPreset(num){const t=RS?.config?.track,tid=+(t&&t.tid)||+RS?.session?.tid||0,nm=String((t&&t.name)||(typeof t==="string"?t:"")||RS?.session?.track_name||"").toLowerCase(),m=PLP.modelOf(num)+" "+(RS?.config?.cars?.[num]?.cls||"");
+  return Object.keys(TRACKS).find(k=>{const T=TRACKS[k],r=T.tid&&T.tid===tid||nm&&nm.includes(T.name.toLowerCase().split(" ")[0]);return r&&(!T.car||m.trim()&&new RegExp(T.car,"i").test(m))})||""}
 /* Kisan arvot avattaessa ja auton vaihtuessa: ensin auton profiili (mallit: kuluma, säästö, liikenne…), sitten kisan asetukset, jotka voittavat
    (auton arvot; kisan pituus ja alku; säännöt: täysi pitti, pakolliset pitit, inc-raja). Kisan pituus ja alku ovat tässä lukittuja. */
 async function loadCar(num){if(!num||!RACE)return;PROFREADY=false;PVINIT=true;let p=null;clearTimeout(PROFT);
@@ -1067,13 +1099,19 @@ async function loadCar(num){if(!num||!RACE)return;PROFREADY=false;PVINIT=true;le
   if(!(p&&p.v))[["lap","lap"],["f","fpl"],["tank","tank"]].forEach(([id,k])=>{if(!(+c[k]>0))$(id).value=""});   // uusi auto ilman arvoja: ei edellisen auton lukuja
   setV("lap",c.lap,x=>lt(x));setV("f",c.fpl);setV("tank",c.tank);setV("rate",c.rate);setV("tr",c.tt);setV("pl",c.loss??(p?null:cfg.pitcal?.loss));if(c.to!=null)$("to").value=String(+c.to);if(c.sim!=null)$("sim").value=c.sim?"Kyllä":"Ei";
   applyRace(cfg,num);BASESIG=RS?carSig(num):"";
+  /* uusi auto: pohja kisan radan mukaan täyttää vain arviot (automallin tai toisen saman mallin auton arvot voittavat) */
+  AUTONOTE="";if(!(p&&p.v)&&PLP&&RS){const id=trackPreset(num);
+    const sib=Object.keys(cfg.cars||{}).find(n=>n!==num&&PLP.modelOf(num)&&PLP.modelOf(n)===PLP.modelOf(num)&&cfg.planner?.[n]?.v);
+    if(sib){const pv=SorsaModels.slowPct(cfg.planner[sib].v,cfg.cars[sib]?.lap);["wa0","wp0","wa1","wp1","wa2","wp2","wa3","wp3","sLF","sRF","sLR","sRR","tslp","tw","fsp","clp","cl2p","wl","res"].forEach(k=>{if(pv[k]!=null&&$(k)&&!$(k).disabled)$(k).value=pv[k]});const ss=cfg.planner[sib].src||{};["wa0","tslp","fsp","clp","cl2p"].forEach(k=>{if(ss[k]&&ss[k].k!=="arvio")setSrc(k,"malli")});
+      ["lap","fpl","tank","rate","tt","loss","to","sim"].forEach(k=>{const id2=SID[k]||k,x=cfg.cars[sib]?.[k];if(x!=null&&c0[k]==null&&$(id2)&&!$(id2).disabled){$(id2).value=k==="lap"?lt(+x):k==="sim"?(+x?"Kyllä":"Ei"):String(+x);if(SRCF.includes(id2))setSrc(id2,"malli")}});AUTONOTE=`Kopio auton #${sib} arvoista (sama automalli). Muutokset eivät vaikuta toisiinsa.`}
+    if(id){$("trk").value=id;applyTrack(id);TRKKEPT=[];keptUI();AUTONOTE=(AUTONOTE?AUTONOTE+" ":"")+`Pohja valittu kisan radan mukaan: ${TRACKS[id].name}.`}}
   if(dr&&dr.dirty&&dr.v){Object.entries(dr.v).forEach(([k,x])=>{if($(k)&&k!=="trk"&&!$(k).disabled)$(k).value=x});F={...F,...dr.F,sc:F.sc,mand:F.mand};SRC=dr.src||{};if(dr.trk&&$("trk").querySelector(`option[value="${dr.trk}"]`))$("trk").value=dr.trk;VDIRTY=true;if((dr.base||0)!==BASETS)BASESIG="vanha"}
   if(dr&&dr.tsel)tselKey=dr.tsel;
-  if($("trk").value==="oma"){set("trkNote",fromModel?`Auton #${num} arvot automallin ${fromModel} profiilista (ota käyttöön tallentaaksesi autolle).`:+c.lap>0&&+c.fpl>0?`Auton #${num} arvot kisan asetuksista.`:`Autolla #${num} ei vielä ole arvoja kisassa: syötä ne Lähtötietoihin tai opeta kisan datasta.`)}
+  if($("trk").value==="oma"){set("trkNote",fromModel?`Auton #${num} arvot automallin ${fromModel} profiilista (ota käyttöön tallentaaksesi autolle).`:+c.lap>0&&+c.fpl>0?`Auton #${num} arvot kisan asetuksista.`:`Autolla #${num} ei vielä ole arvoja kisassa: syötä ne Auton arvoihin tai opeta kisan datasta.`)}
   RACEV={tank:c0.tank??null,lap:c.lap??null,fpl:c.fpl??null,rate:c.rate??null,tt:c.tt??null,loss:c.loss??null};
   try{localStorage.setItem(KEY+"-xfercar",num)}catch(e){}
-  applyF();PROFREADY=true;RULESIG="";onRace();calc();if(FB&&!EMBED)liveConnectFB();toPW({type:"car",num});draftNote();
-  $("xferMsg").textContent=VDIRTY?`Auton #${num} luonnos jatkuu siitä, mihin jäit.`:p&&p.v?`Auton #${num} arvot ladattu kisasta.`:!(+c.lap>0&&+c.fpl>0&&+c.tank>0)?`Autolla #${num} ei vielä ole kaikkia arvoja: valitse Rata ja auto -esiasetus, syötä ne Lähtötietoihin tai opeta kisan datasta.`:from.length?`Auton #${num} arvot kisan asetuksista. Tarkista mallit (kuluma, säästö) ja valitse taktiikka.`:`Autolla #${num} ei vielä ole arvoja: syötä ne tai opeta kisan datasta, ja ota käyttöön.`}
+  applyF();PROFREADY=true;RULESIG="";onRace();calc();if(FB&&!EMBED)liveConnectFB();toPW({type:"car",num});draftNote();if(AUTONOTE)set("trkNote",AUTONOTE+" "+($("trkNote").textContent||""));if(EMBED&&BADIN)showTab("perus");
+  $("xferMsg").textContent=VDIRTY?`Auton #${num} luonnos jatkuu siitä, mihin jäit.`:p&&p.v?`Auton #${num} arvot ladattu kisasta.`:!(+c.lap>0&&+c.fpl>0&&+c.tank>0)?`Autolla #${num} ei vielä ole kaikkia arvoja: valitse Rata ja auto -esiasetus, syötä ne Auton arvoihin tai opeta kisan datasta.`:from.length?`Auton #${num} arvot kisan asetuksista. Tarkista mallit (kuluma, säästö) ja valitse taktiikka.`:`Autolla #${num} ei vielä ole arvoja: syötä ne tai opeta kisan datasta, ja ota käyttöön.`}
 $("xferCar").onchange=()=>loadCar($("xferCar").value);
 /* Käytössä oleva taktiikka ja tallentamattomat auton arvot yläpalkissa */
 function carNow(){return{tank:I.tank,lap:+I.lap.toFixed(3),fpl:+I.f.toFixed(3),rate:I.rate,tt:I.tr,loss:I.pl,to:I.to,sim:I.sim?1:0,res:+I.res.toFixed(2)}}
@@ -1100,7 +1138,7 @@ function renderPV(){if(!PLP)return;PVS=pvState();if(!PVS){$("pvBox").innerHTML='
   try{$("pvBox").innerHTML=(PLP.preRace()?"":`<p class="bad" style="margin:0 0 6px;font-size:13px">Kisa on käynnissä: taktiikan stintit lasketaan kisan alusta, joten ajettujen stinttien jälkeen ne eivät välttämättä sovi nykytilaan. Loppukisan optimi: Pitwallin stint plan → Laske loppu uudelleen.</p>`)+`<p class="sub" style="margin:0 0 6px">Esikatselu: näin Pitwallin stint plan näyttää tällä taktiikalla. Kuskit ja spotterit valitaan Pitwallin stint planissa (kierto Asetusten kuskilistasta).</p>`+PLP.html([curCar()],{editable:false})}catch(e){$("pvBox").textContent="Esikatselu epäonnistui: "+e.message}finally{PVS=null}}
 $("xferBtn").onclick=async()=>{
   if(BADIN){$("xferMsg").innerHTML=`<span class="bad">Täytä ensin: ${esc(BADIN)}.</span>`;toPW({type:"msg",html:$("xferMsg").innerHTML});return}
-  const num=curCar(),sp=selPlan();if(!num||!sp)return;const car=carNow();
+  const num=curCar(),sp0=selPlan();if(!num||!sp0)return;const OV=APPLYOV,sp=OV?{...sp0,stints:OV.stints,tyres:OV.tyres,tmask:OV.tmask,lit:null}:sp0,car=carNow();
   try{
     // auton arvot ennen tallennusta: muutokset kisan asetuksiin näytetään ja vahvistetaan
     const cur=await Sorsa.get("config/cars/"+num)||{},L={tank:["tankki"," l",1],lap:["kierrosaika","",3],fpl:["kulutus"," l/krs",2],rate:["tankkaus"," l/s",2],tt:["renkaanvaihto"," s/rengas",1],loss:["pit lane loss"," s",1],to:["renkaiden lisäaika"," s",1],sim:["renkaat ja tankkaus yhtä aikaa","",0]};
@@ -1111,13 +1149,13 @@ $("xferBtn").onclick=async()=>{
     const viol=PLP&&RS&&PLP.ruleIssues?PLP.ruleIssues(num,{stints:sp.stints,tyres:sp.tyres,tmask:sp.tmask}):[];if(viol.length)parts.push(`⚠ rikkoo sääntöjä: ${esc(viol.join("; "))}`);
     if(parts.length&&XCONF!==sig){XCONF=sig;$("xferBtn").textContent="Vahvista";$("xferMsg").innerHTML=`<span class="bad">Ottaa käyttöön taktiikan ${esc(sp.x.name)} ja ${parts.join(" sekä ")}.</span> Paina Vahvista${diff.length?", tai palauta kisan arvot valitsemalla auto uudelleen (Peru)":""}.`;return}
     XCONF="";$("xferBtn").textContent="Ota käyttöön kisassa";
-    const old=await Sorsa.get("config/plan/cars/"+num)||{},ov=JSON.parse(JSON.stringify(old.over||{})),kept=[];let tyr=0;const ts=Sorsa.now();
+    const old=await Sorsa.get("config/plan/cars/"+num)||{},ov=JSON.parse(JSON.stringify(OV&&OV.over||old.over||{})),kept=[];let tyr=0;const ts=Sorsa.now();
     Object.entries(ov).forEach(([n,o])=>{if(!o)return;if(o.t!=null){tyr++;delete o.t}if(o.d)kept.push(n);if(!Object.keys(o).length||(o.el!=null&&!o.d&&!o.s))delete ov[n]});   // uusi taktiikka: rengasvalinnat nollataan, kuskivalinnat säilyvät
-    const plan={stints:sp.stints,tyres:sp.tyres,tmask:sp.tmask,lit:sp.lit,drivers:null,order:null,snap:null,man:null,over:Object.keys(ov).length?ov:null,src:sp.x.kind==="sp"&&SPLAY?.src?SPLAY.src:"Sorsa Planner: "+sp.x.name,ts};
+    const plan={stints:sp.stints,tyres:sp.tyres,tmask:sp.tmask,lit:sp.lit,drivers:null,order:null,snap:null,man:OV&&OV.man||null,over:Object.keys(ov).length?ov:null,src:sp.x.kind==="sp"&&SPLAY?.src?SPLAY.src:"Sorsa Planner: "+sp.x.name+(OV?", muokattu käsin":""),ts};
     XFERTS=Date.now();
     await writeCar(num,{...carPaths(num,car),...modelPaths(num,car),[`planner/${num}`]:{...profNow(),ts},...Object.fromEntries(Object.entries(plan).map(([k,v])=>[`plan/cars/${num}/${k}`,v]))},"taktiikan käyttöönotto");
     dropDraft(num);BASETS=ts;
-    RACEV={...car};XFERTS=Date.now();
+    RACEV={...car};XFERTS=Date.now();APPLYOV=null;
     $("xferMsg").innerHTML=`<span class="ok">Käytössä kisassa #${esc(num)}: ${esc(sp.x.name)}, ${sp.stints.length+1} stinttiä.</span>${kept.length?` Pitwallissa käsin valitut kuskit säilyivät (${kept.length}).`:""}${tyr?` Käsin valitut renkaat (${tyr}) nollattiin: renkaat tulevat taktiikasta.`:""}`+modelOffer(num,car);draftNote();
   }catch(e){$("xferMsg").innerHTML='<span class="bad">Tallennus epäonnistui: '+esc(e.message||e)+'</span>'}
   finally{toPW({type:"msg",html:$("xferMsg").innerHTML,confirm:$("xferBtn").textContent==="Vahvista"})}   // tulos ja vahvistuspyyntö Pitwallin esikatselun palkkiin
@@ -1125,7 +1163,8 @@ $("xferBtn").onclick=async()=>{
 /* Pitwallista: auton valinta, käyttöönotto esikatselun bannerista, esikatselun peruminen (valitaan käytössä oleva taktiikka) */
 window.addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||!e.data.sorsa)return;const m=e.data;
   if(m.type==="car"&&m.num&&m.num!==curCar()&&[...$("xferCar").options].some(o=>o.value===m.num)){$("xferCar").value=m.num;loadCar(m.num)}
-  else if(m.type==="apply")$("xferBtn").click();
+  else if(m.type==="tab"){if(TABS.includes(m.tab))showTab(m.tab);if(m.tab==="taktiikka"&&PVHOLD){PVHOLD=false;postPreview()}}
+  else if(m.type==="apply"){APPLYOV=m.ov||null;$("xferBtn").click()}
   else if(m.type==="reset"){if(curCar()){dropDraft(curCar());loadCar(curCar())}}});
 addEventListener("storage",e=>{if(RACE&&curCar()&&e.key===dKey(curCar())&&!VDIRTY&&PROFREADY&&/"dirty"/.test(e.newValue||""))loadCar(curCar())});   // sama luonnos toisella välilehdellä   // Peru: kisan arvot ja käytössä oleva taktiikka takaisin
 if(EMBED&&window.ResizeObserver){let lh=0;const m=document.querySelector("main");new ResizeObserver(()=>{const h=Math.ceil(m.getBoundingClientRect().bottom+scrollY+12);if(Math.abs(h-lh)>4){lh=h;toPW({type:"height",h})}}).observe(m)}   // sisällön korkeus (ei kehyksen), jotta kehys myös kutistuu
