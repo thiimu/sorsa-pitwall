@@ -6,11 +6,11 @@
 <title>Sorsa Pitwall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="core/sorsa.css?v=3.35">
-<script src="core/sorsa-core.js?v=3.35"></script>
-<script src="core/sorsa-models.js?v=3.35"></script>
-<script src="core/sorsa-runs.js?v=3.35"></script>
-<script src="core/sorsa-plan.js?v=3.35"></script>
+<link rel="stylesheet" href="core/sorsa.css?v=3.35.1">
+<script src="core/sorsa-core.js?v=3.35.1"></script>
+<script src="core/sorsa-models.js?v=3.35.1"></script>
+<script src="core/sorsa-runs.js?v=3.35.1"></script>
+<script src="core/sorsa-plan.js?v=3.35.1"></script>
 </head>
 <body>
 
@@ -661,7 +661,7 @@ function tacOpen(num){setView('plan');const d=$('tacDet');d.open=true;tacInit(nu
 function tacPost(m){const f=$('tacFrame');if(f&&f.dataset.on&&f.contentWindow)f.contentWindow.postMessage({sorsa:1,...m},location.origin)}
 /* Ennen kisaa Taktiikka on auki; kisassa stint plan on ylimpänä ja Taktiikka kiinni sen alla */
 let TACMODE='';
-function tacMode(){const m=PL.preRace()?'pre':'race';if(m===TACMODE)return;TACMODE=m;$('vPlan').classList.toggle('inrace',m==='race');let o=m==='pre';try{const v=localStorage.getItem('pw-tacopen-'+m);if(v!=null)o=v==='1'}catch(e){}if(TACCAR&&AUTO0){o=true;AUTO0=null}$('tacDet').open=o}
+function tacMode(){const m=PL.preRace()?'pre':'race';if(m===TACMODE)return;TACMODE=m;$('vPlan').classList.toggle('inrace',m==='race');let o=m==='pre';try{const v=localStorage.getItem('pw-tacopen-'+m);if(v!=null)o=v==='1'}catch(e){}if(AUTO0&&performance.now()<30000)o=true;$('tacDet').open=o}
 $('tacDet').querySelector('summary').addEventListener('click',()=>setTimeout(()=>{try{localStorage.setItem('pw-tacopen-'+TACMODE,$('tacDet').open?'1':'0')}catch(e){}},0));
 $('tacDet').addEventListener('toggle',()=>{if($('tacDet').open)tacInit()});
 let PFOLD=true;document.addEventListener('click',e=>{if(!e.target.closest('[data-pfold]'))return;PFOLD=!PFOLD;renderPlan(true)});
