@@ -6,11 +6,11 @@
 <title>Sorsa Pitwall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="core/sorsa.css?v=3.34">
-<script src="core/sorsa-core.js?v=3.34"></script>
-<script src="core/sorsa-models.js?v=3.34"></script>
-<script src="core/sorsa-runs.js?v=3.34"></script>
-<script src="core/sorsa-plan.js?v=3.34"></script>
+<link rel="stylesheet" href="core/sorsa.css?v=3.35">
+<script src="core/sorsa-core.js?v=3.35"></script>
+<script src="core/sorsa-models.js?v=3.35"></script>
+<script src="core/sorsa-runs.js?v=3.35"></script>
+<script src="core/sorsa-plan.js?v=3.35"></script>
 </head>
 <body>
 
@@ -301,7 +301,7 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 <p>Ylimpänä lukee aina <b>Seuraavaksi</b>: mitä kannattaa tehdä nyt. Sen alla on jokaisen auton tila ja lähtötarkastus. Kokeilut ovat luonnos omassa selaimessasi; muut näkevät ne vasta, kun painat <i>Ota käyttöön</i> (tai <i>Tallenna vain arvot</i>). <i>Kumoa</i> palauttaa edellisen tilan.</p>
 <ol>
 <li><b>Auton arvot:</b> valitse auto Plannerin ylärivistä. Syötä kierrosaika, kulutus, tankki, varabensa, tankkausnopeus, renkaanvaihto ja pit lane loss, valitse radan esiasetus tai opeta arvot IBT-tiedostosta tai kisan datasta. Jos arvoja puuttuu, laskuri ei laske.</li>
-<li><b>Harjoittele:</b> käynnistä Bridge (3.24 tai uudempi) ja avaa Sorsa Driver rigille. Jokainen ajo kirjautuu itse, myös Test Drivessa ja eri numeroilla; Driver kysyy, kuka ajaa. Plannerin Testiajo-välilehti laskee ajoista kaikkien kuskien keskiarvon ja näyttää, mitä vielä puuttuu.</li>
+<li><b>Harjoittele:</b> käynnistä Bridge (3.25 tai uudempi) ja avaa Sorsa Driver rigille. Jokainen ajo kirjautuu itse, myös Test Drivessa ja eri numeroilla; Driver kysyy, kuka ajaa. Plannerin Testiajo-välilehti laskee ajoista kaikkien kuskien keskiarvon ja näyttää, mitä vielä puuttuu.</li>
 <li><b>Taktiikka:</b> valitse taktiikka listasta. Se näkyy heti stint planissa esikatseluna, jota voi myös muokata, ja ruudun alareunan palkki vertaa sitä käytössä olevaan (pitit, rengasvaihdot, maaliaika).</li>
 <li><i>Ota käyttöön</i> tallentaa taktiikan ja auton arvot kisaan, <i>Peru</i> palaa käytössä olevaan. Jos kisan arvot muuttuisivat, Sorsa kysyy vahvistuksen.</li>
 <li><b>Muokkaa stint planissa:</b> kuski ja spotteri (käsin valittu kuski pysyy samassa kellonajassa, vaikka pittejä tulisi lisää), renkaat R-sarakkeen valikosta ja stintin pituus Krs-solusta (bensan riittävyys tarkistetaan).</li>
@@ -314,7 +314,7 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 <li><b>Muiden autojen historia ja Vmax:</b> klikkaa auton riviä tai Pits-lukua Standings-taulukossa: pitti- ja stinttihistoria, luokan keskiarvot ja auton huippunopeus (Vmax, viimeisten kierrosten mediaani ilman imu- ja turva-autokierroksia; Bridge 3.17). Vmax näkyy myös taulukon omana sarakkeena.</li>
 <li><b>Kierrosaikakaavio:</b> <i>Katto</i> rajaa pystyakselin mediaanista (oletus 105 %). Katon yli menevät kierrokset (pitit, turva-auto, spinnit) näkyvät merkkinä yläreunassa, joten kaavio ei hajoa.</li>
 <li><b>Pittihistoria:</b> auton kortin <i>Pittihistoria</i> näyttää jokaisen pitin: kierros, kellonaika, kuski ulos → sisään, pit lane- ja ruutuaika, pit loss (varikkotien hidastus ilman ruutuaikaa) ja pitin kokonaishinta (Yht. = pit loss + ruutuaika), tankattu bensa (~ = arvio ruutuajasta), vaihdetut renkaat ja stintin pituus. Merkinnät-kenttään voi kirjoittaa huomion (esim. splash turva-auton takana), se tallentuu kisaan. Muiden autojen pitit ja stintit: klikkaa auton riviä kenttälistassa (Auton historia).</li>
-<li><b>Turva-auto ja varikko:</b> Sorsa tunnistaa iRacingin turva-auton itse, ja <i>Turva-auto</i>-painikkeella sen voi merkitä käsin (esim. sarjan oma SC). Kun turva-auto alkaa, varikko oletetaan kiinni, kunnes joku merkitsee järjestäjän pit openin: <i>Merkitse varikko AUKI</i> (paina kahdesti, toinen painallus vahvistaa) Pitwallissa tai Sorsa Driverissa, tai kuski painaa ratin varikkonappia (opetetaan Driverin <i>Varikkonappi</i>-painikkeella; vaatii Bridge 3.18:n). Merkintä näkyy heti kaikille saman kisan tiimeille, ja siinä lukee, kuka merkitsi ja milloin. iRacingin oma varikon tila näkyy erikseen; kun iRacing sulkee varikon, tila on kiinni merkinnästä riippumatta. Demossa <i>Simuloi turva-auto</i> näyttää toiminnan. Varikon ollessa kiinni Pitwall kertoo, montako kierrosta bensa riittää turva-auton vauhdilla (Asetukset: kulutus turva-auton aikana, oletus 60 %), ja alle 1,5 kierroksen kohdalla ehdottaa emergency pitiä.</li>
+<li><b>Turva-auto ja varikko:</b> napit näkyvät, kun turva-auto on valittu kisan säännöissä. Sorsa tunnistaa iRacingin turva-auton itse, ja <i>Turva-auto</i>-painikkeella sen voi merkitä käsin (esim. sarjan oma SC). Kun turva-auto alkaa, varikko oletetaan kiinni, kunnes joku merkitsee järjestäjän pit openin: <i>Merkitse varikko AUKI</i> (paina kahdesti, toinen painallus vahvistaa) Pitwallissa tai Sorsa Driverissa, tai kuski painaa ratin varikkonappia (opetetaan Driverin <i>Varikkonappi</i>-painikkeella; vaatii Bridge 3.18:n). Merkintä näkyy heti kaikille saman kisan tiimeille, ja siinä lukee, kuka merkitsi ja milloin. iRacingin oma varikon tila näkyy erikseen; kun iRacing sulkee varikon, tila on kiinni merkinnästä riippumatta. Demossa <i>Simuloi turva-auto</i> näyttää toiminnan. Varikon ollessa kiinni Pitwall kertoo, montako kierrosta bensa riittää turva-auton vauhdilla (Asetukset: kulutus turva-auton aikana, oletus 60 %), ja alle 1,5 kierroksen kohdalla ehdottaa emergency pitiä.</li>
 <li><b>Mitattu arvo voittaa:</b> kun kisassa on ajettu tarpeeksi kierroksia, kulutus ja kierrosaika vaihtuvat suunnitelman arvoista mitattuihin. Jos täyden tankin kierrosmäärä muuttuu, siitä tulee viesti: <i>OK</i> kuittaa, <i>Pidä oma arvo</i> käyttää suunnitelman arvoa. Oma arvo on merkitty kortissa ja Driverissa, ja sen vapauttaa kortin tai stint planin <i>Käytä mitattua</i>.</li>
 <li><b>Stint plan</b> seuraa toteutuneita pittejä. Jos stintti poikkeaa suunnitelmasta (esim. turva-auto), näkyviin tulee huomautus, ja <i>Laske loppu uudelleen</i> laskee loppukisan optimin nykytilasta. Napin vieressä näkyy optimi, ja ennen vahvistusta vanha ja uusi rinnakkain (pitit, renkaat, säästö, maali). Bensansäästöä käytetään vain, jos säästön hinta on annettu tai mitattu Plannerissa. Punainen rivi kertoo, jos käsin valittu kuski ei enää osu mihinkään stinttiin.</li>
 <li><b>Pittiaikajana:</b> luokan autojen stintit palkkeina kierroksittain ja pitit merkkeinä (P = ilman renkaita, R4 / R2 = renkaat, ~ = päätelty). Luokka vaihtuu Pitit-paneelin valinnasta.</li>
@@ -372,7 +372,7 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
   <details id="drvDet"><summary><h2>Kuskit ja spotterit <span class="mute" id="drvInfo" style="font:400 13px Barlow,sans-serif"></span></h2></summary>
   <div id="pcfgCars" class="pcfg"></div>
   <div class="dlgb" style="justify-content:flex-start"><button class="swap" id="planSave">Tallenna asetukset</button><span class="mute" id="planSaved" style="align-self:center;font-size:13px"></span></div>
-  <p class="mute" style="font-size:13px;margin:6px 0 0">Kuskit kiertävät Asetusten kuskilistan järjestyksessä, ja kuski ajaa peräkkäin valitun määrän stinttejä, ellei ajoraja tule vastaan. Stinttien pituudet ja renkaat tulevat Taktiikka-paneelissa käyttöön otetusta taktiikasta. Spotterit kiertävät valitun vuoron pituuden mukaan. Muuta yksittäistä stinttiä taulukosta: kuski, spotteri tai Krs-solusta stintin pituus (bensa tarkistetaan). Kisan aikana Laske loppu uudelleen korvaa loppukisan stintit optimilla nykytilasta; käsin valittu solu saa keltaisen reunan ja pysyy samassa kellonajassa, vaikka pittejä tulisi lisää. Listan ensimmäinen vaihtoehto (↻) palauttaa kierron. R = renkaanvaihto stintin lopun pitissä, klikkaa vaihtaaksesi. Ajat ovat kellonaikoja (kisa-aika = simulaattorin aika).</p>
+  <p class="mute" style="font-size:13px;margin:6px 0 0">Kuskit kiertävät Asetusten kuskilistan järjestyksessä, ja kuski ajaa peräkkäin valitun määrän stinttejä, ellei ajoraja tule vastaan. Stinttien pituudet ja renkaat tulevat Taktiikka-paneelissa käyttöön otetusta taktiikasta. Spotterit kiertävät valitun vuoron pituuden mukaan. Muuta yksittäistä stinttiä taulukosta: kuski, spotteri tai Krs-solusta stintin pituus (bensa tarkistetaan). Kisan aikana Laske loppu uudelleen korvaa loppukisan stintit optimilla nykytilasta; käsin valittu solu saa keltaisen reunan ja pysyy samassa kellonajassa, vaikka pittejä tulisi lisää. Listan ensimmäinen vaihtoehto (↻) palauttaa kierron. R = renkaanvaihto stintin lopun pitissä, valitse listasta. Ajat ovat kellonaikoja (kisa-aika = simulaattorin aika).</p>
   </details>
 </section>
 <section class="panel tacp" id="tacPanel" aria-label="Taktiikka">
@@ -621,7 +621,7 @@ function renderWear(){
     const nmT=m=>{const t=PL.tyName(m),c=CORN.filter((k,i)=>m&(1<<i)).join(' ');return t===c||m===15?t:`${t} (${c})`},rest=15&~fc.must;
     FCLOW[num]=fixed?null:fc.miss;
     const rec=fixed?['mute','Säännöt: renkaat vaihdetaan ja tankki täytetään joka pitissä']:fc.rows.length<2?['ok','✓ Ei enää pittejä: renkaat maaliin asti']:fc.must?[fc.miss?'bad':'warn',`${fc.miss?'⚠':'!'} Seuraavassa pitissä vaihda ${nmT(fc.must)}${rest?`, muut kestävät vähintään yhden stintin lisää`:''}${fc.miss?`. Stint planissa: ${nmT(fc.planMask)}`:''}`]:['ok',CORN.every(k=>fc.need[k]==null)?'✓ Kaikki renkaat kestävät maaliin asti':'✓ Kaikki renkaat kestävät vielä seuraavankin stintin'];
-    return`<div class="fct"><h3>#${esc(num)} ${esc(cfg.crew)} <span class="mute" style="font-weight:400">· ${fc.n} mitattua stinttiä</span></h3><div class="scroll"><table><thead><tr><th class="l">Ajankohta</th>${CORN.map(k=>`<th>${k}</th>`).join('')}${showT?'<th>Rata</th>':''}</tr></thead><tbody>${rows.join('')}</tbody></table></div><p class="rec" style="color:var(--${rec[0]})">${rec[1]}</p></div>`;
+    return`<div class="fct"><h3>#${esc(num)} ${esc(cfg.crew)} <span class="mute" style="font-weight:400">· ${fc.n} mitattua stinttiä</span></h3><div class="scroll"><table><thead><tr><th class="l">Ajankohta</th>${CORN.map(k=>`<th>${k}</th>`).join('')}${showT?'<th>Rata</th>':''}</tr></thead><tbody>${rows.join('')}</tbody></table></div><p class="rec" style="color:var(--${rec[0]}T,var(--${rec[0]}))">${rec[1]}</p></div>`;
   }).join('');
   $('fcNote').textContent=(anyB?'Ennuste huomioi radan lämpötilan vaikutuksen kulumaan'+(S.config?.forecast?.length?' (kilpailunjohdon ennuste). ':'. '):'Ennuste käyttää keskimääräistä kulumaa. ')+'Raja (⚠) tulee auton Taktiikka-paneelista, oletus '+PL.TYRE_LIMIT+' %. ! = alle 20 %-yksikköä rajasta. Stintit stint planista. – = kestää maaliin.';
   $('dw').innerHTML=nums.map(num=>{
@@ -649,7 +649,7 @@ function autoView(){newRace();if(VIEWSET||!S.config)return;if(PL.preRace())setVi
 /* ---------- taktiikka stint planin yläpuolella ----------
    Plannerin laskuri upotettuna (planner/?embed=1): auton arvot, mallit, taktiikkalista ja vertailu. Valittu taktiikka näkyy alla
    stint planissa esikatseluna (samat laskut kuin käytössä olevalle), ja Ota käyttöön tallentaa sen kisaan. */
-let PVM=null,PVS=null,PVMSG='',PVCONF=false,PVDISM='',PVOLD=null,TACCAR='',PVBAD='';
+let PVM=null,PVS=null,PVMSG='',PVCONF=false,PVDISM='',PVOLD=null,TACCAR='',PVBAD='',AUTO0=new URLSearchParams(location.search).get('auto');
 window.SorsaPW={state:()=>S,f:null,sub(f){this.f=f}};   // upotettu Planner saa kisan datan tästä (ei toista striimiä)
 const PLV=SorsaPlan.make(()=>PVS||S);let PRS=null;const PLR=SorsaPlan.make(()=>PRS||S);   // PLR: Laske loppu uudelleen -vertailu
 function tacInit(num){const d=$('tacDet'),f=$('tacFrame');if(!d)return;
@@ -661,7 +661,7 @@ function tacOpen(num){setView('plan');const d=$('tacDet');d.open=true;tacInit(nu
 function tacPost(m){const f=$('tacFrame');if(f&&f.dataset.on&&f.contentWindow)f.contentWindow.postMessage({sorsa:1,...m},location.origin)}
 /* Ennen kisaa Taktiikka on auki; kisassa stint plan on ylimpänä ja Taktiikka kiinni sen alla */
 let TACMODE='';
-function tacMode(){const m=PL.preRace()?'pre':'race';if(m===TACMODE)return;TACMODE=m;$('vPlan').classList.toggle('inrace',m==='race');let o=m==='pre';try{const v=localStorage.getItem('pw-tacopen-'+m);if(v!=null)o=v==='1'}catch(e){}if(TACCAR&&new URLSearchParams(location.search).get('auto'))o=true;$('tacDet').open=o}
+function tacMode(){const m=PL.preRace()?'pre':'race';if(m===TACMODE)return;TACMODE=m;$('vPlan').classList.toggle('inrace',m==='race');let o=m==='pre';try{const v=localStorage.getItem('pw-tacopen-'+m);if(v!=null)o=v==='1'}catch(e){}if(TACCAR&&AUTO0){o=true;AUTO0=null}$('tacDet').open=o}
 $('tacDet').querySelector('summary').addEventListener('click',()=>setTimeout(()=>{try{localStorage.setItem('pw-tacopen-'+TACMODE,$('tacDet').open?'1':'0')}catch(e){}},0));
 $('tacDet').addEventListener('toggle',()=>{if($('tacDet').open)tacInit()});
 let PFOLD=true;document.addEventListener('click',e=>{if(!e.target.closest('[data-pfold]'))return;PFOLD=!PFOLD;renderPlan(true)});
@@ -689,6 +689,7 @@ function planStat(){const el=$('planStat');if(!el)return;const cars=Object.keys(
   else if(pre){const e=L.find(x=>x.est.length);nx=e?go(`Kaikilla autoilla on taktiikka. Mittaa harjoituksessa vielä arviot: ${e.est.join(', ')} (#${e.n}).`,'Testiajo-ohje','car:'+e.n+':testi'):go('Suunnitelma on valmis. Käy lähtötarkastus läpi ennen kisaa.','','')}
   else if(nt)nx=go(`#${nt.n}: taktiikkaa ei ole. Laske loppu uudelleen tekee loppukisasta optimin nykytilasta.`,'','');
   else nx=go('Kisa käynnissä, suunnitelma seuraa toteutuneita pittejä.','Avaa Pitwall','race');
+  if(!pre&&L.length&&(S.session?.state>=5||timing(L[0].n).remain<=0))nx=go('Kisa on ohi. Kisaraportti löytyy Kisa-valikosta.','','');
   const C=pre&&cars.length?checks(L):null,w=C?C.filter(c=>!c.ok).length:0,open=el.querySelector('details.chk')?.open;
   const h=`<p class="nxt"><span><b>Seuraavaksi:</b> ${esc(nx.t)}</span>${nx.b?`<button type="button" class="swap" data-nxt="${esc(nx.a)}">${esc(nx.b)}</button>`:''}</p><div class="cars3">${L.map(x=>`<button type="button" data-nxt="car:${esc(x.n)}" aria-pressed="${x.n===TACCAR}"><b>#${esc(x.n)} ${esc(x.c.crew||'')}</b><span>${esc(txt(x))}</span></button>`).join('')}</div>${C?`<details class="chk" ${open?'open':''} style="margin-top:10px"><summary><b>Lähtötarkastus:</b> ${w?`⚠ ${w} ${w===1?'asia':'asiaa'} katsottava`:'✓ kunnossa'} <span class="mute">(ei estä mitään)</span></summary><ul>${C.map(c=>`<li>${c.ok?'✓':'⚠'} <b>${esc(c.h)}:</b> ${esc(c.t)}${c.b?` <button type="button" class="ghost" data-nxt="${esc(c.a)}" style="min-height:28px;padding:1px 10px">${esc(c.b)}</button>`:''}</li>`).join('')}</ul></details>`:''}`;
   setH(el,h)}
@@ -804,7 +805,7 @@ function reoptApply(num,r){const P=JSON.parse(JSON.stringify(S.config?.plan||{})
 function reoptCmp(num){try{const r=PL.reoptPlan(num);if(!r)return'';PRS={...S,config:{...S.config,plan:reoptApply(num,r)}};
   const f=R=>{const N=R.filter(x=>!x.past),p=N.filter(x=>!x.isLast),l=R[R.length-1];return{p:p.length,t:p.filter(x=>x.tyre).length,s:p.length?p[0].to:null,sv:Math.max(0,...N.filter(x=>x.save).map(x=>(1-x.save/PL.carP(num).fpl)*100)),e:l?klo(l.end):'–',k:l?Math.round(l.to):null}},a=f(buildPlan(num).rows),n=f(PLR.buildPlan(num).rows);
   const d=(t,x,y)=>`<span style="white-space:nowrap">${t} ${x===y?`<b>${x}</b>`:`${x} → <b>${y}</b>`}</span>`,sv=x=>x>0.5?'enintään '+Sorsa.dec(x,1)+' %':'ei';
-  return `<div style="color:var(--ink);display:flex;flex-wrap:wrap;gap:2px 14px">${[d('pittejä jäljellä',a.p,n.p),d('rengasvaihtoja',a.t,n.t),d('seuraava pitti krs',a.s==null?'–':Math.round(a.s),n.s==null?'–':Math.round(n.s)),d('säästö',sv(a.sv),sv(n.sv)),d('maali',a.e,n.e),d('kierroksia',a.k,n.k)].join('')}</div>`}catch(e){return''}finally{PRS=null}}
+  return `<div style="color:var(--ink);display:flex;flex-wrap:wrap;gap:2px 14px">${[d('pittejä jäljellä',a.p,n.p),d('rengasvaihtoja',a.t,n.t),d('seuraava pitti krs',a.s==null?'–':Math.round(a.s),n.s==null?'–':Math.round(n.s)),d((n.sv>a.sv+3?'⚠ ':'')+'säästö',sv(a.sv),sv(n.sv)),d('maali',a.e,n.e),d('kierroksia',a.k,n.k)].join('')}</div>${(g=>g==null?'':`<div style="color:var(--ink)">${Number.isNaN(g)?'Aikaeroa ei voi arvioida: nykyinen vaatii säästöä, jonka hintaa ei ole mitattu.':g<=-1?`Nykyinen on arviolta <b>${Math.round(-g)} s nopeampi</b>, mutta tarkista renkaiden riittävyys.`:g>=1?`Uusi on arviolta <b>${Math.round(g)} s nopeampi</b> maaliin (pitit, kuluma ja säästö mukana).`:'Ajallisesti sama kuin nykyinen.'} Maali ja kierrokset ovat ilman kuluman ja säästön vaikutusta.</div>`)(PL.optGain(num))}`}catch(e){return''}finally{PRS=null}}
 function confShow(){const now=Date.now();document.querySelectorAll('#plans [data-reopt],#plans [data-unplan]').forEach(b=>{const t=b.dataset.reopt!=null?'reopt':'unplan',on=CONF[t+':'+b.dataset[t]]>now;
   b.dataset.ok=on?'1':'';b.textContent=CONFT[t][on?1:0];b.classList.toggle('bad',on&&t==='unplan');
   /* vahvistuksen aikana näkyy, mitkä käsin tehdyt muutokset katoavat */
@@ -825,6 +826,7 @@ document.addEventListener('change',e=>{const el=e.target.closest('#plans input.l
   q.man={...(q.man||{}),[n]:1};savePlan(P,`#${num} stintin ${n} pituus`)});
 /* Laske loppu uudelleen: optimi nykytilasta suunnitelmaksi (kaksivaiheinen, ettei painu vahingossa) */
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-reopt]');if(!b)return;
+  {const c=S.cars?.[b.dataset.reopt]||{};if(c.onPit&&!PL.reoptPlan(b.dataset.reopt)){alert0(`#${b.dataset.reopt} on varikolla. Laske uudelleen, kun auto on tankattu.`);return}}
   if(!confArm('reopt:'+b.dataset.reopt))return;
   const num=b.dataset.reopt,r=PL.reoptPlan(num);if(!r){alert0('Optimia ei voi laskea: bensa- tai kierrostieto puuttuu.');return}
   const P=reoptApply(num,r);
@@ -1172,7 +1174,7 @@ function carCard(num,now){
   </div>
   <div class="sl">${(L=>L.length?`<div class="mute" style="font-size:13px">${L.map(x=>`Oma ${x.t} <b class="warn">${x.f(x.plan)}</b> · mitattu ${x.f(x.meas)} <button type="button" class="ghost" data-val="free" data-num="${esc(num)}" data-k="${x.k}" style="min-height:32px;padding:2px 10px;font-size:13px">Käytä mitattua</button>`).join('<br>')}</div>`:'')(PL.values(num).filter(x=>x.own&&x.meas))}</div>
   <div class="sl">${repairBox(num)}</div><div class="sl">${npBox(num)}</div><div class="sl">${repLine(num)}</div><div class="sl">${rejoinBox(num)}</div>
-  <div class="sl">${(ft=>ft?`<div class="ftl" title="Fuel target: kulutus, jolla bensa (miinus varabensa ${Sorsa.dec(ft.res,1)} l) riittää">Fuel target ${ft.last?'maaliin':'krs '+ft.lap}: ${ft.plenty?`<b class="ok">✓</b> <span class="mute">${Sorsa.ownVal(S,num,'fpl')?'oma':'nyt'} ${Sorsa.dec(ft.cur,2)} l/krs</span>`:`<b class="${ft.cur>ft.t0?'warn':'ok'}">${ft.cur>ft.t0?'⚠ ':'✓ '}${Sorsa.dec(ft.t0,2)}</b> · ${ft.last?'maali +1':'+1 krs'}: <b>${ft.ok1?Sorsa.dec(ft.t1,2):'ei realistinen'}</b> <span class="mute">l/krs · ${Sorsa.ownVal(S,num,'fpl')?'oma':'nyt'} ${Sorsa.dec(ft.cur,2)}</span>`}${ft.plenty?` · <b class="ok">riittää, ylimääräistä ${Sorsa.dec(ft.surplus,1)} l</b>`:ft.beyond&&!ft.last?` · <span class="warn">suunnitelma krs ${ft.lap} vaatii säästöä ${Sorsa.dec(ft.save0,2)} l/krs, ilman säästöä krs ${ft.noSaveLap}</span>`:''}</div>`:'')(PL.fuelTarget(num))}</div>
+  <div class="sl">${(ft=>ft?`<div class="ftl" title="Fuel target: kulutus, jolla bensa (miinus varabensa ${Sorsa.dec(ft.res,1)} l) riittää">Fuel target ${ft.last?'maaliin':'krs '+ft.lap}: ${ft.plenty?`<b class="ok">✓</b> <span class="mute">${Sorsa.ownVal(S,num,'fpl')?'oma':'nyt'} ${Sorsa.dec(ft.cur,2)} l/krs</span>`:`<b class="${ft.cur>ft.t0?'warn':'ok'}">${ft.cur>ft.t0?'⚠ ':'✓ '}${Sorsa.dec(ft.t0,2)}</b> · ${ft.last?'maali +1':'+1 krs'}: <b>${ft.ok1?Sorsa.dec(ft.t1,2)+' l/krs':'ei realistinen'}</b> <span class="mute">· ${Sorsa.ownVal(S,num,'fpl')?'oma':'nyt'} ${Sorsa.dec(ft.cur,2)}</span>`}${ft.plenty?` · <b class="ok">riittää, ylimääräistä ${Sorsa.dec(ft.surplus,1)} l</b>`:ft.beyond&&!ft.last?` · <span class="warn">suunnitelma krs ${ft.lap} vaatii säästöä ${Sorsa.dec(ft.save0,2)} l/krs, ilman säästöä krs ${ft.noSaveLap}</span>`:''}</div>`:'')(PL.fuelTarget(num))}</div>
   <div class="grid4">
    <div><span>Viimeisin</span><b>${fmtLap(c.last)}</b></div><div><span>Ka 3 krs</span><b>${fmtLap(c.avg3??c.avg5)}</b></div>
    <div><span>Väli edellä</span><b>${c.gapA!=null?c.gapA.toFixed(1):'–'}</b></div><div><span>Väli takana</span><b>${c.gapB!=null?Math.abs(c.gapB).toFixed(1):'–'}</b></div>

@@ -135,12 +135,12 @@
       for (const m of FS ? [1] : [0, 1]) { const a1 = m ? 0 : a;
         for (let L = 1; L <= Lmax && n + L <= N; L++) { if (!ok(a1, L)) break;
           const end = n + L === N ? (p >= mp ? 0 : Infinity) : (FS ? pitFS(L) : 0) + Q[ix(Math.min(p + 1, mp), n + L, Math.min(A - 1, a1 + L))]; if (end === Infinity) continue;
-          const c = (FS ? 0 : pit(lit(L), !!m)) + tc(a1, L) + FW[L] + end; if (c < best) { best = c; ch = m * 10000 + L } } }
+          const c = (FS ? 0 : pit(lit(L), !!m)) + tc(a1, L) + FW[L] + end; if (c < best - 1e-6 || c < best + 1e-6 && L > ch % 10000) { best = Math.min(best, c); ch = m * 10000 + L } } }   // tasatilanteessa pidempi stintti ensin
       Q[ix(p, n, a)] = best; CH[ix(p, n, a)] = ch }
     const L0max = o.fuel0 != null ? Math.floor(Math.max(0, o.fuel0 - res) / (f * sv) + 1e-9) : Lmax; let best = Infinity, L0 = -1;
     for (let L = 1; L <= Math.min(L0max, N); L++) { if (!ok(a0, L)) break;
       const fw = o.fuel0 != null ? fc(o.fuel0, L) : FW[L], end = L === N ? (mp <= 0 ? 0 : Infinity) : (FS ? pitFS(L) : 0) + Q[ix(Math.min(1, mp), L, Math.min(A - 1, a0 + L))];
-      const c = tc(a0, L) + fw + end; if (c < best) { best = c; L0 = L } }
+      const c = tc(a0, L) + fw + end; if (c < best + 1e-6) { best = Math.min(best, c); L0 = L } }
     if (L0 < 0) return null;
     const Ls = [], ms = []; let n = L0, p = Math.min(1, mp), a = a0 + L0; if (n < N) Ls.push(L0);
     while (n < N) { const ch = CH[ix(p, n, Math.min(A - 1, a))]; if (ch < 0) return null; const m = Math.floor(ch / 10000), L = ch % 10000; ms.push(m ? 15 : 0); if (m) a = 0;

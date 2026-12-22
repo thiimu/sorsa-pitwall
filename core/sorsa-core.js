@@ -242,7 +242,7 @@
     fieldRows(st); keepField(st); mergeStops(st); fixSwaps(st);
     return st;
   }
-  const BRIDGE_VERSION = '3.24';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
+  const BRIDGE_VERSION = '3.25';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
   const vnum = v => String(v || '0').split('.').map(Number).reduce((a, x, i) => a + (x || 0) / Math.pow(100, i), 0);
   const isOnline = cfg => !!(cfg && cfg.type === 'online');
 
@@ -307,7 +307,7 @@
   /* Kuskien värit samat joka näkymässä: järjestys Asetusten autoista ja kuskilistoista. Ensin sininen ja oranssi (puna-vihersokeus), nimi aina näkyvissä. */
   /* värit valittu niin, että ne erottuvat myös puna-vihersokeana (OKLab-ero lasketusti suurin ensimmäisille) ja musta teksti näkyy päällä; ei violettia sinisen rinnalla */
   /* järjestys: neljä peräkkäistä (yhden auton kuskit) erottuvat toisistaan mahdollisimman hyvin */
-  const DRVPAL = ['#6fb8ff', '#ff9f5a', '#a5ffff', '#b47887', '#3c87ff', '#f0d23c', '#d0d5da', '#c8892b', '#7f8c99', '#e1ff1e', '#87d2c3', '#5a963c', '#5a96c3', '#d2f0a5', '#ffb3e6', '#d29687'];
+  const DRVPAL = ['#6fb8ff', '#ff9f5a', '#a5ffff', '#b47887', '#7f8c99', '#f0d23c', '#d0d5da', '#c8892b', '#3c87ff', '#e1ff1e', '#87d2c3', '#5a963c', '#5a96c3', '#d2f0a5', '#ffb3e6', '#d29687'];
   function driverColors(st, extra) {
     const m = {}; let i = 0; const add = n => { if (n && !(n in m)) m[n] = DRVPAL[i++ % DRVPAL.length] }, C = (st && st.config) || {};
     Object.values(C.cars || {}).forEach(c => ((c && c.drivers) || []).forEach(add)); Object.values((C.plan && C.plan.cars) || {}).forEach(q => { ((q && q.order) || []).forEach(add); ((q && q.spotters) || []).forEach(add) }); (extra || []).forEach(add); return m;

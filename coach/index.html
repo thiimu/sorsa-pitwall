@@ -3,9 +3,9 @@
 <title>Sorsa Coach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.34">
-<script src="../core/sorsa-core.js?v=3.34"></script>
-<script src="../core/sorsa-models.js?v=3.34"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.35">
+<script src="../core/sorsa-core.js?v=3.35"></script>
+<script src="../core/sorsa-models.js?v=3.35"></script>
 <style>
 :root{--zone:var(--panel2);--rule:var(--line);--mut:var(--mute);--grid:var(--line);--good:var(--ok);--strip:var(--acc);--push:var(--ok);--hold:var(--panel2);--ease:var(--warn);--pit:var(--mute)}
 h2{font-size:22px}h3{font-size:20px}
@@ -169,7 +169,7 @@ const label=c=>{const x=D.cars[c];if(!x)return '#'+c;const l=upto(c).at(-1);retu
 const who=c=>'#'+c;   // auton tunnus: vertailut ovat auton kaikkien kuskien kierroksista, ei yhden kuskin
 /* Kahden auton osuusvertailu nimetyillä puolilla: vasemmalle oma auto nopeampi, oikealle vertailuauto nopeampi */
 function duoBars(ds,a,b,ca,cb){const mx=Math.max(0.05,...ds.map(v=>Math.abs(v||0))),hi=ds.indexOf(Math.max(...ds));
- return `<div class="sb duohead"><span></span><div class="dh"><span style="color:${ca}">← ${esc(a)} nopeampi</span><span style="color:${cb}">${esc(b)} nopeampi →</span></div><span></span><span></span></div>`+
+ return `<div class="sb duohead"><span></span><div class="dh"><span style="color:color-mix(in srgb,${ca} 70%,var(--ink))">← ${esc(a)} nopeampi</span><span style="color:color-mix(in srgb,${cb} 70%,var(--ink))">${esc(b)} nopeampi →</span></div><span></span><span></span></div>`+
   ds.map((v,k)=>v==null||isNaN(v)?'':`<div class="sb"><span>${esc(SN(k))}</span><div class="t"><i style="left:${v<0?50+v/mx*50:50}%;width:${Math.abs(v)/mx*50}%;background:${v<0?ca:`repeating-linear-gradient(135deg,${cb} 0 6px,transparent 6px 9px)`}${k==hi&&v>0.02?`;box-shadow:0 0 0 2px ${css('--ease')}`:''}"></i><i style="left:50%;width:1px;background:${css('--rule')}"></i></div><span class="num" style="text-align:right">${f2(Math.abs(v),3)}</span><span class="who" style="color:${Math.abs(v)<0.005?css('--mut'):v<0?ca:cb}">${Math.abs(v)<0.005?'tasan':esc(v<0?a:b)}${k==hi&&v>0.02?' · suurin ero':''}</span></div>`).join('')}
 
 /* ---------- data: demo-tiedosto tai Firebase ---------- */

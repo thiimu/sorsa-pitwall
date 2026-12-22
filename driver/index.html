@@ -7,16 +7,17 @@
 <title>Sorsa Driver</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.34">
-<script src="../core/sorsa-core.js?v=3.34"></script>
-<script src="../core/sorsa-models.js?v=3.34"></script>
-<script src="../core/sorsa-runs.js?v=3.34"></script>
-<script src="../core/sorsa-plan.js?v=3.34"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.35">
+<script src="../core/sorsa-core.js?v=3.35"></script>
+<script src="../core/sorsa-models.js?v=3.35"></script>
+<script src="../core/sorsa-runs.js?v=3.35"></script>
+<script src="../core/sorsa-plan.js?v=3.35"></script>
 <style>
 /* Kuskin näyttö rigin vieressä: iso, rauhallinen, vain olennainen. Värit vain kun jotain pitää tehdä. */
 html,body{height:100%}
 body{display:flex;flex-direction:column;font-size:clamp(14px,1.25vw,26px);overflow:hidden}
 .top{position:static;padding:.5em 1.2em}
+@media (min-width:1701px){header.top .drv{max-width:14em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}}
 @media (min-width:1025px) and (max-width:1700px){header.top{gap:6px 10px}header.top button.ghost{padding-left:9px;padding-right:9px}header.top #ltxt{width:auto;max-width:8.5em}header.top .drv{max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}}
 @media (min-width:1025px) and (max-width:1250px){header.top{padding-left:12px!important;padding-right:12px!important;gap:6px 7px}header.top .drv{max-width:5em}header.top button.ghost{padding-left:7px;padding-right:7px;font-size:14px}}
 .top select{font:600 1.1em "Barlow Condensed",sans-serif;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:.2em .5em;min-height:40px}
@@ -94,6 +95,8 @@ body:not(.tv) .ft th:nth-child(5),body:not(.tv) .ft td:nth-child(5),body:not(.tv
    Valikko ja napit, joita ei ajon aikana tarvita, piiloon: ne löytyvät, kun ikkuna on korkeampi tai puhelin pystyssä. */
 @media (max-height:560px) and (min-width:601px){html,body{height:auto}body{overflow:auto}body:not(.field) main{flex:none;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;gap:8px;padding:8px 12px}header.top{padding-top:4px;padding-bottom:4px;gap:4px 14px}header.top .snav,#wheelBtn,#wheelPitBtn,header.top .rname{display:none!important}body:not(.field) .t{padding:6px 10px}.big{font-size:44px}.ftpair .big{font-size:40px}.gap .v{font-size:36px}.laps .big{font-size:30px}.sub{font-size:15px;margin-top:2px}.scban,.trban{margin:6px 12px 0;font-size:18px;padding:4px 10px}}
 @media (max-width:800px){body{overflow:auto}main{grid-template-columns:1fr;grid-template-rows:none;flex:none}html,body{height:auto}.gaps,.laps{grid-column:span 1;grid-template-columns:1fr}.empty{grid-column:span 1}.fuelt{grid-column:span 1}.ftpair .big{font-size:3.4em}}
+/* Kenttä puhelimessa pystyssä: kaksi lukua rivillä, taulukkoa voi vierittää sivulle */
+@media (max-width:600px){.hud{grid-template-columns:repeat(2,minmax(0,1fr))}.ft{overflow-x:auto}}
 #ltxt{display:inline-block;width:11.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}   /* kiinteä leveys: kello ei hypi tilatekstin vaihtuessa */
 /* liikennevaroitus: palkki ja paksu reunakehys koko näkymän ympärillä (huomaa ilman lukemista) */
 .trban{margin:.6vw 1.2em 0;padding:.4em 1em;border-radius:10px;background:#111;color:#fff;border:3px solid var(--warn);font:700 1.5em/1.2 "Barlow Condensed",sans-serif;letter-spacing:.02em}
@@ -101,7 +104,8 @@ body.traffic::after{content:"";position:fixed;inset:0;border:14px solid var(--wa
 .snddlg{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:16px 18px}.snddlg[open]{display:flex;flex-direction:column;gap:10px}.snddlg label{display:flex;gap:10px;align-items:center;font-size:1.05em}.snddlg input{width:22px;height:22px}
 header.top.alert #sndBtn{background:rgba(0,0,0,.08);color:#111;border-color:rgba(0,0,0,.25)}
 .fcw{margin:.3em 0;padding:.35em .7em;border:2px solid var(--warn);border-radius:8px;color:var(--warnT,var(--warn));font-weight:700;font-size:1.05em}
-.nextdrv{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;background:var(--panel,#1b1f24);border:3px solid var(--warn);border-radius:14px;padding:14px 18px;box-shadow:0 8px 30px #000a;display:flex;flex-direction:column;gap:10px;align-items:center;max-width:94vw}
+.nextdrv{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;background:var(--panel,#1b1f24);border:3px solid var(--warn);border-radius:14px;padding:14px 18px;box-shadow:0 8px 30px #000a;display:flex;flex-direction:column;gap:10px;align-items:center;max-width:94vw;box-sizing:border-box;max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px);overflow:auto}
+@media (max-width:900px){.nextdrv{width:94vw}#whoBtns button{min-height:46px;padding:4px 12px}}
 .nextdrv b{font-size:1.5em}.nextdrv #ndBtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.nextdrv button{font:700 1.25em Barlow,sans-serif;padding:.55em 1.1em;min-height:56px;border-radius:10px;border:2px solid var(--line,#444);background:none;color:inherit;cursor:pointer}.nextdrv button.cur{border-style:double;border-width:4px}
 .scinfo{font-weight:800;padding:.2em .6em;border-radius:8px;background:#111;color:#fff;letter-spacing:.03em}.scinfo.closed{background:#111;color:#fff;outline:3px solid #111;outline-offset:2px}
 /* turva-auto / varikko: koko levyinen palkki näkymän yläreunassa (ei pelkkä väri: teksti ja symboli) ja merkintänappi */
@@ -243,16 +247,17 @@ function practiceUI(me,c,x){const r=myRun();if(!r||!window.SorsaRuns)return fals
   const M=S.config?.models?.[r.mk]||{},mp=M.p||{},pn=k=>{const v=parseFloat(String(mp[k]??'').replace(',','.'));return isFinite(v)&&v>0?v:null},far=(v,ref,lim)=>v>0&&ref>0&&Math.abs(v/ref-1)>lim,W0=pn('wa0')&&pn('wp0')?(100-pn('wp0'))/pn('wa0'):null,wm=V.wear?V.wear.rate.reduce((a,b)=>a+b,0)/4:null;
   const chk=[[mine&&far(mine.lap,M.lap,.1)&&Sorsa.lap(+M.lap),mine&&far(mine.fpl,M.fpl,.1)&&D(+M.fpl,2)+' l/krs'],[far(V.loss,M.loss,.3)&&D(+M.loss,0)+' s'],[far(V.rate,M.rate,.3)&&D(+M.rate,2)+' l/s',far(V.tt,M.tt,.3)&&D(+M.tt,1)+' s/rengas'],[far(wm,W0,.3)&&'ka '+D(W0,1)+' %/krs']].map(L=>L.filter(Boolean).join(' · '));
   const need=Math.max(0,SorsaRuns.MIN-((mine&&mine.n)||r.good.length)),left=need>0?`Aja vielä ${need} kierros${need===1?'':'ta'} kisavauhtia.`:'';
-  const box=!V.loss||!(V.rate&&V.tt)?'Tankkaa täyteen ja vaihda 4 rengasta':!V.slow?'Tankkaa täyteen, ÄLÄ vaihda renkaita':!V.save?'Tankkaa täyteen':'Ei pakollista: kaikki on mitattu';
+  const inBox=r.end==='pit'&&(c.onPit||me?.onPit||now-r.te<240),out1=!inBox&&!V.loss&&r.prev&&(r.chg||[]).length&&!r.good.length;   // juuri lähtenyt mittauspitistä: ensin täysi kierros, ei uutta pittiä
+  const box=out1?'Aja 1 täysi kierros':!V.loss||!(V.rate&&V.tt)?'Tankkaa täyteen ja vaihda 4 rengasta':!V.slow?'Tankkaa täyteen, ÄLÄ vaihda renkaita':!V.save?'Tankkaa täyteen':'Ei pakollista: kaikki on mitattu';
   const after=!V.loss||!(V.rate&&V.tt)?'Aja pitin jälkeen vähintään 1 täysi kierros.':!V.slow?'Aja sama määrä kierroksia samoilla renkailla.':!V.save?'Aja vuorotellen: tavallinen kierros, noin 10 % säästävä kierros, ja sama uudelleen.':!V.wear?'Lopeta ajo radalla (ESC) tai pittiin: kuluma luetaan silloin.':'Voit lopettaa tai hioa setuppia.';
-  const inBox=r.end==='pit'&&(c.onPit||me?.onPit||now-r.te<240),cur=r.good.length?r.good[r.good.length-1]:null,first=run&&!r.good.length;
+  const cur=r.good.length?r.good[r.good.length-1]:null,first=run&&!r.good.length;
   /* kysytään kisavauhdista vain, kun ajo poikkeaa kuskin aiemmista selvästi (yli 1 % ajasta tai 3 % bensasta) */
   const dev=old&&r.good.length>=2&&r.lap&&(Math.abs(r.lap/old.lap-1)>0.01||r.fpl&&old.fpl&&Math.abs(r.fpl/old.fpl-1)>0.03),asked=S.runw?.[r.id]?.x!=null;
   if(!$('main').querySelector('.meas'))$('main')._h=null;   // toinen näkymä piirsi väliin
-  setH($('main'),`<div class="t"><h2>Bensa</h2><div class="big">${x.fl??(r.f1!=null&&r.fpl?Math.floor(r.f1/r.fpl):'–')}<small>krs</small></div><div class="sub">${c.fuel!=null?`<b>${D(c.fuel,1)} l</b> · `:r.f1!=null?`<b>${D(r.f1,1)} l</b> viime kierroksen lopussa · `:''}${r.fpl?`${D(r.fpl,2)} l/krs`:'kulutus: mitataan…'}</div></div>
+  setH($('main'),`<div class="t"><h2>Bensa</h2><div class="big">${r.fpl&&(c.fuel??r.f1)!=null?Math.floor((c.fuel??r.f1)/r.fpl+1e-6):'–'}<small>krs</small></div><div class="sub">${c.fuel!=null?`<b>${D(c.fuel,1)} l</b> · `:r.f1!=null?`<b>${D(r.f1,1)} l</b> viime kierroksen lopussa · `:''}${r.fpl?`${D(r.fpl,2)} l/krs`:'kulutus: mitataan…'}</div></div>
   <div class="t"><h2>Tämä ajo · ${esc(r.car||'')}</h2><div class="big">${first?'mitataan…':cur?Sorsa.lap(cur[0]):'–'}</div><div class="sub">${cur?'viimeisin · ':''}${r.good.length} kelpaavaa krs${r.lap?` · mediaani <b>${Sorsa.lap(r.lap)}</b>`:''} · renkaat ${r.age0?(r.newT?'uudet lähtiessä':D(Math.max(...['LF','RF','LR','RR'].map(k=>r.age0[k]||0)),0)+' krs lähtiessä'):'ikä ei tiedossa'}</div></div>
   <div class="t"><h2>Ajaa</h2><div class="big" style="font-size:2.4em">${esc(r.d||'ei tiedossa')}</div><div class="sub"><button type="button" class="ghost" id="whoChg" style="min-height:44px">Vaihda kuski</button></div></div>
-  <div class="t ${inBox?'pitbox':''}"><h2>${inBox?'Nyt pitissä':'Seuraavassa pitissä'}</h2><div style="font:700 1.7em/1.15 'Barlow Condensed',sans-serif">${esc(box)}</div><div class="sub">${esc(inBox?after:left||after)}</div></div>
+  <div class="t ${inBox?'pitbox':''}"><h2>${out1?'Nyt radalla':inBox?'Nyt pitissä':'Seuraavassa pitissä'}</h2><div style="font:700 1.7em/1.15 'Barlow Condensed',sans-serif">${esc(box)}</div><div class="sub">${esc(out1?'Siitä saadaan pit lane loss. Sen jälkeen voit lopettaa radalla (ESC), niin myös kuluma tallentuu.':inBox?after:left||after)}</div></div>
   ${(g=>{const bst=x.best||(g.length?Math.min(...g):null),k3=x.avg||(g.length>=3?(g[g.length-1]+g[g.length-2]+g[g.length-3])/3:null),gp=(q,v)=>q?`#${esc(q.num)} ${v&&v.t!=null?Sorsa.dec(v.t,2)+' s':'–'}`:'–';
     return bst||x.pos?`<div class="t wide1"><div class="meas"><div><span>Paras</span><b>${bst?Sorsa.lap(bst):'–'}</b></div><div><span>Ka 3 krs</span><b>${k3?Sorsa.lap(k3):'–'}</b></div>${x.pos?`<div><span>Sija luokassa</span><b>${x.pos}/${x.n}</b></div><div><span>Edellä</span><b>${gp(x.a,x.ga)}</b></div><div><span>Takana</span><b>${gp(x.b,x.gb)}</b></div>`:''}</div></div>`:''})(r.good.map(l=>l[0]))}
   ${dev&&!asked?`<div class="t wide1"><h2>Poikkesi aiemmista ajoistasi</h2><div class="sub" style="font-size:1.2em">Tämä ajo ${Sorsa.lap(r.lap)}${r.fpl?', '+D(r.fpl,2)+' l/krs':''}, aiemmin ${Sorsa.lap(old.lap)}${old.fpl?', '+D(old.fpl,2)+' l/krs':''}. Oliko tämä kisavauhtia? <button type="button" class="ghost" data-pace="0" style="min-height:48px;padding:0 1.2em">Kyllä</button> <button type="button" class="ghost" data-pace="1" style="min-height:48px;padding:0 1.2em">Ei, jätä pois</button></div></div>`:''}
@@ -341,7 +346,7 @@ function render(){
     ${ft.plenty?`<div class="ftpair"><div><div class="big ok">Riittää</div><div class="sub">ylimääräistä <b>${Sorsa.dec(ft.surplus,1)} l</b></div></div></div>`:
     `<div class="ftpair"><div><div class="sub">${ft.last?'Maaliin':'Pittiin krs <b>'+ft.lap+'</b>'}</div><div class="big ${ft.ok0?ft.cur>ft.t0?'warn':'ok':'bad'}">${Sorsa.dec(ft.t0,2)}<small>l/krs</small></div></div>
      <div><div class="sub">${ft.last?'Maali +1 krs':'+1 krs (krs <b>'+(ft.lap+1)+'</b>)'}</div><div class="big ${ft.ok1?'':'bad'}">${ft.ok1?Sorsa.dec(ft.t1,2)+'<small>l/krs</small>':'<span class="nr">ei realistinen</span>'}</div></div></div>`}
-    <div class="sub">nyt <b>${Sorsa.dec(ft.cur,2)}</b> l/krs${ft.plenty?'':ft.save0>0.005?` · <span class="warn">säästä ${Sorsa.dec(ft.save0,2)}</span>`:` · <span class="ok">varaa ${Sorsa.dec(-ft.save0,2)}</span>`}${ft.beyond&&!ft.last&&!ft.plenty?` · <b class="warn">ilman säästöä pitti krs ${ft.noSaveLap}</b>`:''} · vara ${Sorsa.dec(ft.res,1)} l</div></div>`:`<div class="t fuelt"><h2>Fuel target</h2><div class="big">–</div><div class="sub">Tarvitsee bensan ja stint planin</div></div>`)(DPL.fuelTarget(car))}
+    <div class="sub">${Sorsa.ownVal(S,car,'fpl')?'oma':'nyt'} <b>${Sorsa.dec(ft.cur,2)}</b> l/krs${ft.plenty?'':ft.save0>0.005?` · <span class="warn">säästä ${Sorsa.dec(ft.save0,2)}</span>`:` · <span class="ok">varaa ${Sorsa.dec(-ft.save0,2)}</span>`}${ft.beyond&&!ft.last&&!ft.plenty?` · <b class="warn">ilman säästöä pitti krs ${ft.noSaveLap}</b>`:''} · vara ${Sorsa.dec(ft.res,1)} l</div></div>`:`<div class="t fuelt"><h2>Fuel target</h2><div class="big">–</div><div class="sub">Tarvitsee bensan ja stint planin</div></div>`)(DPL.fuelTarget(car))}
   ${pitCard??`<div class="t"><h2>Stintti</h2><div class="big">${me?.stint??c.stint??'–'}<small>krs</small></div>
     <div class="sub">${ss.state>=6?'Kisa on päättynyt':isFinite(stintEnd)?`Stintti päättyy ~<b>${Math.max(0,stintEnd)}</b> krs päästä (${why})`:'Ei rajaa'}${pwTxt}${next?` · seuraavaksi <b>${esc(next)}</b>${nx.tod!=null?` ${DPL.klo(nx.tod)}${DPL.irl(nx.tod)?` (irl ${DPL.irl(nx.tod)})`:''}`:''}`:''}</div></div>`}
   <div class="gaps">${gapBox('Edellä',a,ga,'a',-1)}${gapBox('Takana',b,gb,'b',1)}</div>
@@ -369,7 +374,7 @@ function renderField(x){
   const cell=(t,v,i='')=>`<div class="c"><span>${t}</span><b>${v}</b>${i?`<i>${i}</i>`:''}</div>`;
   const hud=`<div class="hud">${cell('Bensa',c.fuel!=null?D(c.fuel)+' l':'–',fl!=null?fl+' krs':'')}${(ft=>ft&&!ft.plenty?cell('Fuel target',D(ft.t0,2),'l/krs · nyt '+D(ft.cur,2)+(ft.cur>ft.t0?' ⚠ säästä':' ✓')):cell('Kulutus',fpl?D(fpl,2):'–','l/krs'+(ft&&ft.plenty?' · riittää ✓':'')))(DPL?DPL.fuelTarget(car):null)}
     ${cell('Krs maaliin',D(lapsLeft,0))}${cell('Bensaa maaliin',need!=null?D(need,0)+' l':'–')}
-    ${cell('Pitti-ikkuna',!pw?'–':pw.finish?'maaliin':`${pw.earliest}–${pw.latest}`,pw&&!pw.finish&&laps>=pw.earliest?'auki':'')}
+    ${cell('Pitti-ikkuna',!pw?'–':pw.finish?'maaliin':pw.earliest===pw.latest?pw.latest:`${pw.earliest}–${pw.latest}`,pw&&!pw.finish&&laps>=pw.earliest?'auki':'')}
     ${np&&!(np.finish&&np.fuel==null)?cell('Pittiin',np.inPit?'NYT':np.inLaps<=1?'tämä':np.inLaps+' krs',np.inPit?`tankkaa vielä ~${Math.round(np.fuel||0)} l`:`pitti krs ${np.lap} · nyt ${laps+1}`):cell('Stintti',(me?.stint??c.stint??'–')+' krs',isFinite(stintEnd)?`loppuu ~${Math.max(0,stintEnd)} krs (${why})`:'')}
     ${cell('Sija luokassa',k>=0?'P'+(k+1):'–','luokka '+esc(me?.cls||'')+(me?.pos?' · yht. P'+me.pos:''))}${(o=>cell('SOF'+(o?' '+esc(o[0]):''),o?o[1]:'–',sofs.filter(x=>x!==o).map(([n,v])=>esc(n)+' '+v).join(' · ')))(sofs.find(([n])=>n===me?.cls)||sofs[0])}</div>`;
   // ero omaan autoon ja sen historia

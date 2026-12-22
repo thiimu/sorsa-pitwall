@@ -721,7 +721,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.24"
+VERSION = "3.25"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -1788,7 +1788,7 @@ class Runs:
             r["_done"], r["_lt"], r["_lf"], r["_pit"], r["_cau"] = done, t, fuel, onpit, bool(flags & CAUTION)
         elif done < r["_done"]:                          # reset: auto palautettiin, uusi ajo alkaa
             out.append(self.finish("reset", t))
-            self.tail, self.skip = None, True
+            self.tail, self.skip = None, r["_dist"] >= 0.3      # lähdössä laskuri voi käydä 0 -> -1: se ei ole reset kesken ajon
             return [x for x in out if x]
         r["te"] = int(now)
         if isinstance(fuel, (int, float)):
