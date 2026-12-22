@@ -224,7 +224,7 @@
     fieldRows(st); keepField(st); mergeStops(st); fixSwaps(st);
     return st;
   }
-  const BRIDGE_VERSION = '3.21';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
+  const BRIDGE_VERSION = '3.22';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
   const vnum = v => String(v || '0').split('.').map(Number).reduce((a, x, i) => a + (x || 0) / Math.pow(100, i), 0);
   const isOnline = cfg => !!(cfg && cfg.type === 'online');
 
@@ -606,10 +606,31 @@
     if (fresh.some(b => b.replay)) return { k: 'on', txt: 'Toisto', short: 'Toisto', tip: `Bridge toistaa lokia (${list}): data ei ole oikeasta kisasta.` };
     return { k: 'on', txt: 'Live', short: 'Live', tip: 'Data tulee: ' + list };
   }
+  /* 3.22: yhteysvahti: yhden koneen tila. Ketju iRacing → Bridge → pilvi; kerrotaan ensimmäinen kohta, jossa on vika. k: ok | warn | off */
+  const hm = ts => new Date(ts * 1000).toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit' });
+  const weakNet = b => (b.q != null && b.q < 98) || (b.png != null && b.png > 150);
+  function netState(b, now) {
+    now = now || Sorsa_now(); const age = now - (b.ts || 0), dur = s => s < 120 ? Math.round(s) + ' s' : Math.round(s / 60) + ' min';
+    if (age > 35) return { k: 'off', t: `hiljeni klo ${hm(b.ts)}`, fix: 'Bridge kiinni, kone sammunut tai netti poikki' };
+    if (b.passive) return { k: 'warn', t: 'ei kisan sessiossa, ei lähetä', fix: b.passive };
+    if (b.ir === false) return { k: 'warn', t: 'Bridge toimii, iRacing kiinni', fix: 'simulaattori on suljettu tai kaatunut' };
+    if (b.qage > 30) return { k: 'warn', t: `lähetys jumittaa ${dur(b.qage)}`, fix: `${b.err ? b.err + ', ' : ''}${b.queue || 0} tietoa odottaa` };
+    if (b.rej && now - b.rej.ts < 600) return { k: 'warn', t: 'pilvi hylkäsi tietoa', fix: `${b.rej.n} kpl, viimeksi ${b.rej.p} klo ${hm(b.rej.ts)}` };
+    if (weakNet(b)) return { k: 'warn', t: 'iRacing-yhteys heikko', fix: `ping ${b.png} ms, laatu ${String(b.q).replace('.', ',')} %` };
+    return { k: 'ok', t: b.replay ? 'toisto' : b.driving ? 'ajaa' : b.spectator ? 'katsoja' : 'iRacing auki', fix: '' };
+  }
+  /* sama vika usealla koneella yhtä aikaa: syy on yhteinen (paikan netti tai palvelin), ei yksittäinen rigi */
+  function netCommon(st, now) {
+    now = now || Sorsa_now(); const B = Object.values((st && st.bridges) || {}).filter(b => b && b.ts && now - b.ts < 1800 && !b.passive), on = B.filter(b => now - b.ts < 35 && b.ir !== false);
+    const w = on.filter(weakNet), off = B.filter(b => now - b.ts >= 35).sort((a, b) => b.ts - a.ts), same = off.filter(b => off[0].ts - b.ts < 45);
+    if (same.length >= 2 && same.length > on.length) return `${same.length} konetta hiljeni yhtä aikaa klo ${hm(same[0].ts)}: syy on todennäköisesti yhteinen netti, ei yksittäinen rigi.`;
+    if (w.length >= 2 && w.length > on.length / 2) return `iRacing-yhteys on heikko ${w.length}/${on.length} koneella: syy on todennäköisesti yhteinen netti tai iRacingin palvelin.`;
+    return '';
+  }
   /* tila näkyviin: pallon muoto (täysi / rengas / neliö) ja teksti, ei pelkkä väri */
   function liveUI(dot, el, s, short) {
     if (dot) { dot.classList.toggle('on', s.k === 'on'); dot.classList.toggle('warn', s.k === 'warn' || s.k === 'wait'); dot.classList.toggle('off', s.k === 'off') }
     if (el) { el.textContent = short ? s.short || s.txt : s.txt; el.title = s.tip || '' }
   }
-  window.Sorsa = { now, rejoin, paceOf, fuelCall, lapFrac, setPitlane, reconcile, lossOk, posFeed, livePos, fieldRows, pitState, fixSwaps, mergeStops, keepField, classColor, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
+  window.Sorsa = { now, hm, netState, netCommon, rejoin, paceOf, fuelCall, lapFrac, setPitlane, reconcile, lossOk, posFeed, livePos, fieldRows, pitState, fixSwaps, mergeStops, keepField, classColor, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
 })();

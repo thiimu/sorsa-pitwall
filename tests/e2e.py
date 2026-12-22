@@ -374,6 +374,14 @@ async def main():
         check(not n0 and n1 and n2, 'N auton lisäysilmoitus vain ajaneesta Bridgestä, pysyy varikolla', f'ei ajanut {n0}, ajaa {n1}, varikolla {n2}')
         await pw.evaluate("()=>{document.getElementById('repDlg')?.close();document.querySelector('[data-addcar=\"98\"]').click()}"); await pw.wait_for_timeout(800)
         check('98' in (req('GET', f'/e/{K2}/d/config/cars') or {}), 'N Lisää tiimin autoksi lisää auton Asetuksiin')
+        # 3.22: yhteysvahti kertoo koneen vian syyn
+        req('PATCH', BR, {'ts': time.time(), 'ir': True, 'user': 'Testi Kuski', 'q': 95.2, 'png': 210, 'rxh': 18, 'txh': 1.2}); await pw.wait_for_timeout(1200)
+        await pw.evaluate("()=>document.getElementById('netBtn').click()"); await pw.wait_for_timeout(500)
+        w1 = await pw.inner_text('#netList')
+        req('PATCH', BR, {'ts': time.time(), 'q': 99.9, 'png': 33, 'qage': 130, 'err': 'HTTP 503', 'queue': 42}); await pw.wait_for_timeout(3500)
+        w2 = await pw.inner_text('#netList'); await pw.evaluate("()=>document.getElementById('netDlg').close()")
+        check('iRacing-yhteys heikko' in w1 and '95,2 %' in w1 and 'Gt' in w1 and 'lähetys jumittaa 2 min' in w2 and 'HTTP 503' in w2, 'Y 3.22: yhteysvahti erottaa heikon iRacing-yhteyden ja jumittavan lähetyksen', w2[:200].replace('\n', ' '))
+        req('PATCH', BR, {'q': None, 'png': None, 'qage': None, 'err': None, 'queue': 0})
         # yläpalkin tila: Live vain kun Bridge lähettää ja session aika päivittyy; koneen nimeä ei näytetä
         LT = "()=>[document.getElementById('liveTxt').textContent,document.getElementById('liveTxt').title,document.getElementById('liveDot').className]"
         req('PATCH', BR, {'ts': time.time(), 'user': 'Testi Kuski'}); req('PATCH', f'/e/{K2}/d/session', {'ts': time.time()}); await pw.wait_for_timeout(2300)
@@ -449,6 +457,7 @@ async def main():
             rows2 = [fast if r is oth[0] else r for r in fr]
             for r in rows2:
                 if r.get('cls') == fast.get('cls'): r['best'] = fast['best']
+            req('PATCH', f'/e/{K2}/d', {'session/ts': time.time(), f"cars/{me.get('num')}/ts": time.time()})   # tuore data: vanhentuneesta ei varoiteta
             req('PATCH', f'/e/{K2}/d/field', {'ts': time.time(), 'rows': rows2}); await dv.wait_for_timeout(1000)
             w = await dv.evaluate("()=>document.getElementById('trBan').hidden?'':document.getElementById('trBan').textContent")
             check(f"#{fast.get('num')}" in w and 'TAKANA' in w, 'R Driver: nopeamman luokan auto takana näkyy varoituksena', w[:80])

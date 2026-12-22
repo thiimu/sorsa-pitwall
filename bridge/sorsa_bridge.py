@@ -72,6 +72,7 @@ class HttpError(Exception):
 
 
 _HTTP = threading.local()
+NET = {"rx": 0, "t0": time.monotonic()}      # 3.22: tämän Bridgen ladattu data (tavua, arvio: vastaukset, otsikot ja yhteyden avaukset)
 
 
 def http(method, url, body=None, timeout=8):
@@ -101,6 +102,7 @@ def http(method, url, body=None, timeout=8):
             c.request(method, path, body=body, headers=hdr)
             r = c.getresponse()
             data = r.read()
+            NET["rx"] += len(data) + 350 + (3500 if fresh else 0)
         except (http.client.HTTPException, OSError):
             c.close()
             _HTTP.c = None
@@ -435,7 +437,7 @@ CARIDX = ["CarIdxLap", "CarIdxLapCompleted", "CarIdxLapDistPct", "CarIdxPosition
           "CarIdxGear", "CarIdxRPM", "CarIdxSteer"]   # 3.17: lokiin muiden autojen vaihde, kierrokset ja ohjaus (selvitetään, päivittyvätkö kaikille)
 PLAYER = ["DriverMarker", "SessionTime", "SessionNum", "SessionState", "SessionFlags", "SessionTimeRemain", "SessionLapsRemainEx", "PlayerCarIdx",
           "CamCarIdx", "FuelLevel", "FuelUsePerHour", "Lap", "LapCompleted", "LapDistPct", "OnPitRoad", "PlayerCarInPitStall",
-          "PlayerCarTeamIncidentCount", "PitSvFuel", "PitSvFlags", "IsOnTrack", "IsSpectator", "AirTemp", "TrackTempCrew", "TrackWetness",
+          "ChanQuality", "ChanAvgLatency", "PlayerCarTeamIncidentCount", "PitSvFuel", "PitSvFlags", "IsOnTrack", "IsSpectator", "AirTemp", "TrackTempCrew", "TrackWetness",
           "Precipitation", "WeatherDeclaredWet", "PitstopActive", "PitRepairLeft", "PitOptRepairLeft", "PlayerCarPitSvStatus",
           "FastRepairUsed", "FastRepairAvailable", "PlayerCarDriverIncidentCount", "PlayerTrackSurface", "PitsOpen",
           "LFwearM", "RFwearM", "LRwearM", "RRwearM", "LFTiresUsed", "RFTiresUsed", "LRTiresUsed", "RRTiresUsed"]
@@ -719,7 +721,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.21"
+VERSION = "3.22"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -1589,6 +1591,7 @@ class Pusher:
         self.pq = {}                              # 3.17: PATCH-jono (vain muuttuneet arvot), yhdistetään polkukohtaisesti
         self.fbase, self.ffull, self.resync = None, 0.0, True   # kentän viimeksi jonoon pantu tila: muutokset tätä vastaan
         self.ok, self.fail = 0, 0
+        self.clean_t = tick()                     # milloin jono viimeksi lähti kokonaan (yhteysvahti)
         self.stall, self.stint, self.pit_entries = False, None, {}     # oman auton pittihistoria
         self.sent_lap = None                     # oman auton kierrokset kuskitilastoihin
         self.sess = None                         # uusi sessio tyhjentää oman auton historian
@@ -1645,6 +1648,37 @@ class Pusher:
             self.bg(load)
         return self.cache.get(path)
 
+    def net_sample(self, src):
+        """3.22: iRacing-yhteyden laatu minuutin ajalta. ChanQuality on 0–1 (normaali yli 0,99), ChanAvgLatency sekunteja."""
+        q, lat = src.get("ChanQuality"), src.get("ChanAvgLatency")
+        if isinstance(q, (int, float)) and isinstance(lat, (int, float)) and q > 0:
+            now, S = tick(), getattr(self, "chan", None)
+            if S is None:
+                S = self.chan = []
+            S.append((now, min(1.0, q), lat))
+            while S and now - S[0][0] > 60:
+                S.pop(0)
+
+    def net_state(self):
+        """3.22: Pitwallin yhteysvahti: iRacing-yhteys, lähetysjono, hylätyt tiedot, viimeisin katko ja datankulutus."""
+        now, o = tick(), {}
+        S = [x for x in getattr(self, "chan", None) or [] if now - x[0] <= 60]
+        if S:
+            o["png"] = round(1000 * sum(x[2] for x in S) / len(S))
+            o["q"] = round(100 * sum(x[1] for x in S) / len(S), 1)
+        age = now - getattr(self, "clean_t", now)
+        if age > 15:
+            o["qage"], o["err"] = round(age), (getattr(self, "err", None) or None)
+        b = getattr(self, "badlast", None)
+        if b:
+            o["rej"] = {"n": self.bad, "p": b[0], "ts": round(b[1])}
+        if getattr(self, "cut", None):
+            o["cut"] = self.cut
+        h = (time.monotonic() - NET["t0"]) / 3600
+        if h > 0.05:
+            o["rxh"], o["txh"] = round(NET["rx"] / 1e6 / h, 1), round(getattr(self, "txd", 0) / 1e6 / h, 1)
+        return o
+
     def heartbeat(self, src=None, drv=None, drivers=(), passive=None, sub=None, ir=True):
         """Bridge-tilanäkymä (bridges/{kone}). ir=False: Bridge käynnissä, iRacing kiinni. passive: syy, miksi ei lähetetä."""
         drv = drv or {}
@@ -1658,7 +1692,7 @@ class Pusher:
             "driving": bool(g("IsOnTrack", False)) and not g("IsSpectator", False),
             "spectator": bool(g("IsSpectator", False)), "elect": not passive and ir, "lead": self.leader and not passive and ir,
             "queue": len(self.q), "ir": bool(ir), "replay": bool(getattr(self, "replay", False)),
-            "passive": passive or None, "sub": sub})
+            "passive": passive or None, "sub": sub, **self.net_state()})
 
     def session_lock(self, wk, stype):
         """Kisan sessiolukko (3.16): kisaan kirjoittaa vain Bridge, joka on samassa iRacing-sessiossa (SubSessionID) kuin kisa.
@@ -1996,19 +2030,24 @@ class Pusher:
                 items, self.q = list(self.q.items()), {}
                 pitems, self.pq = list(self.pq.items()), {}
             failed = None
+            items.sort(key=lambda x: not x[0].startswith("bridges/"))   # elonmerkki ensin: jumi näkyy Pitwallissa, vaikka muu jono ei kulje
             n_put = len(items)
             items = items + pitems                       # PATCHit vasta koko arvojen jälkeen (perustuvat niihin)
             for k, (path, data) in enumerate(items):
                 try:
                     put = k < n_put
                     # print=silent: Firebase ei palauta lähetettyä dataa takaisin (säästää latausta)
-                    http("PUT" if put else "PATCH", self.url(path) + "?print=silent", json.dumps(fbsafe(data, not put), default=str).encode())
+                    body = json.dumps(fbsafe(data, not put), default=str).encode()
+                    http("PUT" if put else "PATCH", self.url(path) + "?print=silent", body)
+                    if ":" not in path and not path.startswith("live/") and path.split("/")[0] not in getattr(self, "SPLIT", ()):
+                        self.txd = getattr(self, "txd", 0) + len(body) + len(path) + 40     # tämän jokainen avoin näkymä lataa
                     if self.fail:
                         log(f"Pitwall-yhteys palasi. Jonossa olleet tiedot lähetetty.")
                     self.ok, self.fail = self.ok + 1, 0
                 except HttpError as e:
                     if e.code in (400, 413):         # Firebase ei hyväksy tätä arvoa koskaan: pudotetaan, muu jono jatkaa
                         self.bad = getattr(self, "bad", 0) + 1
+                        self.badlast = (path, wall())
                         if self.bad <= 5 or self.bad % 100 == 0:
                             log(f"Pitwall hylkäsi tiedon {path} ({e}): jätettiin väliin.")
                         continue
@@ -2018,6 +2057,7 @@ class Pusher:
                 if failed:
                     e = failed
                     self.fail += 1
+                    self.err = f"HTTP {e.code}" if isinstance(e, HttpError) else "aikakatkaisu" if isinstance(e, TimeoutError) else "ei yhteyttä palvelimeen"
                     if self.fail in (1, 10) or self.fail % 100 == 0:
                         log(f"Pitwall-lähetys epäonnistui ({e}). Tiedot odottavat jonossa ja lähtevät, kun yhteys palaa.")
                     # epäonnistunut ja lähettämättömät takaisin jonoon, ellei samaan polkuun ole jo tullut uudempaa arvoa
@@ -2025,6 +2065,11 @@ class Pusher:
                         self.q = {**dict(items[k:n_put]), **self.q}   # vanhat ensin: vanha tyhjennys ei pyyhi uudempaa tietoa
                         self.resync = True               # muutokset jäivät lähtemättä: seuraava kenttä kokonaisena
                     break
+            if not failed:
+                gap = tick() - getattr(self, "clean_t", tick())
+                if gap > 15:                             # jono oli jumissa: kerrotaan Pitwallille, milloin ja kuinka kauan
+                    self.cut = {"ts": round(wall() - gap), "s": round(gap)}
+                self.clean_t, self.err = tick(), None
             time.sleep(3 if failed else 0.5)
 
     def pit_history(self, src, tr, drivers, me, now):
@@ -2112,6 +2157,8 @@ class Pusher:
         self.team = set(cars.keys()) if isinstance(cars, dict) else getattr(self, "team", set())
         ses0 = (info.get("SessionInfo") or {}).get("Sessions") or []
         stype = (ses0[sn] if isinstance(sn, int) and 0 <= sn < len(ses0) else {}).get("SessionType")
+        if self.due("chan", 1):
+            self.net_sample(src)
         lock = self.session_lock(wk, stype)
         if lock != getattr(self, "lock_why", None):
             self.lock_why = lock

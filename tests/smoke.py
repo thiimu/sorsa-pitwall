@@ -109,6 +109,27 @@ async def main():
     finally: _sb.http, _sb.time.sleep = rh, rs
     check([x[1] for x in sent] == ["k/d/cars/7", "k/d/session", "k/d/field"] and sent[0][2] == {"times": {"Lucas U_ Müller": 1.0, "A_B": None}} and sent[2][2] == {"cars/n7/pos": 1} and not q.q,
           "Bridge: kielletty merkki nimessä ei pysäytä lähetystä, hylätty arvo ohitetaan", str(sent)[:160])
+    # 3.22: yhteysvahti: elonmerkki lähtee ensin, vaikka muu jono jumittaa; tila kertoo keston ja virheen
+    sent.clear(); tk = [1000.0]
+    def _http2(m, url, body=None, timeout=8):
+        path = url.split("/e/")[1].split(".json")[0]
+        if "bridges" not in path: raise _sb.HttpError(503, b"")
+        sent.append(path)
+    q = _Q(); q.clean_t = 1000.0; q.put("session", 1); q.put("bridges/A", 1)
+    rh, rs, rt = _sb.http, _sb.time.sleep, _sb.tick; _sb.http, _sb.time.sleep, _sb.tick = _http2, _sl, lambda: tk[0]
+    try:
+        for v in (0.90, 0.94): _sb.Pusher.net_sample(q, {"ChanQuality": v, "ChanAvgLatency": 0.2})
+        tk[0] = 1040.0
+        try: q.loop()
+        except _Stop: pass
+        ns = q.net_state()
+        _sb.http = lambda *a, **k: b""
+        try: q.loop()
+        except _Stop: pass
+        ns2 = q.net_state()
+    finally: _sb.http, _sb.time.sleep, _sb.tick = rh, rs, rt
+    check(sent == ["k/d/bridges/A"] and ns.get("q") == 92.0 and ns.get("png") == 200 and ns.get("qage") == 40 and ns.get("err") == "HTTP 503" and "qage" not in ns2 and ns2["cut"]["s"] == 40,
+          "Bridge: yhteysvahti (jumi, virhe, katko, iRacing-yhteyden laatu)", f"{sent} {ns} {ns2}")
     # 3.20: myöhemmin mukaan tuleva auto ei tyhjennä koko kentän pysähdyksiä, session ensimmäinen tyhjentää
     class _N:
         def __init__(self, db): self.db = db

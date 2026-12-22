@@ -6,10 +6,10 @@
 <title>Sorsa Pitwall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="core/sorsa.css?v=3.21">
-<script src="core/sorsa-core.js?v=3.21"></script>
-<script src="core/sorsa-models.js?v=3.21"></script>
-<script src="core/sorsa-plan.js?v=3.21"></script>
+<link rel="stylesheet" href="core/sorsa.css?v=3.22">
+<script src="core/sorsa-core.js?v=3.22"></script>
+<script src="core/sorsa-models.js?v=3.22"></script>
+<script src="core/sorsa-plan.js?v=3.22"></script>
 </head>
 <body>
 
@@ -26,7 +26,7 @@
   <div class="stat"><span>Ilma / rata</span><strong id="temps">-- / --</strong></div>
   <div class="stat"><span>Sää</span><strong id="sky">--</strong></div>
   <div class="sp"></div>
-  <span class="live"><span class="ldot" id="liveDot"></span><span id="liveTxt">Ei yhteyttä</span></span>
+  <button class="live" id="netBtn" type="button" aria-label="Yhteydet"><span class="ldot" id="liveDot"></span><span id="liveTxt">Ei yhteyttä</span></button>
   <nav class="snav" id="snav" aria-label="Sorsa-näkymät"></nav>
   <details class="kmenu" id="kmenu"><summary class="ghost">Kisa ▾</summary><div class="kmenu-l">
     <button id="shareBtn" hidden>Jaa kisa ja QR-koodit</button>
@@ -295,6 +295,7 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 <li><b>Kisaraportti:</b> alussa oman luokan yhteenveto: pittiaika yhteensä ja ero luokan kärkeen, täyden stintin pituus ja vauhti. Tulosta / PDF tallentaa raportin.</li>
 <li><b>Seurattavat:</b> 2–4 kilpailijaa yhdellä rivillä: ero meihin, stintti, ennustettu pitti (stinttien mediaani), täysien stinttien pituus, vauhti- ja Vmax-ero. Oletuksena luokassa edellä ja takana oleva; lisää tai poista paneelista (tallentuu selaimeen). Kun seurattava pittaa, hälytysrivi ja ääni (Äänet päällä).</li>
 <li><b>Sorsa Driver, varoitukset:</b> nopeamman luokan auto alle 5 s takana näkyy palkkina ja paksuna reunakehyksenä kaikissa näkymissä. Äänimerkit (liikenne, turva-auto, tiimin viesti) valitaan Driverin Äänet-painikkeesta tai mykistetään kokonaan.</li>
+<li><b>Yhteydet:</b> paina yläpalkin yhteystilaa. Jokaisesta koneesta näkyy, missä kohdassa vika on: kone hiljeni, iRacing kiinni, lähetys jumittaa tai pilvi hylkäsi tietoa. Mukana ovat iRacing-yhteyden ping ja laatu (minuutin keskiarvo, varoitus alle 98 % tai yli 150 ms), viimeisin katko ja arvio datankulutuksesta. Jos usealla koneella on sama vika yhtä aikaa, Pitwall kertoo syyn olevan todennäköisesti yhteinen.</li>
 <li><b>Pitin tarkistus:</b> Bridge lukee iRacingin black boxista tilatun bensan ja renkaat. Kaksi viimeistä kierrosta ennen pittiä Pitwall ja Driver varoittavat, jos tilaus ei vastaa stint planiin (esim. bensaa ei ole tilattu). Pitin jälkeen kortti kertoo, mihin asti tankattu bensa riittää ja jäikö kuskinvaihto kirjaamatta.</li>
 <li><b>Korjaus:</b> kun auto on varikolla ja iRacing ilmoittaa korjausajan, kortissa näkyvät pakollinen ja valinnainen aika, jäljellä olevat fast repairit, arvioitu luokkasija molemmilla vaihdoilla ja raja, jonka yli vaurion pitää hidastaa (s/krs), jotta loppuun korjaaminen kannattaa.</li>
 <li><b>Paluu radalle, jos pitataan:</b> arvioitu luokkasija ja lähimmät luokkakilpailijat, jos pitti tehdään tämän, seuraavan tai sitä seuraavan kierroksen lopussa. IEC-kisan 207 pitillä sija osui ±1 päähän 67 % ja ±2 päähän 80 % kerroista. Ei näytetä turva-auton aikana.</li>
@@ -475,6 +476,13 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
   <div class="dlgb"><button class="swap" id="shareOk">Valmis</button></div>
 </dialog>
 
+<dialog id="netDlg">
+  <h2>Yhteydet</h2>
+  <p class="mute" style="margin:0 0 8px;font-size:14px">Data kulkee iRacing → Bridge → pilvi → Pitwall. Tila kertoo ensimmäisen kohdan, jossa on vika.</p>
+  <div id="netList" style="font-size:14px"></div>
+  <div class="dlgb"><button class="swap" id="netOk">Sulje</button></div>
+</dialog>
+
 <dialog id="visDlg">
   <h2>Näkymät</h2>
   <p class="mute" style="margin:0 0 6px;font-size:14px">Osion voi piilottaa myös sen omasta Piilota-painikkeesta. Valinta tallentuu tähän selaimeen, joten jokainen näyttö voi näyttää eri osiot. Piilotettuja osioita ei lasketa.</p>
@@ -504,7 +512,7 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
   <div class="dlgb"><button class="ghost" id="edCancel">Peruuta</button><button class="swap" id="edSave">Tallenna</button></div>
 </dialog>
 <style>.np{margin:8px 0 2px;padding:8px 10px;border-radius:8px;background:var(--panel2);border:1px solid var(--line)}.nph{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}.nph b{color:var(--ink);text-transform:none;letter-spacing:0;font-size:14px}
-.rejd{margin:6px 0}.rejd summary{cursor:pointer;font-size:14px;color:var(--mute)}.np .bad{color:var(--bad)}.np .warn{color:var(--warn)}.npg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:4px}.npg span{display:block;font-size:12px;color:var(--mute)}.npg b{display:block;font-size:20px;line-height:1.15;overflow-wrap:anywhere}.npg small{display:block;font-size:12px;color:var(--mute)}.npt{font-size:13px;margin-top:6px}
+#netBtn{background:none;border:0;padding:6px 4px;font:inherit;font-size:13px;cursor:pointer;min-height:0;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}.rejd{margin:6px 0}.rejd summary{cursor:pointer;font-size:14px;color:var(--mute)}.np .bad{color:var(--bad)}.np .warn{color:var(--warn)}.npg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:4px}.npg span{display:block;font-size:12px;color:var(--mute)}.npg b{display:block;font-size:20px;line-height:1.15;overflow-wrap:anywhere}.npg small{display:block;font-size:12px;color:var(--mute)}.npt{font-size:13px;margin-top:6px}
 @media (max-width:700px){.npg{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pwin{font-size:14px;margin:8px 0 2px;padding:6px 10px;border-radius:6px;background:var(--panel2)}.pwin.open{box-shadow:inset 3px 0 0 var(--ok)}.pwin.bad{box-shadow:inset 3px 0 0 var(--bad)}.pwin.ok{color:var(--ok)}
 @media (max-width:700px){.car:not(.open) .grid4,.car:not(.open) .tyres,.car:not(.open) .src,.car:not(.open)>.src{display:none}.car .chd{cursor:pointer}.car .chd::after{content:"▾";color:var(--mute);margin-left:6px}.car.open .chd::after{content:"▴"}}
@@ -792,6 +800,7 @@ function renderAlerts(){
   /* Bridge ajaa autoa, jota ei ole Asetuksissa: lisäys yhdellä napilla (ei automaattisesti) */
   if(KEY&&!demoOn){const seen=new Set();/* vain auto, jolla Bridge on ajanut (ei katsojan tai ajamattoman koneen omaa harjoitusautoa) */for(const b of Object.values(S.bridges||{}))if(b&&b.car&&b.driving&&!DROVE.has(String(b.car))){DROVE.add(String(b.car));try{localStorage.setItem('pw-drove-'+KEY,JSON.stringify([...DROVE]))}catch(e){}}Object.values(S.bridges||{}).filter(b=>b&&b.car&&!b.spectator&&DROVE.has(String(b.car))&&now-(b.ts||0)<90&&!S.config?.cars?.[b.car]&&!ADDSKIP.has(String(b.car))).forEach(b=>{const n=String(b.car);if(seen.has(n))return;seen.add(n);
     out.push([1,'warn',`Bridge${b.user?' ('+b.user+')':''} lähettää autosta #${n}, jota ei ole Asetuksissa. `,`<button class="ghost" data-addcar="${esc(n)}" style="min-height:26px;padding:1px 10px;margin-left:6px">Lisää tiimin autoksi</button><button class="ghost" data-skipcar="${esc(n)}" style="min-height:26px;padding:1px 10px;margin-left:6px">Ohita</button>`])})}
+  if(KEY&&S.session?.ts){const nc=Sorsa.netCommon(S,now);if(nc)out.push([2,'warn',nc])}
   Object.values(S.bridges||{}).filter(b=>b&&now-(b.ts||0)<120&&Sorsa.vnum(b.v)<Sorsa.vnum(Sorsa.BRIDGE_VERSION)).forEach(b=>out.push([1,'warn',`Bridge ${[b.car?'#'+b.car:'',b.user||''].filter(Boolean).join(' ')||''}: versio ${b.v}, päivitä uusimpaan (${Sorsa.BRIDGE_VERSION})`]));
   if(!isRace())out.push([1,'info',`${S.session.type}: pitit, kierrokset ja kuskinvaihdot nollautuvat, kun Race alkaa. Standings parhaan kierroksen mukaan.`]);
   Object.keys(S.config?.cars||{}).forEach(num=>{
@@ -800,7 +809,10 @@ function renderAlerts(){
     const frl=R().fastRepairs;if(frl!=null&&frl>0&&c.fr!=null&&c.fr>=frl)out.push([1,'info',`#${num}: fast repairit käytetty (${c.fr}/${frl})`]);
     const brOk=Object.values(S.bridges||{}).some(b=>b&&String(b.car)===String(num)&&b.driving&&now-(b.ts||0)<30);
     const live=S.session?.ts&&now-S.session.ts<60, inField=(S.field?.rows||[]).some(x=>String(x.num)===String(num));
-    if(KEY&&live&&inField&&!brOk)out.push([2,'warn',`#${num}: ei ajavaa Bridgeä – bensa, pitit ja kierrokset eivät päivity`]);
+    /* syy viimeksi ajaneesta koneesta; heikko tai jumittava yhteys kerrotaan, vaikka data vielä kulkee */
+    const cb=Object.values(S.bridges||{}).filter(b=>b&&b.ts&&String(b.car)===String(num)).sort((a,b)=>(b.driving?1:0)-(a.driving?1:0)||b.ts-a.ts)[0],ns=cb&&Sorsa.netState(cb,now);
+    if(KEY&&live&&brOk&&ns&&ns.k==='warn')out.push([2,'warn',`#${num}: ${ns.t}${ns.fix?' ('+ns.fix+')':''}`]);
+    if(KEY&&live&&inField&&!brOk)out.push([2,'warn',`#${num}: ei ajavaa Bridgeä${ns&&ns.k!=='ok'?` (${cb.user?cb.user+': ':''}${ns.t}, ${ns.fix})`:''} – bensa, pitit ja kierrokset eivät päivity`]);
     else if(c.ts&&now-c.ts>30)out.push([1,'warn',`#${num}: ei dataa rigiltä ${Math.round((now-c.ts)/60)} min`]);
     const fu=Sorsa.fuelPerLap(S,num,S.config?.cars?.[num]?.fpl),fc=isRace()?Sorsa.fuelCall(S,c,fu):null;
     if(fc!=null&&!c.onPit){if(fc<=1)out.push([3,'bad',`#${num}: pittiin tällä kierroksella`]);else if(fc===2)out.push([2,'warn',`#${num}: pitti seuraavalla kierroksella`])}
@@ -1392,7 +1404,20 @@ $('helpLink').onclick=e=>{e.preventDefault();$('startDlg').close();setView('help
 $('startDemo').onclick=()=>{location.hash='demo';location.reload()};
 const shareUrl=()=>location.origin+location.pathname+'#k='+KEY;
 function renderBridges(){const now=Sorsa.now(),B=Object.values(S.bridges||{}).filter(b=>b&&b.ts&&now-b.ts<12*3600).sort((a,b)=>b.ts-a.ts);   // yli 12 h vanhat (edelliset tapahtumat) pois
-  $('brList').innerHTML=B.length?`<table class="t"><thead><tr><th class="l">Kuski</th><th class="l">Auto</th><th class="l">Tila</th><th>Versio</th><th>Viimeksi</th></tr></thead><tbody>${B.map(b=>{const age=now-b.ts,on=age<30;return`<tr><td class="l">${esc(b.user||'–')}</td><td class="l">${b.car?'#'+esc(b.car):'–'}</td><td class="l">${!on?'<span style="color:var(--bad)">ei yhteyttä</span>':b.passive?`<span style="color:var(--warn)" title="${esc(b.passive)}">ei kisan sessiossa, ei lähetä</span>`:b.ir===false?'iRacing kiinni':b.replay?'toisto':b.driving?'ajaa':b.spectator?'katsoja':'iRacing auki'}${on&&b.lead?' · <b>lähettää kentän</b>':''}${on&&Math.abs(b.clk||0)>2?` · <span style="color:var(--warn)" title="Bridge korjaa ajan palvelimen kelloon, mutta Windowsin kello kannattaa synkronoida">koneen kello ${Math.round(Math.abs(b.clk))} s ${b.clk>0?'jäljessä':'edellä'}</span>`:''}${on&&b.queue>20?` · <span style="color:var(--warn)">jonossa ${b.queue}</span>`:''}</td><td>${esc(b.v)}</td><td>${age<90?Math.round(age)+' s':Math.round(age/60)+' min'}</td></tr>`}).join('')}</tbody></table>`:'Yhtään Bridgeä ei ole vielä yhdistetty tähän kisaan.'}
+  setH($('brList'),netTable(B,now))}
+/* 3.22: yhteysvahti: tila symbolilla ja tekstillä, iRacing-yhteyden ping ja laatu minuutin keskiarvona */
+function netTable(B,now){return B.length?`<div class="scroll"><table class="t"><thead><tr><th class="l">Kuski</th><th class="l">Tila</th><th title="iRacing-palvelimen vasteaika, minuutin keskiarvo">Ping</th><th title="iRacingin ilmoittama yhteyden laatu, minuutin keskiarvo. Normaali yli 99 %.">Laatu</th><th>Versio</th><th>Viimeksi</th></tr></thead><tbody>${B.map(b=>{const n=Sorsa.netState(b,now),age=now-b.ts,on=age<=35&&b.ir!==false,old=Sorsa.vnum(b.v)<Sorsa.vnum(Sorsa.BRIDGE_VERSION),x=[];
+  if(on&&b.lead)x.push('lähettää kentän');if(on&&Math.abs(b.clk||0)>2)x.push(`<span title="Bridge korjaa ajan palvelimen kelloon, mutta Windowsin kello kannattaa synkronoida">koneen kello ${Math.round(Math.abs(b.clk))} s ${b.clk>0?'jäljessä':'edellä'}</span>`);
+  if(b.cut&&now-b.cut.ts<6*3600)x.push(`katko klo ${Sorsa.hm(b.cut.ts)}, ${b.cut.s<120?b.cut.s+' s':Math.round(b.cut.s/60)+' min'}`);
+  return`<tr><td class="l">${esc(b.user||'–')}${b.car?` #${esc(b.car)}`:''}</td><td class="l" style="white-space:normal;min-width:190px"><b${n.k==='ok'?'':` style="color:var(--${n.k==='off'?'bad':'warn'})"`}>${n.k==='ok'?'✓':n.k==='off'?'✕':'⚠'} ${esc(n.t)}</b>${n.fix?`<br><span class="mute">${esc(n.fix)}</span>`:''}${x.length?`<br><span class="mute">${x.join(' · ')}</span>`:''}</td><td>${on&&b.png!=null?b.png+' ms':'–'}</td><td>${on&&b.q!=null?Sorsa.dec(b.q,1)+' %':'–'}</td><td>${esc(b.v)}${old?' ⚠':''}</td><td>${age<90?Math.round(Math.max(0,age))+' s':Math.round(age/60)+' min'}</td></tr>`}).join('')}</tbody></table></div>`:'Yhtään Bridgeä ei ole vielä yhdistetty tähän kisaan.'}
+let NETV=10;try{NETV=Math.max(1,+localStorage.getItem('pw-netv')||10)}catch(e){}
+function renderNet(){if(!$('netDlg').open)return;const now=Sorsa.now(),B=Object.values(S.bridges||{}).filter(b=>b&&b.ts&&now-b.ts<12*3600).sort((a,b)=>String(a.car||'~').localeCompare(String(b.car||'~'),'fi',{numeric:true})||b.ts-a.ts),on=B.filter(b=>now-b.ts<=35&&b.rxh!=null);
+  const c=Sorsa.netCommon(S,now),rx=on.reduce((a,b)=>a+b.rxh,0),tx=on.reduce((a,b)=>a+(b.txh||0),0);
+  if(document.activeElement?.id==='netV')return;   // lukua kirjoitetaan
+  setH($('netList'),(c?`<p style="margin:0 0 8px"><b style="color:var(--warn)">⚠ ${esc(c)}</b></p>`:'')+netTable(B,now)+(on.length?`<h3 style="font-size:18px;margin:14px 0 4px">Datankulutus</h3><p style="margin:0">Bridget lataavat ~${Sorsa.dec(rx,0)} Mt/h ja jokainen avoin näkymä ~${Sorsa.dec(tx,1)} Mt/h. <label>Avoimia näkymiä <input id="netV" type="number" min="1" max="99" value="${NETV}" style="width:4.5em"></label> → 24 h kisassa ~<b>${Sorsa.dec((rx+tx*NETV)*24/1000,1)} Gt</b>. Ilmaisen tason raja on 10 Gt kuukaudessa.</p><p class="mute" style="margin:4px 0 0;font-size:13px">Arvio Bridgejen käynnistyksestä lähtien, ilman Coachin ja ratakartan lisäosuutta. Tarkka luku näkyy Firebasen konsolissa (Realtime Database → Usage).</p>`:''))}
+$('netBtn').onclick=()=>{$('netDlg').showModal();renderNet()};$('netOk').onclick=()=>$('netDlg').close();
+$('netList').addEventListener('change',e=>{if(e.target.id!=='netV')return;NETV=Math.max(1,Math.min(99,+e.target.value||1));try{localStorage.setItem('pw-netv',NETV)}catch(x){}e.target.blur();renderNet()});
+setInterval(renderNet,2000);
 /* QR-koodit: kirjasto ladataan vasta tarvittaessa (jsDelivr); ilman verkkoa näytetään pelkät linkit */
 function qrLoad(){return window.qrcode?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 function renderQR(){const L=[['Pitwall',Sorsa.link('')],['Standings tiimin TV:lle',Sorsa.link('standings/').replace('#','?tv=1#')],['Stint plan ja taktiikka',Sorsa.link('?view=plan')],['Coach',Sorsa.link('coach/')],
