@@ -255,6 +255,25 @@ async def j4(b):
     r = await pg.evaluate(IBT_JS); check(r['nClean'] == 1 and abs(r['lap'] - 480) < 2 and r['wear'] and abs(r['wear']['rate'][0] - 4) < 0.5, 'J4: IBT: 1 kierros riittää pitkällä radalla, kuluma mukana', json.dumps({k: r[k] for k in ('nClean', 'lap', 'wear', 'fuel')})); await ctx.close()
 
 
+async def j5(b):
+    A = await show(b, f'?view=kisa#k={KISA}')
+    o = await A.evaluate("()=>[...document.querySelectorAll('#vRace [data-sec]')].map(e=>[e.dataset.sec,e.getBoundingClientRect().top]).sort((a,b)=>a[1]-b[1]).map(x=>x[0])")
+    check(o[:3] == ['cars', 'follow', 'field'] and set(o[3:5]) == {'fc', 'map'} and o[5:] == ['rot', 'pits', 'gantt', 'laps', 'dw', 'events'], 'J5: paneelien järjestys', str(o))
+    r = await A.evaluate("()=>['.big','.grid4','.tyres','.drv'].map(q=>new Set([...document.querySelectorAll('.car '+q)].map(e=>Math.round(e.getBoundingClientRect().top))).size)"); check(r == [1, 1, 1, 1], 'J5: korttien rivit kohdakkain', str(r))
+    a = await A.evaluate("()=>[document.querySelectorAll('#alerts .grey').length,document.querySelector('#alerts .grey').innerText]"); check(a[0] == 1 and '#12' in a[1] and '#105' in a[1], 'J5: Bridge-versiot yhdellä rivillä', str(a))
+    await A.evaluate("()=>scrollTo(0,1200)"); await A.wait_for_timeout(300); t = await A.evaluate("()=>[document.getElementById('alWrap').getBoundingClientRect().top,document.querySelector('header.top').getBoundingClientRect().bottom,getComputedStyle(document.querySelector('.kpi .n')).color,getComputedStyle(document.body).color]")
+    check(abs(t[0] - t[1]) < 2 and t[2] == t[3], 'J5: hälytykset pysyvät näkyvissä, bensa valkoisena', str(t))
+    c1 = await A.evaluate("()=>[...document.querySelectorAll('#lapCharts .legend span')].map(e=>[e.innerText,getComputedStyle(e.querySelector('i')).backgroundColor])")
+    await A.click('#snav a[href*="view=plan"]'); await A.wait_for_timeout(500); c2 = await A.evaluate("()=>Object.fromEntries([...document.querySelectorAll('#plans .pchip')].map(e=>[e.innerText,getComputedStyle(e).backgroundColor]))")
+    check(len(c1) >= 11 and all(c2.get(n) == c for n, c in c1), 'J5: kuskien värit samat kaaviossa ja stint planissa', str(c1[:3])); check(not A.errs, 'J5: ei JS-virheitä', '; '.join(A.errs[:2])); await A.context.close()
+    P = await show(b, f'?view=kisa#k={IEC}'); w = dict(await P.evaluate("()=>[...document.querySelectorAll('#lapCharts .legend span')].map(e=>[e.innerText,getComputedStyle(e.querySelector('i')).backgroundColor])")); await P.context.close()
+    C = await show(b, f'coach/#k={IEC}'); await C.click('#ta'); await C.wait_for_timeout(1500); c = dict(await C.evaluate("()=>[...document.querySelectorAll('#drv tbody tr')].map(r=>[r.cells[0].innerText.trim(),getComputedStyle(r.querySelector('.dot')).backgroundColor])"))
+    check(len(c) >= 2 and all(w.get(n) == x for n, x in c.items()), 'J5: Coachissa samat kuskien värit', str(c) + str(w)); await C.context.close()
+    M = await show(b, f'?view=plan#k={KISA}', 390, 844, True); v = await M.evaluate("()=>{document.getElementById('kmenu').open=true;const r=document.querySelector('.kmenu-l').getBoundingClientRect();return[r.left,r.right,innerWidth,document.querySelectorAll('#plans .pcar').length,document.documentElement.scrollWidth]}")
+    check(v[0] >= 0 and v[1] <= v[2] and v[3] == 1 and v[4] <= v[2], 'J5: puhelin: valikko ruudulla, yksi auto kerrallaan', str(v)); await M.evaluate("()=>document.getElementById('kmenu').open=false")
+    await M.click('#plans [data-nxt="car:14"]'); await M.wait_for_timeout(400); check('#14' in await M.inner_text('#plans .pcar h4'), 'J5: puhelin: auton vaihto'); await M.context.close()
+
+
 # synteettinen .ibt: ulostulo, 1 täysi kierros 480 s, varikolle, kuluma päivittyy ruudussa
 IBT_JS = """async()=>{const V=[['SessionTime',5],['LapDistPct',4],['FuelLevel',4],['OnPitRoad',1],['Speed',4],['IsOnTrack',1],['Lap',2],...['LF','RF','LR','RR'].flatMap(c=>['L','M','R'].map(s=>[c+'wear'+s,4]))],SZ={1:1,2:4,4:4,5:8};let off=0;const vars=V.map(([n,t])=>{const o=off;off+=SZ[t];return{n,t,o}}),L=off,
  rows=[];let t=0,p=0.05,f=100;const D=1/480;for(;p<2.4;t+=0.25,p+=D*0.25){f-=15*D*0.25;const pit=p>2.3;rows.push([t,p%1,f,pit?1:0,pit&&p>2.35?0:50,1,Math.floor(p)+1,...[4,3,3.5,2].flatMap(w=>Array(3).fill(pit&&p>2.37?1-w*2.3/100:1))])}
@@ -278,6 +297,6 @@ async def main():
     sys.exit(1 if e2e.FAILS else 0)
 
 
-OSAT = {'nakyvyys': nakyvyys, 'j1': j1, 'j2': j2, 'j3': j3, 'j4': j4}
+OSAT = {'nakyvyys': nakyvyys, 'j1': j1, 'j2': j2, 'j3': j3, 'j4': j4, 'j5': j5}
 if __name__ == '__main__':
     asyncio.run(main())

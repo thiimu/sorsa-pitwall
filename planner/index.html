@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sorsa Planner</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.28">
-<script src="../core/sorsa-core.js?v=3.28"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.29">
+<script src="../core/sorsa-core.js?v=3.29"></script>
 <script>/* Kisan linkillä suunnittelu tehdään Pitwallin Stint plan -näkymässä, johon Planner on upotettu (?embed=1). Erillinen Planner-sivu on kisatonta käyttöä varten. Rigin Bridge (localhost) palvelee vain Planneria, joten siellä ei ohjata. */
 (function(){const emb=/[?&]embed=1/.test(location.search);if(emb){document.documentElement.classList.add("embed");return}
   if(window.Sorsa&&Sorsa.KEY&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)){const a=new URLSearchParams(location.search).get("auto");location.replace("../?view=plan"+(a?"&auto="+encodeURIComponent(a):"")+location.hash)}})();</script>
-<script src="../core/sorsa-models.js?v=3.28"></script>
-<script src="../core/sorsa-plan.js?v=3.28"></script>
-<script src="../core/ibt.js?v=3.28"></script>
+<script src="../core/sorsa-models.js?v=3.29"></script>
+<script src="../core/sorsa-plan.js?v=3.29"></script>
+<script src="../core/ibt.js?v=3.29"></script>
 <style>
 :root{--in:var(--panel2);--inInk:var(--ink);--hl:#2a2a1c;--hov:var(--panel2);--trk:var(--panel2);--st1:#3c4853;--st2:#4a5763;--stInk:var(--ink);--save:#8a6420;--scb:var(--warn);
 padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -89,7 +89,7 @@ ul.plain{margin:6px 0;padding-left:18px}
 .tgs{display:inline-flex;gap:3px;flex-wrap:nowrap;vertical-align:middle}
 .legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--mute);margin:8px 0 0;align-items:center}
 .legend i.sw{display:inline-block;width:14px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:4px}
-.more{display:none}body.tmore .more:not(.hide){display:block}#moreRow{background:none;border:0;padding:0}#moreBtn{font:600 15px Barlow,sans-serif;border:1px solid var(--line);background:none;color:var(--ink);border-radius:6px;padding:8px 14px;min-height:40px;cursor:pointer}
+@media (hover:none){.dragt{display:none}}.more{display:none}body.tmore .more:not(.hide){display:block}#moreRow{background:none;border:0;padding:0}#moreBtn{font:600 15px Barlow,sans-serif;border:1px solid var(--line);background:none;color:var(--ink);border-radius:6px;padding:8px 14px;min-height:40px;cursor:pointer}
 .srct{font:500 12px Barlow,sans-serif;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-left:4px;white-space:nowrap}.srct:empty{display:none}.srct.est{color:var(--ink);border-color:var(--warn,#ffc53d)}
 /* aikajana */
 .tl{display:grid;gap:2px;margin-top:6px}
@@ -129,7 +129,7 @@ ul.plain{margin:6px 0;padding-left:18px}
 <div class="ibtbar carbar" id="xferBar" hidden><label for="xferCar"><b>Auto</b></label><select class="in" id="xferCar" aria-label="Auto: arvot, mallit ja taktiikka"></select><button type="button" id="xferBtn">Ota käyttöön kisassa</button><span class="sub" id="activeTac"></span><span class="sub" id="xferMsg" style="flex-basis:100%"></span></div>
 <div class="ibtbar" id="draftNote" hidden style="border:1px solid var(--warn,#ffc53d);border-radius:8px;padding:6px 10px" aria-live="polite"></div>
 <div class="ibtbar" id="modNote" hidden></div>
-<div class="ibtbar" id="ibtBar"><label class="ghost lnk" for="ibtFile" tabindex="0" role="button">Opeta IBT-tiedostosta…</label><input type="file" id="ibtFile" accept=".ibt" hidden><button type="button" id="learnBtn" hidden>Opeta tämän kisan datasta</button><select class="in" id="libSel" hidden aria-label="Tiimin kirjasto"></select><button type="button" id="impBtn" class="ghost" hidden>Tuo toisesta kisasta…</button><span id="ibtOut" class="sub" aria-live="polite">Vedä iRacingin .ibt-tiedosto sivulle: kierrosaika, kulutus, tankki, pit lane loss ja tankkausnopeus lasketaan koneellasi.</span></div>
+<div class="ibtbar" id="ibtBar"><label class="ghost lnk" for="ibtFile" tabindex="0" role="button">Opeta IBT-tiedostosta…</label><input type="file" id="ibtFile" accept=".ibt" hidden><button type="button" id="learnBtn" hidden>Opeta tämän kisan datasta</button><select class="in" id="libSel" hidden aria-label="Tiimin kirjasto"></select><button type="button" id="impBtn" class="ghost" hidden>Tuo toisesta kisasta…</button><span id="ibtOut" class="sub" aria-live="polite"><span class="dragt">Vedä iRacingin .ibt-tiedosto sivulle tai valitse se napista: </span>kierrosaika, kulutus, tankki, pit lane loss ja tankkausnopeus lasketaan koneellasi.</span></div>
 <style>html.embed header.top,html.embed .sbar,html.embed #intro,html.embed #liveBar,html.embed #tabs button[data-t="kisa"],html.embed [data-tab="kisa"],html.embed #midNote,html.embed #pvBox,html.embed #schBox,html.embed #incRow,html.embed #drvsum{display:none!important}html.embed #pvNote{display:block!important}html.embed body{background:transparent;overflow-x:hidden}html.embed main{padding:0 2px 8px;max-width:none}.in:disabled{opacity:.6;border-left-color:var(--line);cursor:not-allowed}.carbar{border:1px solid var(--line);border-radius:8px;padding:8px 10px}.carbar #xferBtn{border-color:var(--acc);font-weight:600}.carbar #xferBtn:disabled{opacity:.45;border-color:var(--line);cursor:not-allowed}.ibtbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 10px}.ibtbar .ghost{cursor:pointer}.ibtbar .in{width:auto}.ibtbar button{font:inherit;font-size:14px;border:1px solid var(--line);background:none;color:var(--ink);border-radius:6px;padding:6px 12px;min-height:36px;cursor:pointer}body.drop{outline:4px dashed var(--acc);outline-offset:-8px}</style>
 <div id="liveBar" class="chip hide" style="margin:0 0 10px;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center" aria-live="polite"></div>
 <div class="sum" id="sum"></div>

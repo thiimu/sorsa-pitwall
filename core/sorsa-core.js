@@ -302,6 +302,14 @@
     }
     return out.join('');
   }
+  /* Kuskien värit samat joka näkymässä: järjestys Asetusten autoista ja kuskilistoista. Ensin sininen ja oranssi (puna-vihersokeus), nimi aina näkyvissä. */
+  const DRVPAL = ['#6fb8ff', '#ff9f5a', '#ffd166', '#4fd1c5', '#d0d5da', '#ff8fd8', '#a3e635', '#b48cff', '#93c5fd', '#fcd34d', '#fda4af', '#86efac', '#e0a3ff', '#7be27b', '#f0abfc', '#ff6b6b'];
+  function driverColors(st, extra) {
+    const m = {}; let i = 0; const add = n => { if (n && !(n in m)) m[n] = DRVPAL[i++ % DRVPAL.length] }, C = (st && st.config) || {};
+    Object.values(C.cars || {}).forEach(c => ((c && c.drivers) || []).forEach(add)); Object.values((C.plan && C.plan.cars) || {}).forEach(q => { ((q && q.order) || []).forEach(add); ((q && q.spotters) || []).forEach(add) }); (extra || []).forEach(add); return m;
+  }
+  /* sama väri viivana: vaalealla pohjalla tummennettuna */
+  const drvLine = c => document.documentElement.dataset.theme === 'light' ? `color-mix(in srgb, ${c} 62%, #000)` : c;
   const mandatoryStop = (rules, cls) => !!classInfo(rules, cls).fullStop;
   /* Kuskien ajorajat: rivi kuskimäärän mukaan, muuten oletusrivi (drivers: 0). Palauttaa kierroksina. */
   function driverLimits(rules, nDrivers, lapTime, raceS, lapsTotal) {
@@ -708,5 +716,5 @@
     if (dot) { dot.classList.toggle('on', s.k === 'on'); dot.classList.toggle('warn', s.k === 'warn' || s.k === 'wait'); dot.classList.toggle('off', s.k === 'off') }
     if (el) { el.textContent = short ? s.short || s.txt : s.txt; el.title = s.tip || '' }
   }
-  window.Sorsa = { measured, ownVal, inRace, VER, versionWatch, now, hm, netState, netCommon, rejoin, paceOf, fuelCall, lapFrac, setPitlane, reconcile, lossOk, posFeed, livePos, fieldRows, pitState, fixSwaps, mergeStops, keepField, classColor, classShape, classIcon, mark, labels, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
+  window.Sorsa = { measured, ownVal, inRace, VER, versionWatch, now, hm, netState, netCommon, rejoin, paceOf, fuelCall, lapFrac, setPitlane, reconcile, lossOk, posFeed, livePos, fieldRows, pitState, fixSwaps, mergeStops, keepField, classColor, driverColors, drvLine, classShape, classIcon, mark, labels, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
 })();

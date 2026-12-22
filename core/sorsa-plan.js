@@ -5,7 +5,6 @@
 (function () {
   const CORN = ['LF', 'RF', 'LR', 'RR'];
   const TYRE_LIMIT = 20;   // pienin sallittu rengasta jäljellä (%), kun auton arvoa ei ole asetettu
-  const PAL = ['#6fb8ff', '#ff9f5a', '#ffd166', '#4fd1c5', '#d0d5da', '#ff8fd8', '#a3e635', '#b48cff', '#93c5fd', '#fcd34d', '#fda4af', '#86efac', '#e0a3ff', '#7be27b', '#f0abfc', '#ff6b6b'];   // kuskit: ensin sininen ja oranssi (puna-vihersokea), nimi aina näkyvissä
   const esc = s => Sorsa.esc(s);
   const klo = t => t == null ? '–' : 'klo ' + Sorsa.hms(((Math.round(t / 60) * 60 % 86400) + 86400) % 86400).slice(0, -3).replace(':', '.');
 
@@ -112,8 +111,7 @@
     }
 
     /* ---------- auto, pitit ja aika ---------- */
-    function colorMap() { const S = St(), m = {}; let i = 0; const add = n => { if (n && !(n in m)) m[n] = PAL[i++ % PAL.length] };
-      Object.entries(S.config?.cars || {}).forEach(([num, c]) => { (c.drivers || []).forEach(add); (S.config?.plan?.cars?.[num]?.spotters || []).forEach(add) }); return m }
+    const colorMap = () => Sorsa.driverColors(St());   // samat värit joka näkymässä
     /* Automallin profiili (config/models/{avain}): RT24h:ssa noin 10 mallia, joilla oma tankki, kulutus ja tankkausnopeus.
        Malli tulee Asetuksista tai iRacingista (kentän auto). Auton omat arvot voittavat mallin arvot. */
     const modelKey = name => String(name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);

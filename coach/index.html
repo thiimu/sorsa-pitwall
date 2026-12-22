@@ -3,9 +3,9 @@
 <title>Sorsa Coach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.28">
-<script src="../core/sorsa-core.js?v=3.28"></script>
-<script src="../core/sorsa-models.js?v=3.28"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.29">
+<script src="../core/sorsa-core.js?v=3.29"></script>
+<script src="../core/sorsa-models.js?v=3.29"></script>
 <style>
 :root{--zone:var(--panel2);--rule:var(--line);--mut:var(--mute);--grid:var(--line);--good:var(--ok);--strip:var(--acc);--push:var(--ok);--hold:var(--panel2);--ease:var(--warn);--pit:var(--mute)}
 h2{font-size:22px}h3{font-size:20px}
@@ -101,7 +101,8 @@ const KEY=Sorsa.KEY;
 Sorsa.nav('coach/',$('snav'));Sorsa.versionWatch();
 let CARW=null,RIVW=null;   // käyttäjän valinnat: palautetaan, kun auto ilmestyy taas (session vaihto)
 let D={cars:{},team:[],tend:0},T=1820,car=null,rival=null,speed=60,playing=!KEY,view=(location.hash.match(/[#&]v=(live|ana|set)\b/)||[])[1]||'live',dsel=null,DRV=[];
-const DC=d=>'--d'+Math.max(0,DRV.indexOf(d))%3;
+const DC=d=>'--k'+Math.max(0,DRV.indexOf(d));   // kuskin väri: sama kuin Pitwallissa ja Plannerissa (Sorsa.driverColors)
+function drvCss(){const m=Sorsa.driverColors(typeof S==='object'&&S||{},DRV);DRV.forEach((d,i)=>document.documentElement.style.setProperty('--k'+i,Sorsa.drvLine(m[d])))}
 /* pitkät ohjetekstit (staattiset, ilman id:tä) ⓘ-painikkeen taakse: näkymät lyhenevät, ohje löytyy yhdellä klikkauksella */
 document.querySelectorAll('p.note:not([id])').forEach(p=>{if(p.textContent.length<140)return;const d=document.createElement('details');d.className='note info';d.innerHTML='<summary>ⓘ Miten luetaan</summary>';p.replaceWith(d);p.className='';d.appendChild(p)});
 const clean=l=>!l.pit&&l.seg;
@@ -201,7 +202,7 @@ let rbT=0;function rebuild(){loadCorners(S.session?.tid);clearTimeout(rbT);rbT=s
 /* oletusvertailu: luokassa edellä oleva, muuten takana oleva, muuten joku muu */
 function defRival(){const rows=S.field?.rows||[],me=rows.find(x=>x.num==car),k=me?rows.filter(x=>x.cls==me.cls&&D.cars[x.num]&&x.num!=car).sort((a,b)=>Math.abs(a.pos-me.pos)-Math.abs(b.pos-me.pos)||a.pos-b.pos):[];
  return String((k.find(x=>x.pos<me.pos)||k[0])?.num||Object.keys(D.cars).find(c=>c!=car&&D.cars[c].cls===D.cars[car]?.cls)||Object.keys(D.cars).find(c=>c!=car)||'')||null}
-function init(){DRV=[...new Set(D.team.flatMap(c=>[...(D.cars[c]?.laps||[]),...(D.extra?.[c]||[])].map(l=>l.d)))];
+function init(){DRV=[...new Set(D.team.flatMap(c=>[...(D.cars[c]?.laps||[]),...(D.extra?.[c]||[])].map(l=>l.d)))];drvCss();
  $('carsel').innerHTML=D.team.filter(c=>D.cars[c]).map(c=>`<button data-c="${esc(c)}">#${esc(c)}</button>`).join('');
  /* vertailuautolista: vakaa järjestys (luokka, numero) eikä sijoitusta tekstissä, ja rakennetaan uudelleen vain kun autot
     muuttuvat eikä valinnan ollessa auki: muuten mobiilin valintaikkuna hyppii tai sulkeutuu jokaisella päivityksellä */
