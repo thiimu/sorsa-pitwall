@@ -3,9 +3,9 @@
 <title>Sorsa Coach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.25">
-<script src="../core/sorsa-core.js?v=3.25"></script>
-<script src="../core/sorsa-models.js?v=3.25"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.26">
+<script src="../core/sorsa-core.js?v=3.26"></script>
+<script src="../core/sorsa-models.js?v=3.26"></script>
 <style>
 :root{--zone:var(--panel2);--rule:var(--line);--mut:var(--mute);--grid:var(--line);--good:var(--ok);--strip:var(--acc);--push:var(--ok);--hold:var(--panel2);--ease:var(--warn);--pit:var(--mute)}
 h2{font-size:22px}h3{font-size:20px}
@@ -98,7 +98,7 @@ const $=id=>document.getElementById(id),css=v=>getComputedStyle(document.documen
 const fl=t=>{const m=Math.floor(t/60);return m+':'+(t-60*m).toFixed(3).padStart(6,'0')};
 const f2=Sorsa.dec,sg=Sorsa.sgn,hms=Sorsa.hms,esc=Sorsa.esc,med=Sorsa.med,mean=Sorsa.mean;
 const KEY=Sorsa.KEY;
-Sorsa.nav('coach/',$('snav'));
+Sorsa.nav('coach/',$('snav'));Sorsa.versionWatch();
 let CARW=null,RIVW=null;   // käyttäjän valinnat: palautetaan, kun auto ilmestyy taas (session vaihto)
 let D={cars:{},team:[],tend:0},T=1820,car=null,rival=null,speed=60,playing=!KEY,view=(location.hash.match(/[#&]v=(live|ana|set)\b/)||[])[1]||'live',dsel=null,DRV=[];
 const DC=d=>'--d'+Math.max(0,DRV.indexOf(d))%3;

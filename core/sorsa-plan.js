@@ -173,6 +173,14 @@
       const L = raceLen() / cp.lt, stops = Math.max(0, Math.ceil(L / cp.sl) - 1); return Math.max(1, (raceLen() - stops * pitTime(num, cp.tank * 0.9, false)) / cp.lt) }
     const pitsDone = num => Object.values(St().pits?.[num] || {}).filter(e => e && e.stintLaps > 0).length;
     const mandPits = num => +(Sorsa.classInfo(R(), ruleCls(num)).mp) || 0;   // luokan pakolliset pitit (Asetukset)
+    /* Käsin tehdyt muutokset, jotka uusi taktiikka tai Laske loppu uudelleen poistaa (tulevien stinttien pituudet ja renkaat).
+       kept = käsin valitut kuskit ja spotterit: ne on sidottu kellonaikaan ja säilyvät. */
+    function handEdits(num) {
+      const q = St().config?.plan?.cars?.[num] || {}, past = preRace() ? 0 : pastStints(num).length, lost = [];
+      Object.keys(q.man || {}).filter(n => q.man[n] && +n > past && q.stints?.[n - 1] != null).sort((a, b) => a - b).forEach(n => lost.push(`stintti ${n}: ${q.stints[n - 1]} krs`));
+      Object.entries(q.over || {}).filter(([n, o]) => o && o.t != null && /^\d+$/.test(n) && +n > past).sort((a, b) => a[0] - b[0]).forEach(([n, o]) => lost.push(`pitti ${n}: ${o.t === true || o.t === 15 ? 'kaikki renkaat' : !o.t ? 'ei renkaita' : tyShort(o.t) + ' renkaat'}`));
+      return { lost, kept: Object.values(q.over || {}).filter(o => o && (o.d || o.s)).length };
+    }
     /* Rikkooko taktiikka luokan sääntöjä: täysi pitti (tankki täyteen ja 4 rengasta joka pitissä) ja pakolliset pitit. q = plan.cars[num] tai ehdotus. */
     function ruleIssues(num, q0) {
       const q = q0 || St().config?.plan?.cars?.[num] || {}, W = [], n = (q.stints || []).length, mp = mandPits(num); if (!n) return W;
@@ -444,8 +452,8 @@
       for (let i = 1; i <= maxN; i++) {
         body += '<tr>' + nums.map((num, k) => { const x = plans[num].rows.find(r => r.n === i);
           if (!x) return `<td class="${k ? 'b' : ''}"></td><td></td><td></td><td></td><td></td><td></td><td></td>`;
-          const cls = x.past ? 'past' : x.cur ? 'cur' : '', C = cells(num, x);
-          return `<td class="${k ? 'b ' : ''}${cls} ${x.drvMan ? 'man' : ''} ${x.warn ? 'warn' : ''}" ${x.warn ? `title="Ylittää ${x.warn}n"` : ''}>${C.dCell}</td><td class="${cls} ${x.spotMan ? 'man' : ''}">${C.sCell}</td><td class="n ${cls}">${x.n}</td><td class="n ${cls}" ${x.save ? `title="Vaatii säästöä: enintään ${Sorsa.dec(x.save, 2)} l/krs"` : ''}>${C.lapsC}</td><td class="t ${cls}">${tm(x.tod)}</td><td class="t ${cls}">${tm(x.end)}</td><td class="${cls}">${C.rC}</td>` }).join('') + '</tr>';
+          const cls = x.past ? 'past' : x.cur ? 'cur' : '', C = cells(num, x), lm = !x.past && S.config?.plan?.cars?.[num]?.man?.[x.n];
+          return `<td class="${k ? 'b ' : ''}${cls} ${x.drvMan ? 'man' : ''} ${x.warn ? 'warn' : ''}" ${x.warn ? `title="Ylittää ${x.warn}n"` : ''}>${C.dCell}</td><td class="${cls} ${x.spotMan ? 'man' : ''}">${C.sCell}</td><td class="n ${cls}">${x.n}</td><td class="n ${cls} ${lm ? 'man' : ''}" ${lm ? 'title="Stintin pituus muutettu käsin"' : x.save ? `title="Vaatii säästöä: enintään ${Sorsa.dec(x.save, 2)} l/krs"` : ''}>${C.lapsC}</td><td class="t ${cls}">${tm(x.tod)}</td><td class="t ${cls}">${tm(x.end)}</td><td class="${cls} ${x.tyreMan && !x.past ? 'man' : ''}">${C.rC}</td>` }).join('') + '</tr>';
       }
       /* puhelin: ajetut stintit kokoon taitettuina, ajossa oleva stintti ensimmäisenä näkyvissä */
       const card = (num, x) => { const C = cells(num, x), cls = x.past ? 'past' : x.cur ? 'cur' : '';
@@ -454,10 +462,10 @@
         return `<div class="pcar"><h4>#${esc(num)} ${esc(S.config.cars[num].crew)}</h4>${P.length ? `<details class="pcpast"><summary>Ajetut stintit (${P.length})</summary>${P.map(x => card(num, x)).join('')}</details>` : ''}${N.map(x => card(num, x)).join('')}</div>` }).join('');
       return `<div class="uhead">${head}</div><div data-plan class="pwide"><div class="scroll"><table class="uni"><thead><tr>${nums.map((num, k) => `<th colspan="7" class="${k ? 'b' : ''}">#${esc(num)} ${esc(S.config.cars[num].crew)}</th>`).join('')}</tr><tr>${nums.map((num, k) => `<th class="${k ? 'b' : ''}">Kuski</th><th>Spot</th><th>#</th><th>Krs</th><th>Start</th><th>End</th><th>R</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div></div>
       <div data-plan class="pcards">${cards}</div>
-      <p class="mute" style="font-size:13px;margin:8px 0 0">${o.editable ? 'Himmeät rivit on ajettu, ▶ = nyt ajossa. Keltainen reuna = valittu käsin (pysyy samassa kellonajassa, vaikka pittejä tulisi lisää), "(auto)" = kierron mukaan. ' : ''}⚠ = kuski ylittäisi ajorajan. Krs-sarakkeen l/krs = stintti vaatii bensansäästöä (tavoitekulutus). Arvioitu kisan loppu: ${(e => klo(e) + (irl(e) ? ` (irl ${irl(e)})` : ''))(nums.length ? plans[nums[0]].rows.slice(-1)[0]?.end : null)}. Ajat ovat simun kellonaikoja (radan kello)${realOff() != null ? ', irl = oikea kellonaika' : '. Oikea kellonaika (irl) näkyy, kun kisa on käynnissä tai Asetuksissa on kisan alku oikeana aikana'}.</p>`;
+      <p class="mute" style="font-size:13px;margin:8px 0 0">${o.editable ? 'Himmeät rivit on ajettu, ▶ = nyt ajossa. Keltainen reuna = muutettu käsin (kuski ja spotteri pysyvät samassa kellonajassa, vaikka pittejä tulisi lisää), "(auto)" = kierron mukaan. ' : ''}⚠ = kuski ylittäisi ajorajan. Krs-sarakkeen l/krs = stintti vaatii bensansäästöä (tavoitekulutus). Arvioitu kisan loppu: ${(e => klo(e) + (irl(e) ? ` (irl ${irl(e)})` : ''))(nums.length ? plans[nums[0]].rows.slice(-1)[0]?.end : null)}. Ajat ovat simun kellonaikoja (radan kello)${realOff() != null ? ', irl = oikea kellonaika' : '. Oikea kellonaika (irl) näkyy, kun kisa on käynnissä tai Asetuksissa on kisan alku oikeana aikana'}.</p>`;
     }
 
-    return { ruleIssues, TYRE_LIMIT, tyreFc, tyName, wearK, remNowOf, pitCheck, pitReport, repair, rejoins, fuelTarget, realOff, irl, modelKey, modelOf, modelProf, carCfg, reoptPlan, CORN, R, isRace, effCls, ruleCls, roster, swapsOf, lapsByDriver, rotation, unknownDrivers, similarNames, changedAt, stintWear, fitWear, rateAt, tyreLimit, fcTemp, colorMap, otherCars, carP, scStops, raceLen, carRate, pitTime, preRace, startTod, timing, raceLapsEst, pitsDone, mandPits, spotAuto, pastStints, buildPlan, nextDriver, nextPit, rota, optLine, html, klo };
+    return { handEdits, ruleIssues, TYRE_LIMIT, tyreFc, tyName, wearK, remNowOf, pitCheck, pitReport, repair, rejoins, fuelTarget, realOff, irl, modelKey, modelOf, modelProf, carCfg, reoptPlan, CORN, R, isRace, effCls, ruleCls, roster, swapsOf, lapsByDriver, rotation, unknownDrivers, similarNames, changedAt, stintWear, fitWear, rateAt, tyreLimit, fcTemp, colorMap, otherCars, carP, scStops, raceLen, carRate, pitTime, preRace, startTod, timing, raceLapsEst, pitsDone, mandPits, spotAuto, pastStints, buildPlan, nextDriver, nextPit, rota, optLine, html, klo };
   }
   window.SorsaPlan = { make, CORN, klo };
 })();

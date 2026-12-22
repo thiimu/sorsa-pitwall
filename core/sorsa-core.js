@@ -162,6 +162,24 @@
 
   /* ---------- pohjat ja säännöt ---------- */
   const ROOT = (document.currentScript && document.currentScript.src || '').replace(/core\/sorsa-core\.js.*$/, '');
+  /* Sivuston versio (?v=...): vanhaksi jäänyt avoin sivu pyytää päivittämään itsensä, ettei se kirjoita kisaan vanhalla tallennustavalla. */
+  const VER = ((document.currentScript && document.currentScript.src || '').match(/[?&]v=([\d.]+)/) || [])[1] || null;
+  function versionWatch() {
+    if (!VER || !ROOT || !/^https?:/.test(ROOT)) return;
+    const chk = async () => {
+      if (document.visibilityState === 'hidden' || document.getElementById('verNote')) return;
+      try {
+        const v = (await (await fetch(ROOT + 'core/version.json?' + Date.now(), { cache: 'no-store' })).json()).v;
+        if (!(vnum(v) > vnum(VER))) return;
+        const d = document.createElement('div'); d.id = 'verNote'; d.setAttribute('role', 'status');
+        d.style.cssText = 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px max(2vw,16px);background:var(--panel2);border-bottom:2px solid var(--warn);font-size:15px';
+        d.innerHTML = `<b>Sorsa on päivittynyt (${esc(v)}). Tämä sivu on vanha versio ${VER}: päivitä se ennen kuin muutat suunnitelmaa.</b><button type="button" class="ghost" style="min-height:36px">Päivitä sivu</button>`;
+        d.querySelector('button').onclick = () => { const u = new URL(location.href); u.searchParams.set('pv', v); location.replace(u) };   // uusi osoite ohittaa välimuistin
+        const h = document.querySelector('header.top'); if (h) h.after(d); else document.body.prepend(d);
+      } catch (e) { /* ei verkkoa: yritetään myöhemmin */ }
+    };
+    setTimeout(chk, 4000); setInterval(chk, 600000); document.addEventListener('visibilitychange', chk);
+  }
   const TEMPLATES = [['rt24h', 'Rengas Turku 24h'], ['clicra', 'Clicra Endurance'], ['vapaa', 'Vapaa kisa'], ['iec-barcelona', 'IEC Barcelona 6 h (LMP2)']];
   async function template(id) {
     const r = await fetch(ROOT + 'templates/' + id + '.json');
@@ -665,5 +683,5 @@
     if (dot) { dot.classList.toggle('on', s.k === 'on'); dot.classList.toggle('warn', s.k === 'warn' || s.k === 'wait'); dot.classList.toggle('off', s.k === 'off') }
     if (el) { el.textContent = short ? s.short || s.txt : s.txt; el.title = s.tip || '' }
   }
-  window.Sorsa = { now, hm, netState, netCommon, rejoin, paceOf, fuelCall, lapFrac, setPitlane, reconcile, lossOk, posFeed, livePos, fieldRows, pitState, fixSwaps, mergeStops, keepField, classColor, classShape, classIcon, mark, labels, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
+  window.Sorsa = { VER, versionWatch, now, hm, netState, netCommon, rejoin, paceOf, fuelCall, lapFrac, setPitlane, reconcile, lossOk, posFeed, livePos, fieldRows, pitState, fixSwaps, mergeStops, keepField, classColor, classShape, classIcon, mark, labels, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
 })();

@@ -8,7 +8,7 @@ import asyncio, json, os, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import e2e, rt24  # noqa: E402
-e2e.DBP, e2e.WEBP = 8931, 8932
+e2e.DBP = int(os.environ.get('TK_PORT', 8931)); e2e.WEBP = e2e.DBP + 1
 e2e.DB, e2e.SITE = f'http://127.0.0.1:{e2e.DBP}', f'http://sorsa.test:{e2e.WEBP}'
 from e2e import check, req, tac_frame  # noqa: E402
 
@@ -110,6 +110,71 @@ async def j1(b):
     pg = await show(b, f'standings/#k={KISA}'); check(await pg.evaluate("()=>document.querySelectorAll('#rows tr.own').length>0||PAGES>1"), 'J1: Standings korostaa omat autot'); await pg.context.close()
 
 
+def cfg_of(k):
+    return req('GET', f'/e/{k}/d/config') or {}
+
+
+CLEAN = "()=>document.getElementById('xferBtn').click()"
+SET = """(o)=>{for(const[k,v]of Object.entries(o)){const e=document.getElementById(k);e.value=v;e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}))}}"""
+
+
+async def apply(pg, fr):
+    """Ota käyttöön kisassa: vahvistus tarvittaessa."""
+    await fr.evaluate(CLEAN); await pg.wait_for_timeout(700)
+    if await fr.evaluate("()=>document.getElementById('xferBtn').textContent") == 'Vahvista':
+        await fr.evaluate(CLEAN); await pg.wait_for_timeout(700)
+    await pg.wait_for_timeout(700)
+
+
+async def j2(b):
+    d = rt24.rt24(0.1)['config']; K = 'tk-j2-a1b2c3d4e5'; d['name'] = 'J2'
+    for n in ('12', '14'):
+        d['cars'][n].update(lap=495, fpl=15.7, tank=108.9, rate=1.85, tt=5, loss=50, to=0, sim=0, res=0.3)
+    put(K, {'config': d}); U = f'?view=plan&auto=12#k={K}'
+    A = await show(b, U); fa = await tac_frame(A); B = await show(b, U); fb = await tac_frame(B)
+    base = cfg_of(K); await fa.evaluate(SET, {'trk': 'nc', 'wl': '33', 'tslp': '0.9'}); await fa.evaluate("()=>pick(TACS[1].key)"); await A.wait_for_timeout(2200)
+    c = cfg_of(K); check(c == base, 'J2: kokeilu (pohja, rengasraja, taktiikan valinta) ei tallennu kisaan', str([k for k in c if c[k] != base.get(k)]))
+    check('Luonnos' in await fa.inner_text('#draftNote'), 'J2: luonnos näkyy käyttäjälle')
+    await A.reload(); await A.wait_for_timeout(3000); fa = await tac_frame(A); v = await fa.evaluate("()=>[V('wl'),V('tslp'),VDIRTY]")
+    check(v == ['33', '0.9', True], 'J2: luonnos säilyy sivun uudelleenlatauksessa', str(v))
+    # Peru palauttaa myös kuluman, hidastuksen ja rajan
+    await fa.evaluate(SET, {'wa0': '10', 'wp0': '50'}); await A.wait_for_timeout(500)
+    await fa.evaluate("()=>window.dispatchEvent(new MessageEvent('message',{data:{sorsa:1,type:'reset'},origin:location.origin}))"); await A.wait_for_timeout(1500)
+    v = await fa.evaluate("()=>[V('wl'),V('tslp'),V('wa0'),V('wp0'),VDIRTY]"); check(v == ['20', '0.5', '30', '90', False], 'J2: Peru palauttaa kuluman, hidastuksen ja rengasrajan', str(v))
+    # käyttöönotto yhtenä kirjoituksena; #14 ei muutu; toinen selain päivittää kenttänsä
+    m0 = json.dumps(cfg_of(K).get('models'), sort_keys=True); W = []
+    A.on('request', lambda r: W.append((r.method, json.loads(r.post_data or 'null'))) if r.method in ('PUT', 'PATCH') and '/config' in r.url else None)
+    await fa.evaluate(SET, {'wl': '30', 'f': '15.2', 'trk': 'oma'}); await A.wait_for_timeout(900); await fa.evaluate("()=>pick(TACS[0].key)"); await A.wait_for_timeout(600); await apply(A, fa)
+    c = cfg_of(K); check(len(W) == 1 and W[0][0] == 'PATCH' and c['cars']['12']['fpl'] == 15.2 and c['planner']['12']['v']['wl'] == '30' and c['plan']['cars']['12'].get('stints'), 'J2: käyttöönotto on yksi kirjoitus', str([(m, len(x)) for m, x in W]))
+    check(c['cars']['14'] == base['cars']['14'] and json.dumps(c.get('models'), sort_keys=True) == m0, 'J2: #12:n käyttöönotto ei muuta #14:ää eikä automallin arvoja')
+    check(await fa.evaluate("()=>!!document.getElementById('modBtn')"), 'J2: automallin arvojen päivitys tarjotaan erikseen')
+    await B.wait_for_timeout(1500); v = await fb.evaluate("()=>[V('f'),V('wl'),VDIRTY]"); check(v == ['15.2', '30', False], 'J2: toinen avoin selain päivittää kenttänsä', str(v))
+    # luonnos toisessa selaimessa: kysytään, ei ylikirjoiteta
+    await fb.evaluate(SET, {'pl': '61'}); await B.wait_for_timeout(500); await fa.evaluate(SET, {'f': '15.4'}); await A.wait_for_timeout(500); await apply(A, fa); await B.wait_for_timeout(1500)
+    n = await fb.inner_text('#draftNote'); v = await fb.evaluate("()=>[V('pl'),V('f')]"); check('toisesta selaimesta' in n and v == ['61', '15.2'], 'J2: ristiriita kysytään, luonnosta ei hävitetä', n[:150] + str(v))
+    await fb.evaluate("()=>document.querySelector('[data-dr=kisa]').click()"); await B.wait_for_timeout(1500); v = await fb.evaluate("()=>[V('pl'),V('f'),VDIRTY]"); check(v == ['50', '15.4', False], 'J2: Käytä kisan arvoja', str(v))
+    # vain arvot: taktiikka ei muutu
+    p0 = cfg_of(K)['plan']['cars']['12']; await fb.evaluate(SET, {'pl': '55'}); await B.wait_for_timeout(500); await fb.evaluate("()=>document.getElementById('valBtn').click()"); await B.wait_for_timeout(1200)
+    c = cfg_of(K); check(c['cars']['12']['loss'] == 55 and c['plan']['cars']['12'] == p0, 'J2: Tallenna vain arvot ei muuta taktiikkaa')
+    # Pitwallin taulukko: vain muuttunut kohta kirjoitetaan, Kumoa palauttaa
+    W.clear(); c0 = cfg_of(K); await A.wait_for_timeout(900)
+    await A.evaluate("()=>{const e=document.querySelector('#plans input.lapin[data-n=\"3\"][data-num=\"12\"]');e.value=5;e.dispatchEvent(new Event('change',{bubbles:true}))}"); await A.wait_for_timeout(900)
+    ks = list(W[0][1]) if W else []; c = cfg_of(K); check(len(W) == 1 and all(k.startswith('plan/cars/12/') for k in ks) and c['plan']['cars']['12']['stints'][2] == 5, 'J2: stintin pituus kirjoittaa vain oman auton muuttuneet kohdat', str(ks))
+    check(await A.evaluate("()=>document.querySelector('#plans input.lapin[data-n=\"3\"][data-num=\"12\"]').closest('td').classList.contains('man')"), 'J2: käsin muutettu stintti merkitty')
+    he = await A.evaluate("()=>PL.handEdits('12')"); check(any('stintti 3: 5 krs' in x for x in he['lost']), 'J2: lista käsin tehdyistä muutoksista', str(he))
+    await fa.evaluate("()=>{const x=ALL.find(t=>t.kind!=='sp'&&t.r[0].np!==RS.config.plan.cars['12'].stints.length);pick(x.key)}"); await A.wait_for_timeout(500); await fa.evaluate(CLEAN); await A.wait_for_timeout(700)
+    t = await fa.inner_text('#xferMsg'); check('stintti 3: 5 krs' in t, 'J2: käyttöönotto kertoo, mitä käsin tehtyä katoaa', t[:300])
+    await fa.evaluate(CLEAN); await A.wait_for_timeout(1300); c1 = cfg_of(K); u = await A.inner_text('#undoBtn')
+    await A.click('#undoBtn'); await A.wait_for_timeout(1200); c2 = cfg_of(K); st = lambda x: (x['plan']['cars']['12']['stints'], x['cars']['12'], x['planner']['12']['v'])
+    check('käyttöönotto' in u and st(c1)[0] != st(c)[0] and st(c2) == st(c), 'J2: Kumoa palauttaa taktiikan, auton arvot ja kuluman', u + str([st(x)[0][:4] for x in (c, c1, c2)]))
+    await A.click('#undoBtn'); await A.wait_for_timeout(1200); check(cfg_of(K)['plan']['cars']['12']['stints'] == c0['plan']['cars']['12']['stints'], 'J2: Kumoa uudelleen palauttaa stintin pituuden')
+    check(not A.errs and not B.errs, 'J2: ei JS-virheitä', '; '.join(A.errs[:2] + B.errs[:2])); await A.context.close(); await B.context.close()
+    # vanha avoin sivu pyytää päivittämään
+    ctx = await b.new_context(viewport={'width': 1200, 'height': 800}); pg = await ctx.new_page()
+    await pg.route('**/*', lambda r: r.fulfill(status=200, content_type='application/json', body='{"v":"9.9"}') if 'version.json' in r.request.url else r.continue_() if r.request.url.startswith((e2e.SITE, e2e.DB)) else r.abort())
+    await pg.goto(e2e.SITE + f'/#k={K}'); await pg.wait_for_timeout(6000); check(await pg.evaluate("()=>!!document.getElementById('verNote')"), 'J2: vanha avoin sivu pyytää päivittämään'); await ctx.close()
+
+
 async def main():
     from playwright.async_api import async_playwright
     e2e.serve(); seed(); sel = sys.argv[1:]
@@ -123,6 +188,6 @@ async def main():
     sys.exit(1 if e2e.FAILS else 0)
 
 
-OSAT = {'nakyvyys': nakyvyys, 'j1': j1}
+OSAT = {'nakyvyys': nakyvyys, 'j1': j1, 'j2': j2}
 if __name__ == '__main__':
     asyncio.run(main())

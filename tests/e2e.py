@@ -196,6 +196,9 @@ async def main():
         ak = [k for k, o in ov.items() if o.get('d') == who]
         check(ak and ak[0].startswith('a') and 'el' in ov[ak[0]], 'C kuskivalinta sidotaan suunniteltuun alkuaikaan', json.dumps(ov))
         await pl.evaluate(OTHER); await pw.wait_for_timeout(500)
+        await pw.click('#pvBan [data-pv="apply"]'); await pw.wait_for_timeout(900)
+        ban = await pw.inner_text('#pvBan')   # 3.26: kertoo ensin, mitä käsin tehtyä katoaa, ja pyytää vahvistuksen
+        check('pitti 1: Vasen renkaat' in ban and 'kuskit ja spotterit säilyvät' in ban, 'C käyttöönotto luettelee katoavat käsivalinnat', ban[-260:].replace('\n', ' '))
         await pw.click('#pvBan [data-pv="apply"]'); await pw.wait_for_timeout(1200)
         ov = req('GET', f'/e/{K}/d/config/plan/cars/125/over') or {}
         check(any(o.get('d') == who for o in ov.values()) and not any('t' in o for o in ov.values()), 'C uusi taktiikka: kuski säilyy, rengasvalinnat nollautuvat', json.dumps(ov))
