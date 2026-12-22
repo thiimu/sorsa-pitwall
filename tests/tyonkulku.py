@@ -389,7 +389,7 @@ async def main():
         b = await p.chromium.launch(args=['--host-resolver-rules=MAP sorsa.test 127.0.0.1'])
         for n, f in OSAT.items():
             if not sel or n in sel:
-                await f(b)
+                seed(); await f(b)
         await b.close()
     print(f'\n{len(e2e.FAILS)} virhettä' if e2e.FAILS else '\nKaikki työnkulun testit OK')
     sys.exit(1 if e2e.FAILS else 0)
