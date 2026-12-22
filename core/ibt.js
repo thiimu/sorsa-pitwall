@@ -81,9 +81,9 @@
 
   function summarize(H, laps, stops) {
     const md = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null };
-    // käytetään kaikkia kierroksia paitsi pittien sisään-/ulostuloja ja ensimmäistä kierrosta; selvät virheet (tow, reset) pois
+    // kaikki kierrokset (myös offtrack) paitsi pittien sisään-/ulostulot, ensimmäinen kierros ja yli 107 % mediaanista (tow, reset, turva-auto)
     const clean = laps.filter(l => !l.pit && !l.bad && l.n > 1 && l.t > 20);
-    const base = md(clean.map(l => l.t)), lapsOk = clean.filter(l => l.t < base * 1.5);
+    const base = md(clean.map(l => l.t)), lapsOk = clean.filter(l => l.t <= base * 1.07);
     const lap = md(lapsOk.map(l => l.t)), fuel = md(lapsOk.map(l => l.fuel).filter(x => x > 0));
     const st = stops.filter(s => s.lane > 5).map(s => {
       const pl = laps.filter(l => l.pit && l.n >= s.lap - 1 && l.n <= s.lap + 1);

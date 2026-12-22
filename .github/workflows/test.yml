@@ -25,3 +25,5 @@ jobs:
         run: python tests/smoke.py
       - name: Käytännön testit (Pitwall ja Planner yhdessä, paikallinen tietokanta)
         run: python tests/e2e.py
+      - name: Työnkulku ja näkyvyys (24 h testikisa)
+        run: python tests/tyonkulku.py

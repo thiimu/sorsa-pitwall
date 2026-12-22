@@ -244,12 +244,45 @@
   /* Luokan väri: Asetusten väri ensin, muuten iRacingin tyyli (Hypercar keltainen, LMP2 sininen, GT3 punainen),
      muut luokat järjestyksessä vapaista väreistä. Väri ei ole koskaan ainoa tunniste (luokan nimi näkyy aina). */
   const CLS_STD = [[/hyper|gtp|lmh|lmdh|^hy$/i, '#ffd60a'], [/lmp2|^p2$/i, '#2f80ff'], [/gt3/i, '#ff3b30']];
-  const CLS_FREE = ['#c58bff', '#9aa5ad', '#ff9f40', '#3ddc84', '#7fdbff', '#ff7aa8'];
+  const CLS_FREE = ['#d9541e', '#9aa5ad', '#ff9f40', '#3ddc84', '#7fdbff', '#ff7aa8'];
   function classColor(rules, name, rows) {
-    const c = classInfo(rules || {}, name).color; if (c) return c;
+    const c = classInfo(rules || {}, name).color; if (c) return c.toLowerCase() === '#c58bff' ? '#d9541e' : c;   // vanha oletusvioletti ei erotu sinisestä (puna-vihersokeus)
     const std = CLS_STD.find(([re]) => re.test(name || '')); if (std) return std[1];
     const all = [...new Set((rows || []).map(r => r.cls))].filter(n => !CLS_STD.some(([re]) => re.test(n || '')));
     return CLS_FREE[Math.max(0, all.indexOf(name)) % CLS_FREE.length];
+  }
+  /* Luokan muoto kartalle, selitteisiin ja numerolaattoihin: luokat erottuvat ilman väriäkin. Järjestys Asetuksista, muuten kentästä. */
+  const SHAPES = ['ympyrä', 'neliö', 'kolmio', 'vinoneliö', 'kuusikulmio', 'risti'];
+  function classShape(rules, name, rows) {
+    const cn = classNames(rules || {}), inF = [...new Set((rows || []).map(r => r.cls).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b)));
+    const all = inF.length ? [...cn.filter(x => inF.includes(x)), ...inF.filter(x => !cn.includes(x))] : cn;
+    return Math.max(0, all.indexOf(name)) % SHAPES.length;
+  }
+  function mark(sh, x, y, r, at) {
+    const pg = p => `<polygon points="${p.map(q => (x + q[0] * r).toFixed(1) + ',' + (y + q[1] * r).toFixed(1)).join(' ')}" stroke-linejoin="round" ${at}/>`;
+    return sh === 1 ? pg([[-.88, -.88], [.88, -.88], [.88, .88], [-.88, .88]]) : sh === 2 ? pg([[0, -1.2], [1.12, .85], [-1.12, .85]]) : sh === 3 ? pg([[0, -1.28], [1.28, 0], [0, 1.28], [-1.28, 0]])
+      : sh === 4 ? pg([[-.55, -1], [.55, -1], [1.1, 0], [.55, 1], [-.55, 1], [-1.1, 0]]) : sh === 5 ? pg([[-.4, -1.1], [.4, -1.1], [.4, -.4], [1.1, -.4], [1.1, .4], [.4, .4], [.4, 1.1], [-.4, 1.1], [-.4, .4], [-1.1, .4], [-1.1, -.4], [-.4, -.4]])
+      : `<circle cx="${x}" cy="${y}" r="${r}" ${at}/>`;
+  }
+  const classIcon = (rules, name, rows) => `<svg class="cicon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" style="vertical-align:-2px;margin-right:4px">${mark(classShape(rules, name, rows), 8, 8, 5.6, `fill="${classColor(rules, name, rows)}"`)}</svg>`;
+  /* Kaavioiden ja karttojen tekstit: piirretään aina viimeisenä (viivojen päälle, taustan värinen reunus) ja sijoitetaan niin, etteivät ne mene
+     toistensa tai merkkien päälle. L: tärkein ensin, { x, y, t, r = merkin säde, b = lihava, keep = näytetään, vaikka tila loppuu, side = 'r'|'l'|'t'|'b' ensisijainen paikka }.
+     o: { fs, ink, halo, W, H, obs: [[x0,y0,x1,y1]] }. Se, mikä ei mahdu, jää pois (arvo näkyy vihjeessä tai taulukossa). */
+  function labels(L, o) {
+    const box = (o.obs || []).slice(), fs0 = o.fs || 12, out = [];
+    const hit = b => box.reduce((s, q) => s + Math.max(0, Math.min(b[2], q[2]) - Math.max(b[0], q[0])) * Math.max(0, Math.min(b[3], q[3]) - Math.max(b[1], q[1])), 0);
+    for (const l of L) {
+      const fs = l.fs || fs0, w = String(l.t).length * fs * (l.b ? .61 : .55) + 2, h = fs, d = (l.r || 0) + fs * .4, c = {
+        r: [l.x + d, l.y - h / 2], l: [l.x - d - w, l.y - h / 2], t: [l.x - w / 2, l.y - d - h], b: [l.x - w / 2, l.y + d],
+        tr: [l.x + d * .7, l.y - d * .7 - h], tl: [l.x - d * .7 - w, l.y - d * .7 - h], br: [l.x + d * .7, l.y + d * .7], bl: [l.x - d * .7 - w, l.y + d * .7] };
+      const cand = [...new Set([l.side || 'r', 'r', 'l', 't', 'b', 'tr', 'tl', 'br', 'bl'])].map(k => c[k]); let best = null;
+      for (const [x, y] of cand) { const b = [x, y, x + w, y + h], outS = o.W ? Math.max(0, -x) + Math.max(0, x + w - o.W) + Math.max(0, -y) + Math.max(0, y + h - (o.H || 1e9)) : 0, s = hit(b) + outS * 1e3; if (!best || s < best.s - .01) best = { s, b }; if (s < .01) break }
+      if (best.s > .01 && !l.keep) continue;
+      if (o.W) { const dx = Math.max(0, -best.b[0]) - Math.max(0, best.b[2] - o.W); best.b[0] += dx; best.b[2] += dx }
+      box.push(best.b);
+      out.push(`<text x="${(best.b[0] + w / 2).toFixed(1)}" y="${(best.b[1] + h * .82).toFixed(1)}" text-anchor="middle" font-size="${fs.toFixed(1)}" font-weight="${l.b ? 700 : 500}" fill="${l.ink || o.ink || 'var(--ink)'}" stroke="${o.halo || 'var(--panel)'}" stroke-width="${(fs * .3).toFixed(1)}" stroke-linejoin="round" paint-order="stroke">${esc(l.t)}</text>`);
+    }
+    return out.join('');
   }
   const mandatoryStop = (rules, cls) => !!classInfo(rules, cls).fullStop;
   /* Kuskien ajorajat: rivi kuskimäärän mukaan, muuten oletusrivi (drivers: 0). Palauttaa kierroksina. */
@@ -632,5 +665,5 @@
     if (dot) { dot.classList.toggle('on', s.k === 'on'); dot.classList.toggle('warn', s.k === 'warn' || s.k === 'wait'); dot.classList.toggle('off', s.k === 'off') }
     if (el) { el.textContent = short ? s.short || s.txt : s.txt; el.title = s.tip || '' }
   }
-  window.Sorsa = { now, hm, netState, netCommon, rejoin, paceOf, fuelCall, lapFrac, setPitlane, reconcile, lossOk, posFeed, livePos, fieldRows, pitState, fixSwaps, mergeStops, keepField, classColor, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
+  window.Sorsa = { now, hm, netState, netCommon, rejoin, paceOf, fuelCall, lapFrac, setPitlane, reconcile, lossOk, posFeed, livePos, fieldRows, pitState, fixSwaps, mergeStops, keepField, classColor, classShape, classIcon, mark, labels, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
 })();
