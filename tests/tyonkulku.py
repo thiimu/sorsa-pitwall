@@ -75,6 +75,17 @@ async def nakyvyys(b):
           document.getElementById('kmenu').open=false;const s=innerWidth>1000?[...document.querySelectorAll('#dw .scroll')].filter(x=>x.scrollWidth>x.clientWidth+2).length:0;return[out,s]}""")
         check(not r[0] and not r[1], f'Näkyvyys: Kisa-valikko painettavissa ja kulumataulukko mahtuu {w}×{h}', str(r)); await pg.context.close()
 
+    # kisassa nykyinen stintti ensimmäisessä ruudussa ja optimi napin vieressä; Driverin yläpalkki yhdellä rivillä; matala esikatselupalkki yhdellä rivillä
+    pg = await show(b, f'?view=plan#k={KISA}')
+    r = await pg.evaluate("()=>{const e=[...document.querySelectorAll('#plans table.uni b[title=\"Ajossa nyt\"]')].find(x=>x.offsetParent);return[e?e.getBoundingClientRect().top+scrollY:9999,document.querySelector('[data-reopt]').parentElement.innerText,!!document.querySelector('.ufoot table')]}")
+    check(r[0] < 800 and 'optimi: pitti krs' in r[1] and r[2] and not pg.errs, 'Näkyvyys: nykyinen stintti ensimmäisessä ruudussa', str(r)); await pg.context.close()
+    for w in (1100, 1440):
+        pg = await show(b, f'driver/?auto=12#k={KISA}', w, 800); h = await pg.evaluate("()=>{document.getElementById('drv').textContent='Aleksanteri Pitkänimi-Sukunimi';return document.querySelector('header.top').offsetHeight}")
+        check(h < 95, f'Näkyvyys: Driverin yläpalkki yhdellä rivillä {w}', str(h)); await pg.context.close()
+    pg = await show(b, f'?view=plan&auto=12#k={UUSI}', 844, 390); await pg.click('#planStat [data-nxt^="car:12:"]'); await pg.wait_for_timeout(2500)
+    r = await pg.evaluate("()=>{const b=document.getElementById('pvBan'),s=b.querySelector('span');return[b.offsetHeight,s.scrollWidth<=s.clientWidth+1,s.innerText]}")
+    check(r[0] < 60 and r[1] and 'maali' in r[2], 'Näkyvyys: matala esikatselupalkki kertoo pitit ja maaliajan', str(r)); await pg.context.close()
+
 
 async def j1(b):
     # Suunnitelma, jonka stintit vaativat säästöä ja varabensa on 5 l: sama tavoite kortissa, stint planissa ja Driverissa

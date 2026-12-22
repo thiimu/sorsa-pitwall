@@ -28,7 +28,7 @@
   }
   /* Ajojen mitatut arvot. w = { kuski: suunnitellut kierrokset } painottaa kuskien keskiarvon; ilman painoja kaikki samanarvoisia. */
   function values(S, o = {}) {
-    const all = list(S, o), L = all.filter(r => !r.wet && !(S.runw && S.runw[r.id] && S.runw[r.id].x)), by = {}, V = { runs: all.filter(r => r.laps.length).length, laps: 0, drivers: {}, wetRuns: all.length - L.length }, byId = Object.fromEntries(all.map(r => [r.id, r]));
+    const all = list(S, o), L = all.filter(r => !r.wet && !(S.runw && S.runw[r.id] && S.runw[r.id].x)), by = {}, V = { runs: all.filter(r => r.laps.length).length, laps: 0, drivers: {}, wetRuns: all.length - L.length, old: all.filter(r => r.laps.length && Sorsa.vnum && Sorsa.vnum(r.v) < Sorsa.vnum('3.24')).length }, byId = Object.fromEntries(all.map(r => [r.id, r]));
     L.forEach(r => { const k = r.d || ''; (by[k] = by[k] || []).push(...r.good) });
     Object.entries(by).forEach(([d, G]) => { const m = med(G.map(l => l[0])), A = G.filter(l => l[0] <= m * 1.07); V.laps += A.length; if (A.length < MIN) return; const F = A.map(l => l[1]).filter(x => x > 0); V.drivers[d] = { n: A.length, lap: med(A.map(l => l[0])), fpl: F.length >= MIN ? med(F) : null } });
     const D = Object.entries(V.drivers), W = o.w || {}, any = D.some(([d]) => W[d] > 0), wt = d => any ? (W[d] || 0) : 1;

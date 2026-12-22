@@ -7,16 +7,18 @@
 <title>Sorsa Driver</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.32">
-<script src="../core/sorsa-core.js?v=3.32"></script>
-<script src="../core/sorsa-models.js?v=3.32"></script>
-<script src="../core/sorsa-runs.js?v=3.32"></script>
-<script src="../core/sorsa-plan.js?v=3.32"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.33">
+<script src="../core/sorsa-core.js?v=3.33"></script>
+<script src="../core/sorsa-models.js?v=3.33"></script>
+<script src="../core/sorsa-runs.js?v=3.33"></script>
+<script src="../core/sorsa-plan.js?v=3.33"></script>
 <style>
 /* Kuskin näyttö rigin vieressä: iso, rauhallinen, vain olennainen. Värit vain kun jotain pitää tehdä. */
 html,body{height:100%}
 body{display:flex;flex-direction:column;font-size:clamp(14px,1.25vw,26px);overflow:hidden}
 .top{position:static;padding:.5em 1.2em}
+@media (min-width:1025px) and (max-width:1700px){header.top{gap:6px 10px}header.top button.ghost{padding-left:9px;padding-right:9px}header.top #ltxt{width:auto;max-width:8.5em}header.top .drv{max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}}
+@media (min-width:1025px) and (max-width:1250px){header.top{padding-left:12px!important;padding-right:12px!important;gap:6px 7px}header.top .drv{max-width:5em}header.top button.ghost{padding-left:7px;padding-right:7px;font-size:14px}}
 .top select{font:600 1.1em "Barlow Condensed",sans-serif;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:.2em .5em;min-height:40px}
 .drv{font:600 1.5em/1 "Barlow Condensed",sans-serif}
 /* viesti näkyy ruudun päällä eikä siirrä ruutuja (muuten pieni näyttö menee rikki) */
@@ -32,8 +34,8 @@ main{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-temp
 .big small{font-size:.4em;font-weight:600;color:var(--mute);margin-left:.15em}
 .sub{font:500 1.05em/1.3 Barlow,sans-serif;color:var(--mute);margin-top:.3em}
 .sub b{color:var(--ink);font-family:"Barlow Condensed",sans-serif;font-size:1.15em}
-.warn{color:var(--warn)}.bad{color:var(--bad)}.ok{color:var(--ok)}
-.pitnow{border:4px solid var(--warn)}.pitnow h2::after{content:" · PITTI TÄLLÄ KIERROKSELLA";color:var(--warn)}
+.warn{color:var(--warnT,var(--warn))}.bad{color:var(--bad)}.ok{color:var(--okT,var(--ok))}
+.pitnow{border:4px solid var(--warn)}.pitnow h2::after{content:" · PITTI TÄLLÄ KIERROKSELLA";color:var(--warnT,var(--warn))}
 .bar{height:.55em;background:var(--panel2);border-radius:4px;overflow:hidden;margin-top:.5em}.bar div{height:100%;background:var(--ok)}
 .gaps{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:1vw}
 .gap{display:grid;grid-template-columns:auto 1fr auto;gap:.2em 1em;align-items:baseline}
@@ -49,7 +51,7 @@ main{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-temp
 .laps .big{font-size:3em}
 .fbbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px max(1.2vw,14px) 12px;font-size:.85em;color:var(--mute)}
 .fbbar button{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px 14px;font:600 1em Barlow,sans-serif;min-height:44px}
-.fbbar button.sent{border-color:var(--ok);color:var(--ok)}
+.fbbar button.sent{border-color:var(--ok);color:var(--okT,var(--ok))}
 .wide1{grid-column:1/-1}.pitbox{border:4px solid var(--warn)}.meas{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px 18px}.meas span{display:block;color:var(--mute);font-size:.95em}.meas b{font:600 1.4em/1.2 "Barlow Condensed",sans-serif}.meas .no b{color:var(--mute);font-weight:500}
 .hud{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.5vw}@media(max-width:700px){.hud{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.hud .c b{font-size:1.5em;overflow:hidden;text-overflow:ellipsis}}
 .hud .c{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.25em .6em;min-width:0}
@@ -79,12 +81,12 @@ body.field .msg{font-size:2.2em;top:12vh}
 .ft td.nm b{display:block;max-width:17vw;overflow:hidden;text-overflow:ellipsis}
 .ft td.nm span{display:block;font:400 .72em Barlow,sans-serif;color:var(--mute);max-width:17vw;overflow:hidden;text-overflow:ellipsis}
 .ft tr.me td{background:#eef0f2;color:#111}.ft tr.me td.nm span{color:#444}
-.ft tr.inpit td{opacity:.55}.ft tr.inpit td.pt{opacity:1;color:var(--warn)}
+.ft tr.inpit td{opacity:.55}.ft tr.inpit td.pt{opacity:1;color:var(--warnT,var(--warn))}
 .ft .no{display:inline-block;min-width:2.3em;text-align:center;border-radius:3px;color:#111;padding:0 .2em}
 .ft .lic{display:inline-block;border-radius:3px;padding:0 .3em;color:#fff;font-size:.82em}
 /* kuskin kenttänäkymä: vähemmän sarakkeita (iR, lisenssi, Avg 3, kierrokset, seisonta, incidentit vain TV-näkymässä) */
 body:not(.tv) .ft th:nth-child(5),body:not(.tv) .ft td:nth-child(5),body:not(.tv) .ft th:nth-child(6),body:not(.tv) .ft td:nth-child(6),body:not(.tv) .ft th:nth-child(12),body:not(.tv) .ft td:nth-child(12),body:not(.tv) .ft th:nth-child(14),body:not(.tv) .ft td:nth-child(14),body:not(.tv) .ft th:nth-child(18),body:not(.tv) .ft td:nth-child(18),body:not(.tv) .ft th:nth-child(19),body:not(.tv) .ft td:nth-child(19){display:none}
-.ft .up{color:var(--ok)}.ft .dn{color:var(--bad)}.ft .pb{color:var(--d0);font-weight:700}
+.ft .up{color:var(--okT,var(--ok))}.ft .dn{color:var(--bad)}.ft .pb{color:var(--d0);font-weight:700}
 .ft svg{width:4.6em;height:1.1em;vertical-align:middle}
 .ft tr.gap td{text-align:center;color:var(--mute);font-size:.7em;padding:0}
 .empty{grid-column:1/-1;text-align:center;color:var(--mute);padding:4em 1em;font-size:1.3em}
@@ -98,7 +100,7 @@ body:not(.tv) .ft th:nth-child(5),body:not(.tv) .ft td:nth-child(5),body:not(.tv
 body.traffic::after{content:"";position:fixed;inset:0;border:14px solid var(--warn);pointer-events:none;z-index:50}
 .snddlg{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:16px 18px}.snddlg[open]{display:flex;flex-direction:column;gap:10px}.snddlg label{display:flex;gap:10px;align-items:center;font-size:1.05em}.snddlg input{width:22px;height:22px}
 header.top.alert #sndBtn{background:rgba(0,0,0,.08);color:#111;border-color:rgba(0,0,0,.25)}
-.fcw{margin:.3em 0;padding:.35em .7em;border:2px solid var(--warn);border-radius:8px;color:var(--warn);font-weight:700;font-size:1.05em}
+.fcw{margin:.3em 0;padding:.35em .7em;border:2px solid var(--warn);border-radius:8px;color:var(--warnT,var(--warn));font-weight:700;font-size:1.05em}
 .nextdrv{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;background:var(--panel,#1b1f24);border:3px solid var(--warn);border-radius:14px;padding:14px 18px;box-shadow:0 8px 30px #000a;display:flex;flex-direction:column;gap:10px;align-items:center;max-width:94vw}
 .nextdrv b{font-size:1.5em}.nextdrv #ndBtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.nextdrv button{font:700 1.25em Barlow,sans-serif;padding:.55em 1.1em;min-height:56px;border-radius:10px;border:2px solid var(--line,#444);background:none;color:inherit;cursor:pointer}.nextdrv button.cur{border-style:double;border-width:4px}
 .scinfo{font-weight:800;padding:.2em .6em;border-radius:8px;background:#111;color:#fff;letter-spacing:.03em}.scinfo.closed{background:#111;color:#fff;outline:3px solid #111;outline-offset:2px}
@@ -247,7 +249,7 @@ function practiceUI(me,c,x){const r=myRun();if(!r||!window.SorsaRuns)return fals
   ${(g=>{const bst=x.best||(g.length?Math.min(...g):null),k3=x.avg||(g.length>=3?(g[g.length-1]+g[g.length-2]+g[g.length-3])/3:null),gp=(q,v)=>q?`#${esc(q.num)} ${v&&v.t!=null?Sorsa.dec(v.t,2)+' s':'–'}`:'–';
     return bst||x.pos?`<div class="t wide1"><div class="meas"><div><span>Paras</span><b>${bst?Sorsa.lap(bst):'–'}</b></div><div><span>Ka 3 krs</span><b>${k3?Sorsa.lap(k3):'–'}</b></div>${x.pos?`<div><span>Sija luokassa</span><b>${x.pos}/${x.n}</b></div><div><span>Edellä</span><b>${gp(x.a,x.ga)}</b></div><div><span>Takana</span><b>${gp(x.b,x.gb)}</b></div>`:''}</div></div>`:''})(r.good.map(l=>l[0]))}
   ${dev&&!asked?`<div class="t wide1"><h2>Poikkesi aiemmista ajoistasi</h2><div class="sub" style="font-size:1.2em">Tämä ajo ${Sorsa.lap(r.lap)}${r.fpl?', '+D(r.fpl,2)+' l/krs':''}, aiemmin ${Sorsa.lap(old.lap)}${old.fpl?', '+D(old.fpl,2)+' l/krs':''}. Oliko tämä kisavauhtia? <button type="button" class="ghost" data-pace="0" style="min-height:48px;padding:0 1.2em">Kyllä</button> <button type="button" class="ghost" data-pace="1" style="min-height:48px;padding:0 1.2em">Ei, jätä pois</button></div></div>`:''}
-  <div class="t wide1"><h2>Mitattu tälle automallille (${V.runs} ${V.runs===1?'ajo':'ajoa'}, ${V.laps} krs)</h2><div class="meas">${got.map(([t,ok,v])=>`<div class="${ok?'':'no'}"><span>${ok?'✓':'○'} ${t}</span><b>${esc(v||'puuttuu')}</b></div>`).join('')}</div></div>`);return true}
+  <div class="t wide1"><h2>Mitattu tälle automallille (${V.runs} ${V.runs===1?'ajo':'ajoa'}, ${V.laps} krs)</h2><div class="meas">${got.map(([t,ok,v])=>`<div class="${ok?'':'no'}"><span>${ok?'✓':'○'} ${t}</span><b>${esc(v||'puuttuu')}</b></div>`).join('')}</div>${V.old&&got.some(g=>!g[1])?`<div class="sub">${V.old} ${V.old===1?'ajo':'ajoa'} on kirjattu vanhalla Bridgellä: niistä ei saa tankkausta, renkaanvaihtoa eikä kulumaa. Päivitä Bridge versioon ${Sorsa.BRIDGE_VERSION}.</div>`:''}</div>`);return true}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-pace]');if(!b)return;const r=myRun();if(!r)return;const v=+b.dataset.pace;S.runw={...(S.runw||{}),[r.id]:{...(S.runw?.[r.id]||{}),x:v}};render();try{await Sorsa.patch('runw/'+r.id,{x:v})}catch(x){}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rig]');if(!b)return;WMK=b.dataset.rig;try{localStorage.setItem('sorsa-kuski-kone',WMK)}catch(x){}render()});
 document.addEventListener('click',async e=>{if(e.target.closest('#whoChg')){WHOASK=true;whoUI();return}const b=e.target.closest('[data-who]');if(!b)return;const id=$('whoDlg').dataset.id;WHOASK=false;S.runw={...(S.runw||{}),[id]:{...(S.runw?.[id]||{}),d:b.dataset.who}};render();try{await Sorsa.patch('runw/'+id,{d:b.dataset.who})}catch(x){}});
@@ -284,8 +286,8 @@ function render(){
   const stintEnd=Math.min(...[flS,consLeft,totLeft].filter(v=>v!=null));
   const why=stintEnd===flS?'bensa':stintEnd===consLeft?'ajoraja peräkkäin':'ajoraja yhteensä';
   const ss=S.session||{},rem=ss.remain!=null?ss.remain-(live&&ss.ts?Sorsa.now()-ss.ts:0):null;
-  const pw=rem?Sorsa.pitWindow(S,car,{fpl,lt:c.avg3||c.avg5||c.estLap,remain:rem,tank,consLeft,totLeft}):null;
-  const pwTxt=!pw?'':pw.finish?' · <b>bensa riittää maaliin</b>':` · pitti-ikkuna krs <b>${pw.earliest}–${pw.latest}</b>${laps>=pw.earliest?' (auki)':''}`;
+  const pw=rem&&cfg&&S.config?.cars?.[car]&&DPL?DPL.pitWin(car):rem?Sorsa.pitWindow(S,car,{fpl,lt:c.avg3||c.avg5||c.estLap,remain:rem,tank,consLeft,totLeft}):null;   // oma auto: sama laskenta kuin Pitwallissa
+  const pwTxt=!pw?'':pw.finish?' · <b>bensa riittää maaliin</b>':` · pitti-ikkuna krs <b>${pw.earliest===pw.latest?pw.latest:pw.earliest+'–'+pw.latest}</b>${laps>=pw.earliest?' (auki)':''}`;
   // seuraava kuski suunnitelmasta
   const nx=DPL?DPL.nextDriver(car):null,next=nx&&nx.d&&nx.d!=='–'?nx.d:null;   // seuraava kuski stint planista (sama laskenta kuin Pitwallissa)
   const np=DPL&&isRace()?DPL.nextPit(car):null;   // seuraava pitti stint planista (sama kuin Pitwallin kortissa)
@@ -361,7 +363,7 @@ function renderField(x){
   const hud=`<div class="hud">${cell('Bensa',c.fuel!=null?D(c.fuel)+' l':'–',fl!=null?fl+' krs':'')}${(ft=>ft&&!ft.plenty?cell('Fuel target',D(ft.t0,2),'l/krs · nyt '+D(ft.cur,2)+(ft.cur>ft.t0?' ⚠ säästä':' ✓')):cell('Kulutus',fpl?D(fpl,2):'–','l/krs'+(ft&&ft.plenty?' · riittää ✓':'')))(DPL?DPL.fuelTarget(car):null)}
     ${cell('Krs maaliin',D(lapsLeft,0))}${cell('Bensaa maaliin',need!=null?D(need,0)+' l':'–')}
     ${cell('Pitti-ikkuna',!pw?'–':pw.finish?'maaliin':`${pw.earliest}–${pw.latest}`,pw&&!pw.finish&&laps>=pw.earliest?'auki':'')}
-    ${np&&!(np.finish&&np.fuel==null)?cell('Pittiin',np.inPit?'NYT':np.inLaps<=1?'tämä krs':np.inLaps+' krs',np.inPit?`tankkaa vielä ~${Math.round(np.fuel||0)} l`:`pitti krs ${np.lap} · nyt ${laps+1}`):cell('Stintti',(me?.stint??c.stint??'–')+' krs',isFinite(stintEnd)?`loppuu ~${Math.max(0,stintEnd)} krs (${why})`:'')}
+    ${np&&!(np.finish&&np.fuel==null)?cell('Pittiin',np.inPit?'NYT':np.inLaps<=1?'tämä':np.inLaps+' krs',np.inPit?`tankkaa vielä ~${Math.round(np.fuel||0)} l`:`pitti krs ${np.lap} · nyt ${laps+1}`):cell('Stintti',(me?.stint??c.stint??'–')+' krs',isFinite(stintEnd)?`loppuu ~${Math.max(0,stintEnd)} krs (${why})`:'')}
     ${cell('Sija luokassa',k>=0?'P'+(k+1):'–','luokka '+esc(me?.cls||'')+(me?.pos?' · yht. P'+me.pos:''))}${(o=>cell('SOF'+(o?' '+esc(o[0]):''),o?o[1]:'–',sofs.filter(x=>x!==o).map(([n,v])=>esc(n)+' '+v).join(' · ')))(sofs.find(([n])=>n===me?.cls)||sofs[0])}</div>`;
   // ero omaan autoon ja sen historia
   const rel=r=>{if(!me||r===me)return null;const ahead=(r.prog||0)>(me.prog||0),g=ahead?Sorsa.gap(r,me):Sorsa.gap(me,r);return g&&g.t!=null?(ahead?1:-1)*g.t:null};

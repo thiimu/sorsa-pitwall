@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sorsa Planner</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.32">
-<script src="../core/sorsa-core.js?v=3.32"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.33">
+<script src="../core/sorsa-core.js?v=3.33"></script>
 <script>/* Kisan linkillä suunnittelu tehdään Pitwallin Stint plan -näkymässä, johon Planner on upotettu (?embed=1). Erillinen Planner-sivu on kisatonta käyttöä varten. Rigin Bridge (localhost) palvelee vain Planneria, joten siellä ei ohjata. */
 (function(){const emb=/[?&]embed=1/.test(location.search);if(emb){document.documentElement.classList.add("embed");return}
   if(window.Sorsa&&Sorsa.KEY&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)){const a=new URLSearchParams(location.search).get("auto");location.replace("../?view=plan"+(a?"&auto="+encodeURIComponent(a):"")+location.hash)}})();</script>
-<script src="../core/sorsa-models.js?v=3.32"></script>
-<script src="../core/sorsa-runs.js?v=3.32"></script>
-<script src="../core/sorsa-plan.js?v=3.32"></script>
-<script src="../core/ibt.js?v=3.32"></script>
+<script src="../core/sorsa-models.js?v=3.33"></script>
+<script src="../core/sorsa-runs.js?v=3.33"></script>
+<script src="../core/sorsa-plan.js?v=3.33"></script>
+<script src="../core/ibt.js?v=3.33"></script>
 <style>
 :root{--in:var(--panel2);--inInk:var(--ink);--hl:#2a2a1c;--hov:var(--panel2);--trk:var(--panel2);--st1:#3c4853;--st2:#4a5763;--stInk:var(--ink);--save:#8a6420;--scb:var(--warn);
 padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -53,7 +53,7 @@ input.in,select.in{background:var(--panel2);color:var(--ink);border-color:var(--
 input.w{width:110px}
 input.drv{text-align:left;width:170px}
 .dim{opacity:.45}
-.ok{color:var(--ok)}.bad{color:var(--bad)}
+.ok{color:var(--okT,var(--ok))}.bad{color:var(--bad)}
 .note{color:var(--mute);font-size:13px;margin:8px 0 0}
 .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{border-collapse:collapse;width:100%}
@@ -65,7 +65,7 @@ td.name{white-space:normal;min-width:200px}
 td.name small{display:block;color:var(--mute);font-size:12px}
 tr.cur{background:var(--hl)}
 tr.sel{cursor:pointer}tr.sel:hover{background:var(--hov)}tr.sel.cur:hover{background:var(--hl)}
-td.win{color:var(--ok);font-weight:600}
+td.win{color:var(--okT,var(--ok));font-weight:600}
 .tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:3px;padding:0 5px;color:var(--mute);margin-left:4px}
 .big{font-size:17px;margin:0 0 8px}
 ul.plain{margin:6px 0;padding-left:18px}
@@ -1037,11 +1037,11 @@ function runUI(){const sec=$("runSec");if(!sec||!RACE||!PLP||!RS||!window.SorsaR
   const lack=[!Q.fpl&&"kierrosaika ja kulutus (vähintään 3 krs kuskia kohden)",!Q.loss&&"pit lane loss",!Q.rate&&"tankkausnopeus",!Q.tt&&"renkaanvaihdon aika",!Q.wear&&"kuluma",!Q.slow&&"renkaan hidastus",!Q.save&&"säästön hinta"].filter(Boolean),ros=SorsaRuns.roster(RS),D=Object.entries(Q.drivers);
   const m=RS.config?.models?.[mk]||{},mdl=[["lap","kierrosaika",Q.lap,x=>lt(x)],["fpl","kulutus",Q.fpl,x=>fx(x,2)],["loss","pit lane loss",Q.loss,x=>fx(x,1)],["rate","tankkaus",Q.rate,x=>fx(x,2)],["tt","renkaanvaihto",Q.tt,x=>fx(x,1)]].filter(([k,,x,f])=>x&&(m[k]==null||f(+m[k])!==f(x))).map(([k,t,x,f])=>`${t} ${m[k]!=null?f(+m[k]):"–"} → ${f(x)}`).concat([Q.wear&&`rengaskuluma ${fx(Math.max(...Q.wear.rate),2)} %/krs`,Q.slow&&`renkaan hidastus ${fx(Q.slow.perLap,2)} s/krs`,Q.save&&`säästön hinta ${fx(Q.save.price,2)}`].filter(Boolean));
   RUNF={num,v,Q,mk,mn};
-  setH2($("runBox"),`<p style="margin:0 0 6px"><b>${esc(mn||"Kaikki mallit")}</b>: ${Q.runs} ${Q.runs===1?"ajo":"ajoa"}, ${Q.laps} kelpaavaa kierrosta${Q.wetRuns?`, ${Q.wetRuns} märällä (ei mukana kuivan arvoissa)`:""}.${D.length?` ${D.map(([d,x])=>`${esc(d||"ei tiedossa")}: ${lt(x.lap)}, ${x.fpl?fx(x.fpl,2)+" l/krs":"–"} (${x.n} krs)`).join(" · ")}.`:""}</p>
+  setH2($("runBox"),`<p style="margin:0 0 6px"><b>${esc(mn||"Kaikki mallit")}</b>: ${Q.runs} ${Q.runs===1?"ajo":"ajoa"}, ${Q.laps} kelpaavaa kierrosta${Q.wetRuns?`, ${Q.wetRuns} märällä (ei mukana kuivan arvoissa)`:""}${Q.old?`, ${Q.old} vanhalla Bridgellä (niistä ei saa tankkausta, renkaanvaihtoa eikä kulumaa)`:""}.${D.length?` ${D.map(([d,x])=>`${esc(d||"ei tiedossa")}: ${lt(x.lap)}, ${x.fpl?fx(x.fpl,2)+" l/krs":"–"} (${x.n} krs)`).join(" · ")}.`:""}</p>
   ${df.length?`<p style="margin:0 0 6px"><b>Muuttuu:</b> ${esc(df.join(" · "))}</p>`:Q.fpl?'<p class="ok" style="margin:0 0 6px">Mitatut arvot ovat jo laskurissa.</p>':""}${Q.wear?.short?`<p class="note" style="margin:0 0 6px">Kuluma on arvio: lyhyt ajo (${Q.wear.laps} krs).</p>`:""}
   <p style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px">${df.length?`<button type="button" id="runUse">Käytä auton #${esc(num)} arvoihin</button>`:""}${mdl.length&&mk?`<button type="button" id="runModel">Hyväksy automallille</button><span class="sub" style="align-self:center">${esc(mdl.join(" · "))}</span>`:""}</p>
   ${lack.length?`<p class="note" style="margin:0 0 6px">Vielä mittaamatta: ${esc(lack.join(", "))}.</p>`:'<p class="ok" style="margin:0 0 6px">Kaikki laskurin arvot on mitattu.</p>'}
-  <div class="scroll"><table><thead><tr><th style="text-align:left">Aika</th><th style="text-align:left">Kuski</th><th>Krs</th><th>Vauhti</th><th>Kulutus</th><th>Bensa lähtiessä</th><th>Renkaat lähtiessä</th><th>Kuluma %/krs</th><th>Siipi</th><th>Kisavauhti</th></tr></thead><tbody>${L.slice(0,20).map(r=>`<tr><td style="text-align:left">${new Date(r.ts*1000).toLocaleString("fi-FI",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"})}<small class="sub" style="display:block">${esc(r.st||"")}${r.num?" #"+esc(r.num):""} · ${esc(r.m)}</small></td><td style="text-align:left"><select data-runw="${esc(r.id)}" aria-label="Kuski">${["",...ros].map(d=>`<option value="${esc(d)}" ${d===(r.d||"")?"selected":""}>${esc(d||"ei tiedossa")}</option>`).join("")}${r.d&&!ros.includes(r.d)?`<option selected>${esc(r.d)}</option>`:""}</select></td><td>${r.n}</td><td>${r.lap?lt(r.lap):"–"}</td><td>${r.fpl?fx(r.fpl,2):"–"}</td><td>${r.f0!=null?fx(r.f0,0)+" l":"–"}</td><td>${r.age0?(r.newT?"uudet":fx(Math.max(...["LF","RF","LR","RR"].map(c=>r.age0[c]||0)),0)+" krs"):"–"}</td><td>${r.wear?r.wear.map(x=>fx(x,1)).join(" / ")+(r.short?" <small>arvio, lyhyt ajo</small>":""):"–"}</td><td>${esc(r.wing||"–")}</td><td><input type="checkbox" data-runx="${esc(r.id)}" ${RS.runw?.[r.id]?.x?"":"checked"} aria-label="Mukaan arvoihin" style="width:22px;height:22px"></td></tr>`).join("")}</tbody></table></div><p class="note">Kuluma järjestyksessä LF / RF / LR / RR. Ota ruksi pois ajosta, joka ei ollut kisavauhtia.</p>`)}
+  <div class="scroll"><table><thead><tr><th style="text-align:left">Aika</th><th style="text-align:left">Kuski</th><th>Krs</th><th>Vauhti</th><th>Kulutus</th><th>Bensa lähtiessä</th><th>Renkaat lähtiessä</th><th>Kuluma %/krs</th><th>Siipi</th><th>Kisavauhti</th></tr></thead><tbody>${L.slice(0,20).map(r=>`<tr><td style="text-align:left">${new Date(r.ts*1000).toLocaleString("fi-FI",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"})}<small class="sub" style="display:block">${esc(r.st||"")}${r.num?" #"+esc(r.num):""} · ${esc(r.m)}</small></td><td style="text-align:left"><select data-runw="${esc(r.id)}" aria-label="Kuski">${["",...ros].map(d=>`<option value="${esc(d)}" ${d===(r.d||"")?"selected":""}>${esc(d||"ei tiedossa")}</option>`).join("")}${r.d&&!ros.includes(r.d)?`<option selected>${esc(r.d)}</option>`:""}</select></td><td>${r.n}</td><td>${r.lap?lt(r.lap):"–"}</td><td>${r.fpl?fx(r.fpl,2):"–"}</td><td>${r.f0!=null?fx(r.f0,0)+" l":"–"}</td><td>${r.age0?(r.newT?"uudet":fx(Math.max(...["LF","RF","LR","RR"].map(c=>r.age0[c]||0)),0)+" krs"):"–"}</td><td>${r.wear?r.wear.map(x=>fx(x,1)).join(" / ")+(r.short?" <small>arvio, lyhyt ajo</small>":""):"–"}</td><td>${esc((String(r.wing||"").match(/-?\d+(?:[.,]\d+)?/)||["–"])[0].replace(".",","))}${/\d/.test(r.wing||"")?"°":""}</td><td><input type="checkbox" data-runx="${esc(r.id)}" ${RS.runw?.[r.id]?.x?"":"checked"} aria-label="Mukaan arvoihin" style="width:22px;height:22px"></td></tr>`).join("")}</tbody></table></div><p class="note">Kuluma järjestyksessä LF / RF / LR / RR. Ota ruksi pois ajosta, joka ei ollut kisavauhtia.</p>`)}
 let RUNF=null;const setH2=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h}};
 document.addEventListener("change",async e=>{const a=e.target.closest("[data-runw]"),b=e.target.closest("[data-runx]");if(!a&&!b)return;const id=(a||b).dataset.runw||b.dataset.runx;e.target.blur();try{await Sorsa.patch("runw/"+id,a?{d:a.value}:{x:b.checked?null:1})}catch(x){$("ibtOut").textContent="Tallennus epäonnistui: "+(x.message||x)}});
 document.addEventListener("click",async e=>{if(e.target.id==="runUse"&&RUNF){const{v,Q}=RUNF;useVals(v,`Mitattu harjoitusajoista: ${Q.runs} ajoa, ${Q.laps} kierrosta.`);["tslp","clp","cl2p"].forEach(k=>{if(v[k]!=null)setSrc(k,"mitattu")});if(Q.wear?.short)setSrc("wa0","arvio","lyhyt ajo");touchV();calc();runUI()}

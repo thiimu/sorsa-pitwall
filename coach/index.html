@@ -3,9 +3,9 @@
 <title>Sorsa Coach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.32">
-<script src="../core/sorsa-core.js?v=3.32"></script>
-<script src="../core/sorsa-models.js?v=3.32"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.33">
+<script src="../core/sorsa-core.js?v=3.33"></script>
+<script src="../core/sorsa-models.js?v=3.33"></script>
 <style>
 :root{--zone:var(--panel2);--rule:var(--line);--mut:var(--mute);--grid:var(--line);--good:var(--ok);--strip:var(--acc);--push:var(--ok);--hold:var(--panel2);--ease:var(--warn);--pit:var(--mute)}
 h2{font-size:22px}h3{font-size:20px}
@@ -160,7 +160,7 @@ function secMap(host,colorOf){const el=$(host);if(!el)return;const I=secInfo(),M
   const o0=colorOf?colorOf(k):(k%2?css('--d0'):css('--d3')),o=typeof o0==='string'?{c:o0}:o0,col=o.c;
   seg.push(`<polyline points="${pp.map(p=>(p[0]-x0+pad).toFixed(1)+','+(p[1]-y0+pad).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="${o.w||9}" stroke-linecap="round"/>`);lab.push({x:mid[0]-x0+pad,y:mid[1]-y0+pad,t:SN(k)+(o.tag?' · '+o.tag:''),b:1,r:8,side:'t',keep:1,id:k});for(let j=0;j<pp.length;j+=3)SP.push([pp[j][0]-x0+pad,pp[j][1]-y0+pad,k])}
  const own=(x,y)=>{let b=1e9,q=null;for(const s of SP){const d=(s[0]-x)**2+(s[1]-y)**2;if(d<b){b=d;q=s[2]}}return q};
- const sf=pt(0);el.innerHTML=`<svg viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" style="width:100%;max-height:420px" role="img" aria-label="Rata osuuksittain"><polyline points="${P.map(p=>(p[0]-x0+pad).toFixed(1)+','+(p[1]-y0+pad).toFixed(1)).join(' ')}" fill="none" stroke="${css('--line')}" stroke-width="14"/>${seg.join('')}<circle cx="${(sf[0]-x0+pad).toFixed(1)}" cy="${(sf[1]-y0+pad).toFixed(1)}" r="8" fill="${css('--ink')}"/>${Sorsa.labels(lab,{own,fs:mapFs(el,W,H,420),W,H,ink:css('--ink'),halo:css('--panel')})}</svg>`}
+ const sf=pt(0);el.innerHTML=`<svg viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" style="width:100%;max-height:420px" role="img" aria-label="Rata osuuksittain"><polyline points="${P.map(p=>(p[0]-x0+pad).toFixed(1)+','+(p[1]-y0+pad).toFixed(1)).join(' ')}" fill="none" stroke="${css('--line')}" stroke-width="14"/>${seg.join('')}<circle cx="${(sf[0]-x0+pad).toFixed(1)}" cy="${(sf[1]-y0+pad).toFixed(1)}" r="8" fill="${css('--ink')}"/>${Sorsa.labels(lab,{own,obs:SP.map(s=>[s[0]-6,s[1]-6,s[0]+6,s[1]+6]),over:(b,k)=>SP.some(s=>s[2]!==k&&s[0]>b[0]&&s[0]<b[2]&&s[1]>b[1]&&s[1]<b[3]),fs:mapFs(el,W,H,420),W,H,ink:css('--ink'),halo:css('--panel')})}</svg>`}
 const NM=()=>{for(const c of Object.values(D.cars))for(const l of c.laps)if(l.m)return l.m.length;return 0};
 const NS=()=>{for(const c of Object.values(D.cars))for(const l of c.laps)if(l.seg)return l.seg.length;return 9};
 const upto=c=>(D.cars[c]?.laps||[]).filter(l=>l.te<=T);

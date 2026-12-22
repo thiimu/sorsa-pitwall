@@ -1,7 +1,7 @@
 /* Sorsa: yhteinen ilme kaikille näkymille (Pitwall, Coach, Planner, Standings).
    Grafiitti, valkoinen teksti, ratavihreä korostus, keltainen varoitus, punainen raja; Barlow Condensed numeroille. */
 :root{color-scheme:dark;--bg:#0e1113;--panel:#171b1f;--panel2:#1e2328;--line:#2b3238;--ink:#eef1f3;--mute:#8c979f;--ok:#3ddc84;--warn:#ffc53d;--bad:#ff5a5a;--own:#26313a;--acc:#3ddc84;--d0:#6fb8ff;--d1:#ff9f5a;--d2:#ececec;--d3:#c58bff;--d4:#ffd65a}
-:root[data-theme=light]{color-scheme:light;--bg:#eef0f2;--panel:#fff;--panel2:#f5f6f7;--line:#d9dde1;--ink:#111518;--mute:#5d6870;--ok:#10964f;--warn:#b07800;--bad:#d42a2a;--own:#e3f4ea;--acc:#10964f;--d0:#1f6fd1;--d1:#d2600f;--d2:#3a3f44;--d3:#7a45d6;--d4:#9a7400}
+:root[data-theme=light]{color-scheme:light;--okT:#0b7038;--warnT:#7d5200;--bg:#eef0f2;--panel:#fff;--panel2:#f5f6f7;--line:#d9dde1;--ink:#111518;--mute:#5d6870;--ok:#10964f;--warn:#b07800;--bad:#d42a2a;--own:#e3f4ea;--acc:#10964f;--d0:#1f6fd1;--d1:#d2600f;--d2:#3a3f44;--d3:#7a45d6;--d4:#9a7400}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 svg{font-family:Barlow,system-ui,sans-serif}

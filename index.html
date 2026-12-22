@@ -6,16 +6,16 @@
 <title>Sorsa Pitwall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="core/sorsa.css?v=3.32">
-<script src="core/sorsa-core.js?v=3.32"></script>
-<script src="core/sorsa-models.js?v=3.32"></script>
-<script src="core/sorsa-runs.js?v=3.32"></script>
-<script src="core/sorsa-plan.js?v=3.32"></script>
+<link rel="stylesheet" href="core/sorsa.css?v=3.33">
+<script src="core/sorsa-core.js?v=3.33"></script>
+<script src="core/sorsa-models.js?v=3.33"></script>
+<script src="core/sorsa-runs.js?v=3.33"></script>
+<script src="core/sorsa-plan.js?v=3.33"></script>
 </head>
 <body>
 
 <style>
-.ftl{font-size:13px;margin:6px 0 2px;color:var(--ink)}.ftl b.warn{color:var(--warn)}.ftl b.ok{color:var(--ok)}
+.ftl{font-size:13px;margin:6px 0 2px;color:var(--ink)}.ftl b.warn{color:var(--warnT,var(--warn))}.ftl b.ok{color:var(--okT,var(--ok))}
 .histln{text-decoration:underline;text-underline-offset:3px;font-weight:700;white-space:nowrap}
 </style>
 <header class="top">
@@ -49,7 +49,7 @@
 .alerts span{border-radius:5px;padding:3px 9px}.alerts .vmsg button{min-height:32px;padding:2px 12px;margin-left:6px;background:#fff3;color:#111;border-color:#1116}
 .alerts .warn button.ghost,.alerts .bad button.ghost{color:#111;border-color:#1119;background:#fff5}
 .alerts .grey{background:none;border:1px solid var(--line);color:var(--mute);font-weight:500}
-.kpi span.n{color:var(--ink)}.kpi.warn span.n{color:var(--warn)}.kpi.bad span.n{color:var(--bad)}
+.kpi span.n{color:var(--ink)}.kpi.warn span.n{color:var(--warnT,var(--warn))}.kpi.bad span.n{color:var(--bad)}
 #cars:not(.multi) .sl:empty{display:none}@media (max-width:700px){.cars .sl:empty{display:none}.np table.t td,.np table.t th{padding:4px 5px}}
 .drvhd{flex-wrap:wrap}.drvhd>div{flex:1 0 auto}
 #evLog{max-height:420px;overflow:auto}#evLog .tabs{position:sticky;top:0;background:var(--panel);padding-bottom:6px;z-index:1}
@@ -74,8 +74,9 @@
 </style>
 <div id="alWrap"><div class="alerts" id="valMsg" hidden role="status"></div>
 <div class="alerts" id="alerts" hidden></div></div>
+<div class="alerts" id="alInfo" hidden></div>
 <div class="scbar" id="scbar" hidden><button class="ghost" id="scBtn" type="button" title="Järjestäjän turva-auto ilman iRacingin cautionia">Turva-auto</button><span id="plState" class="plst"></span><button class="ghost" id="plBtn" type="button" title="Järjestäjän pit open / pit closed: merkintä näkyy kaikille saman kisan tiimeille (Pitwall, Driver). Turva-auton aikana varikko oletetaan suljetuksi, kunnes joku merkitsee sen auki.">Varikko</button><span id="scTxt" class="mute"></span></div>
-<style>.scbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 16px}.scbar button[aria-pressed="true"]{border-color:var(--warn);color:var(--warn);font-weight:700}.plst{font-weight:700;padding:4px 10px;border-radius:6px;border:2px solid var(--line)}.plst.closed{border-color:var(--warn);color:var(--warn)}</style>
+<style>.scbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 16px}.scbar button[aria-pressed="true"]{border-color:var(--warn);color:var(--warnT,var(--warn));font-weight:700}.plst{font-weight:700;padding:4px 10px;border-radius:6px;border:2px solid var(--line)}.plst.closed{border-color:var(--warn);color:var(--warnT,var(--warn))}</style>
 <div class="demo" id="demoBar" hidden>Demo: IEC Round1, Barcelona 6 h 19.12.2026 (#125 HAVU, LMP2), tilanne 5 h 3 min kohdalla. Avaa oma kisa tiimin linkillä tai luo uusi kisa.</div>
 
 <style>
@@ -97,7 +98,7 @@ main[hidden]{display:none}
 .kpi span{display:block;font-size:12px;color:var(--mute)}
 .kpi .n{font-size:clamp(30px,4vw,44px);line-height:1}
 .kpi small{color:var(--mute);font-size:13px}
-.kpi.warn .n{color:var(--warn)}.kpi.bad .n{color:var(--bad)}
+.kpi.warn .n{color:var(--warnT,var(--warn))}.kpi.bad .n{color:var(--bad)}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 10px}
 .grid4 div span{display:block;font-size:12px;color:var(--mute)}
 .grid4 div b{font:600 19px/1.2 "Barlow Condensed",sans-serif}
@@ -115,7 +116,7 @@ main[hidden]{display:none}
 details.phist{margin-top:8px}details.phist summary{cursor:pointer;font-size:14px;color:var(--mute)}table.ph td,table.ph th{font-size:13px;padding:4px 6px}table.ph input.pnote{width:9em;font-size:12px;padding:2px 4px;margin-left:4px;background:transparent;border:1px solid var(--line,#333);color:inherit;border-radius:4px}
 #evLog td.l,#brList td.l{white-space:normal;overflow-wrap:anywhere}   /* pitkät tapahtumarivit rivittyvät puhelimessa */
 .msg{font-size:14px;font-weight:600}
-.msg.warn{color:var(--warn)}.msg.bad{color:var(--bad)}
+.msg.warn{color:var(--warnT,var(--warn))}.msg.bad{color:var(--bad)}
 .src{font-size:12px;color:var(--mute)}
 .src.stale{color:var(--bad)}
 </style>
@@ -134,10 +135,10 @@ details.phist{margin-top:8px}details.phist summary{cursor:pointer;font-size:14px
 .rrow{display:grid;grid-template-columns:7.5em minmax(40px,1fr) 4.2em 4.6em 4.6em 4.6em;gap:8px;align-items:center;font-size:14px;padding:3px 0}
 .rrow.hd{font-size:12px;color:var(--mute);padding:0}
 .rrow .t{font-family:"Barlow Condensed",sans-serif;font-weight:600;text-align:right;font-size:15px}
-.rrow .t.hi{color:var(--acc)}
+.rrow .t.hi{color:var(--okT,var(--acc))}
 .fig{position:relative}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.rtab td{font-family:"Barlow Condensed",sans-serif;font-size:15px}.rtab td.l{font-family:Barlow,sans-serif;font-size:14px}.rtab td.hi{color:var(--acc);font-weight:700}.rtab tr.cur td:first-child b{color:var(--acc)}
-.rrow.cur b{color:var(--acc)}
+.rtab td{font-family:"Barlow Condensed",sans-serif;font-size:15px}.rtab td.l{font-family:Barlow,sans-serif;font-size:14px}.rtab td.hi{color:var(--okT,var(--acc));font-weight:700}.rtab tr.cur td:first-child b{color:var(--okT,var(--acc))}
+.rrow.cur b{color:var(--okT,var(--acc))}
 .rrow .n{text-align:right}
 </style>
 <style>
@@ -148,7 +149,7 @@ details.phist{margin-top:8px}details.phist summary{cursor:pointer;font-size:14px
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .fct{margin-bottom:14px}.fct h3{margin:0 0 4px;font-size:15px}
 .fct td.l{max-width:12em;white-space:normal}
-.low{color:var(--bad);font-weight:600}.mid{color:var(--warn);font-weight:600}
+.low{color:var(--bad);font-weight:600}.mid{color:var(--warnT,var(--warn));font-weight:600}
 .rec{font-size:14px;font-weight:600;margin:4px 0 0}
 .dwc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,600px),1fr));gap:16px}
 .cell{display:grid;grid-template-columns:3.4em minmax(44px,1fr);gap:6px;align-items:center}
@@ -191,7 +192,7 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 @media (max-width:700px){header.top{position:static}}   /* puhelin: yläpalkki ei vie neljännestä ruudusta vierittäessä */
 /* puhelin: Standingsissa tiivis sarakejoukko (Pos, #, Team, Gap, Int, Stint, Pit in); muut tiedot rivin klikkauksella */
 @media (max-width:700px){#fieldTab th:nth-child(2),#fieldTab td:nth-child(2),#fieldTab th:nth-child(5),#fieldTab td:nth-child(5),#fieldTab th:nth-child(6),#fieldTab td:nth-child(6),#fieldTab th:nth-child(9),#fieldTab td:nth-child(9),#fieldTab th:nth-child(10),#fieldTab td:nth-child(10),#fieldTab th:nth-child(11),#fieldTab td:nth-child(11),#fieldTab th:nth-child(12),#fieldTab td:nth-child(12),#fieldTab th:nth-child(13),#fieldTab td:nth-child(13),#fieldTab th:nth-child(14),#fieldTab td:nth-child(14){display:none}#fieldTab td:nth-child(4){max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#fieldTab th,#fieldTab td{padding-left:3px;padding-right:3px;font-size:14px}}
-.pit{color:var(--warn);font-weight:600}
+.pit{color:var(--warnT,var(--warn));font-weight:600}
 .chip{font-size:11px;border:1px solid var(--line);border-radius:10px;padding:1px 6px;color:var(--mute)}
 </style>
 <section class="panel" aria-label="Kierrosajat ja radan lämpö" data-sec="laps">
@@ -249,9 +250,12 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 #planStat .nxt{margin:0 0 10px;font-size:16px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}#planStat .chk li{margin:3px 0;list-style:none}#planStat .chk ul{margin:6px 0 0;padding:0}
 #drvDet>summary h2,#tacDet>summary h2{display:inline-flex}#drvDet:not([open])>summary h2{margin:0}
 .pvban{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;width:min(1180px,calc(100% - 24px));box-sizing:border-box;box-shadow:0 6px 28px #000b;z-index:40;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;background:var(--panel2);border:2px solid var(--acc);border-radius:8px;padding:8px 12px;margin:10px 0;font-size:14px}
-.pvban .pvbtns{margin-left:auto;display:flex;gap:8px;flex-wrap:nowrap}.pvban .w{flex-basis:100%;font-size:13px}.pvban .ok{color:var(--ok)}.pvban .bad{color:var(--bad)}
+.pvban .pvbtns{margin-left:auto;display:flex;gap:8px;flex-wrap:nowrap}.pvban .w{flex-basis:100%;font-size:13px}.pvban .ok{color:var(--okT,var(--ok))}.pvban .bad{color:var(--bad)}
 .pvplan{outline:3px solid var(--acc);outline-offset:-2px}
-#vPlan.pvon{padding-bottom:120px}@media (max-width:700px){.pvban{bottom:8px;width:calc(100% - 16px)}#vPlan.pvon{padding-bottom:170px}}
+#vPlan.pvon{padding-bottom:120px}
+/* matala ikkuna (puhelin vaakasuunnassa): palkki yhdelle riville, vertailu luettavissa taulukosta */
+@media (max-height:480px){.pvban{bottom:4px;padding:3px 8px;gap:4px 10px;font-size:13px;flex-wrap:nowrap}.pvban:has(.w){flex-wrap:wrap}.pvban>b{white-space:nowrap}.pvban>span:not(.pvbtns):not(.w){flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pvban button{min-height:36px;padding:2px 10px}#vPlan.pvon{padding-bottom:70px}}
+@media (max-width:700px){.pvban{bottom:8px;width:calc(100% - 16px)}#vPlan.pvon{padding-bottom:170px}}
 .pvtag{display:block;width:fit-content;background:var(--acc);color:#111;font-size:11px;font-weight:700;letter-spacing:.06em;border-radius:4px;padding:2px 8px;margin:0 0 8px}
 </style>
 <main id="vHelp" hidden>
@@ -539,9 +543,9 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
   <div class="dlgb"><button class="ghost" id="edCancel">Peruuta</button><button class="swap" id="edSave">Tallenna</button></div>
 </dialog>
 <style>.np{margin:8px 0 2px;padding:8px 10px;border-radius:8px;background:var(--panel2);border:1px solid var(--line)}.nph{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}.nph b{color:var(--ink);text-transform:none;letter-spacing:0;font-size:14px}
-#netBtn{background:none;border:0;padding:6px 4px;font:inherit;font-size:13px;cursor:pointer;min-height:0;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}.rejd{margin:6px 0}.rejd summary{cursor:pointer;font-size:14px;color:var(--mute)}.np .bad{color:var(--bad)}.np .warn{color:var(--warn)}.npg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:4px}.npg span{display:block;font-size:12px;color:var(--mute)}.npg b{display:block;font-size:20px;line-height:1.15;overflow-wrap:anywhere}.npg small{display:block;font-size:12px;color:var(--mute)}.npt{font-size:13px;margin-top:6px}
+#netBtn{background:none;border:0;padding:6px 4px;font:inherit;font-size:13px;cursor:pointer;min-height:0;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}.rejd{margin:6px 0}.rejd summary{cursor:pointer;font-size:14px;color:var(--mute)}.np .bad{color:var(--bad)}.np .warn{color:var(--warnT,var(--warn))}.npg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:4px}.npg span{display:block;font-size:12px;color:var(--mute)}.npg b{display:block;font-size:20px;line-height:1.15;overflow-wrap:anywhere}.npg small{display:block;font-size:12px;color:var(--mute)}.npt{font-size:13px;margin-top:6px}
 @media (max-width:700px){.npg{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.pwin{font-size:14px;margin:8px 0 2px;padding:6px 10px;border-radius:6px;background:var(--panel2)}.pwin.open{box-shadow:inset 3px 0 0 var(--ok)}.pwin.bad{box-shadow:inset 3px 0 0 var(--bad)}.pwin.ok{color:var(--ok)}
+.pwin{font-size:14px;margin:8px 0 2px;padding:6px 10px;border-radius:6px;background:var(--panel2)}.pwin.open{box-shadow:inset 3px 0 0 var(--ok)}.pwin.bad{box-shadow:inset 3px 0 0 var(--bad)}.pwin.ok{color:var(--okT,var(--ok))}
 @media (max-width:700px){.car:not(.open) .grid4,.car:not(.open) .tyres,.car:not(.open) .src,.car:not(.open)>.src{display:none}.car .chd{cursor:pointer}.car .chd::after{content:"▾";color:var(--mute);margin-left:6px}.car.open .chd::after{content:"▴"}}
 .qrgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}.qr{display:grid;gap:4px;justify-items:center;text-decoration:none;color:var(--ink);font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:10px;padding:8px}.qr svg{width:100%;height:auto;background:#fff;border-radius:6px}
 .rec{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 8px}.rec-h{display:flex;gap:10px;align-items:center}.rec-h b{flex:1}.rec-h .ghost{min-height:32px;padding:2px 8px}.rec-r{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.rec-r .ghost{min-height:36px;padding:6px 10px}
@@ -711,9 +715,10 @@ function pvState(){const m=PVM;if(!m||!S.config?.cars?.[m.num])return null;const
 function pvBan(){pvBan0();pvPad()}
 function pvBan0(){const b=$('pvBan'),t=PVMSG||(PVBAD?`<span class="bad">${PVBAD}</span>`:'');$('vPlan').classList.toggle('pvon',!!(PVM||t));if(!PVM){b.hidden=!t;b.innerHTML=t?`<span class="w">${t}</span>`:'';return}
   const c=S.config?.cars?.[PVM.num]||{};b.hidden=false;
-  b.innerHTML=`<b>Esikatselu #${esc(PVM.num)}${c.crew?' '+esc(c.crew):''}: ${esc(PVM.name)}${PVM.edited?' <span class="warn">· muokattu käsin</span>':''}</b><span>${PVM.carOnly?'<span class="mute">laskurin auton arvot eroavat kisan arvoista</span> · ':''}${pvSum()}</span><span class="pvbtns"><button class="ghost" data-pv="table">Taulukko ↓</button><button class="swap" data-pv="apply">${PVCONF?'Vahvista':'Ota käyttöön'}</button><button class="ghost" data-pv="reset">Peru</button></span>${PVMSG?`<span class="w">${PVMSG}</span>`:''}`}
+  b.innerHTML=`<b>Esikatselu #${esc(PVM.num)}${matchMedia('(max-height:480px)').matches?'':`${c.crew?' '+esc(c.crew):''}: ${esc(PVM.name)}`}${PVM.edited?' <span class="warn">· muokattu käsin</span>':''}</b><span>${PVM.carOnly&&!matchMedia('(max-height:480px)').matches?'<span class="mute">laskurin auton arvot eroavat kisan arvoista</span> · ':''}${pvSum()}</span><span class="pvbtns"><button class="ghost" data-pv="table">Taulukko ↓</button><button class="swap" data-pv="apply">${PVCONF?'Vahvista':'Ota käyttöön'}</button><button class="ghost" data-pv="reset">Peru</button></span>${PVMSG?`<span class="w">${PVMSG}</span>`:''}`}
 /* esikatselun tiivistelmä palkissa ja vertailu käytössä olevaan, ettei taulukkoa tarvitse vierittää esiin */
 function pvSum(){if(!PVS)return '';try{const f=r=>({p:r.filter(x=>!x.isLast).length,t:r.filter(x=>!x.isLast&&x.tyre).length,end:r.length?klo(r[r.length-1].end):'–'}),a=f(PLV.buildPlan(PVM.num).rows),n=f(buildPlan(PVM.num).rows);
+  if(matchMedia('(max-height:480px)').matches)return `${a.p} pittiä, maali ${a.end} · nyt ${n.p}, ${n.end}`;
   return `${a.p} pittiä, renkaat ${a.t} kertaa, maali ${a.end} <span class="mute">· nyt ${n.p} pittiä, renkaat ${n.t}, maali ${n.end}</span>`}catch(e){return ''}}
 const pvPad=()=>{document.documentElement.style.scrollPaddingBottom=$('pvBan').hidden?'':$('pvBan').offsetHeight+16+'px'};
 function pvClear(){PVM=null;PVS=null;PVCONF=false;pvBan();renderPlan(true)}
@@ -858,10 +863,10 @@ function pitIn(r){
   if(own){const c=S.cars[r.num]||{},f=Sorsa.fuelPerLap(S,r.num,own.fpl);return c.fuel!=null&&f?`~${Math.max(0,Math.floor(c.fuel/f))}`:'–'}
   const p=Sorsa.rivalPit(S,r);return p?`~${p.in}`:'–';
 }
-function pwLine(num,r){if(!isRace()||S.session?.state>=6)return'';const T=timing(num),cp=carP(num),w=Sorsa.pitWindow(S,num,{fpl:cp.fpl,lt:cp.lt,remain:T.remain,tank:cp.tank,consLeft:r.lc-r.cons,totLeft:r.lt-(r.tot[r.cur]||0)});
+function pwLine(num,r){if(!isRace()||S.session?.state>=6)return'';const T=timing(num),cp=carP(num),w=PL.pitWin(num);
   if(!w)return'';if(w.finish)return`<div class="pwin ok">Bensa riittää maaliin (${w.fuelLaps} krs)</div>`;
   const now=(S.cars[num]?.laps)||0,open=now>=w.earliest;
-  return`<div class="pwin ${now>=w.latest-1?'bad':open?'open':''}">Pitti-ikkuna: krs ${w.earliest}–${w.latest}${open?' · <b>auki</b>':` · aukeaa ${w.earliest-now} krs päästä`} · raja: ${w.by} · ${w.stops} ${w.stops===1?'pitti':'pittiä'} jäljellä</div>`}
+  return`<div class="pwin ${now>=w.latest-1?'bad':open?'open':''}">Pitti-ikkuna: krs ${w.earliest===w.latest?w.latest:w.earliest+'–'+w.latest}${open?' · <b>auki</b>':` · aukeaa ${w.earliest-now} krs päästä`} · raja: ${w.by} · ${w.stops} ${w.stops===1?'pitti':'pittiä'} jäljellä</div>`}
 function rivals(num){if(S.session?.state>=6||!isRace())return'';
   const rows=S.field?.rows||[],me=rows.find(r=>String(r.num)===String(num));if(!me)return'';
   const cl=rows.filter(r=>r.cls===me.cls),k=cl.indexOf(me),c=S.cars[num]||{},cp=carP(num);
@@ -951,7 +956,7 @@ function renderAlerts(){renderVal();
     if(n<1.5){out.push([3,'bad',`Varikko kiinni: #${num} bensa riittää vain ${Sorsa.dec(n,1)} krs ${vh}, emergency pit?`]);autoSend(num,'emg','EMERGENCY PIT?')}
     else if(PS.sc||n<5)out.push([2,'warn',`Varikko kiinni: #${num} bensa riittää ${Sorsa.dec(n,1)} krs ${vh}`])});
   // turva-auto: pitti kannattaa, jos pitti-ikkuna on auki (pit lane loss pienenee)
-  if(PS.sc&&!PS.closed)Object.keys(S.config?.cars||{}).forEach(num=>{const r=rotation(num),T=timing(num),cp=carP(num),w=Sorsa.pitWindow(S,num,{fpl:cp.fpl,lt:cp.lt,remain:T.remain,tank:cp.tank,consLeft:r.lc-r.cons,totLeft:r.lt-(r.tot[r.cur]||0)}),lap=S.cars[num]?.laps||0;
+  if(PS.sc&&!PS.closed)Object.keys(S.config?.cars||{}).forEach(num=>{const r=rotation(num),T=timing(num),cp=carP(num),w=PL.pitWin(num),lap=S.cars[num]?.laps||0;
     if(w&&!w.finish){if(lap<w.earliest){out.push([2,'warn',`Turva-auto: #${num} pitti-ikkuna aukeaa vasta ${w.earliest-lap} krs päästä`]);return}
       const k=scStops(num);
       if(k.now>k.later)out.push([2,'warn',`Turva-auto: #${num} älä pittaa: pitti nyt lisäisi pysähdyksen (${k.now} vs ${k.later} pittiä maaliin)`]);
@@ -969,7 +974,9 @@ function renderAlerts(){renderVal();
   const fb=S.fb||{};Object.keys(S.config?.cars||{}).forEach(num=>{const L=Object.values(fb[num]||{}).filter(Boolean).sort((a,b)=>b.ts-a.ts)[0];if(L&&nowS-L.ts<300)out.push([2,'warn',`#${num} kuski: ${L.t}`])});
   out.sort((a,b)=>b[0]-a[0]);
   notify(out);
-  $('alerts').hidden=!out.length;$('alerts').innerHTML=out.map(([,c,t,h])=>`<span class="${c}">${esc(t)}${h||''}</span>`).join('');
+  /* puhelimessa harmaa tieto (Bridge-versio) ei jää kiinni yläreunaan, vain hälytykset pysyvät näkyvissä */
+  const ph=matchMedia('(max-width:700px)').matches,row=L=>L.map(([,c,t,h])=>`<span class="${c}">${esc(t)}${h||''}</span>`).join(''),inf=ph?out.filter(x=>x[1]==='grey'):[],top=ph?out.filter(x=>x[1]!=='grey'):out;
+  $('alerts').hidden=!top.length;$('alerts').innerHTML=row(top);$('alInfo').hidden=!inf.length;$('alInfo').innerHTML=row(inf);
 }
 
 /* ---------- kierrosajat ja radan lämpö ---------- */
@@ -1244,7 +1251,7 @@ function rotCard(num){
   const kv=Object.values(pm?.adj||{}).filter(x=>x>0),topK=kv.length>1?Math.min(...kv):null;
   return`<div><h3>#${esc(num)} ${esc(cfg.crew)} <span class="mute" style="font-weight:400">· ${r.n} kuskia${isFinite(r.lt)||isFinite(r.lc)?`, ajoraja ${[isFinite(r.lc)?'peräkkäin '+r.lc:'',isFinite(r.lt)?'yhteensä '+r.lt:''].filter(Boolean).join(', ')} krs`:', ei ajorajoja'}</span> <button class="ghost" style="min-height:32px;padding:3px 10px;font-size:13px" data-edsw="${esc(num)}">Muokkaa vaihtoja</button></h3>
   <div class="scroll"><table class="rtab"><thead><tr><th class="l">Kuski</th><th class="l">Krs</th><th title="Kolmen viimeisimmän kierroksen keskiarvo">Ka 3 krs</th><th title="Kuskin vauhti samoissa olosuhteissa: puolikas tankki, puoliksi ajetut renkaat, sama radan lämpö. Paras tästä sarakkeesta on merkitty ▲">Ka korj.</th><th>l/krs</th></tr></thead><tbody>${names.map(d=>{const v=r.tot[d],p=isFinite(r.lt)?Math.min(100,v/r.lt*100):0,x=ls[d],adj=pm?.adj?.[d];
-    const fg=pm?.m?.fatigue?.[d],fgT=fg&&fg.sig&&fg.perHour>0.3?`<br><span class="mute" style="font-size:12px;color:var(--warn)" title="Kuskin vauhti hiipuu vuoron aikana, kun bensa, renkaat ja radan lämpö on huomioitu">hiipuu +${Sorsa.dec(fg.perHour,1)} s/h</span>`:'';
+    const fg=pm?.m?.fatigue?.[d],fgT=fg&&fg.sig&&fg.perHour>0.3?`<br><span class="mute" style="font-size:12px;color:var(--warnT,var(--warn))" title="Kuskin vauhti hiipuu vuoron aikana, kun bensa, renkaat ja radan lämpö on huomioitu">hiipuu +${Sorsa.dec(fg.perHour,1)} s/h</span>`:'';
     return`<tr class="${d===r.cur?'cur':''}"><td class="l"><b>${esc(d)}</b>${fgT}</td><td class="l"><div style="display:flex;gap:6px;align-items:center"><div class="bar" style="flex:1;min-width:40px;max-width:120px"><i class="${p>=100?'bad':p>=85?'warn':''}" style="width:${p}%"></i></div><span>${v}${isFinite(r.lt)?'/'+r.lt:''}</span></div></td><td>${x?fmtLap(x.avg3):'–'}</td><td class="${adj&&adj===topK?'hi':''}">${adj?(adj===topK?'▲ ':'')+fmtLap(adj):'–'}</td><td>${x&&x.fuel?Sorsa.dec(x.fuel,2):'–'}</td></tr>`}).join('')}</tbody></table></div></div>`;
 }
 /* ---------- pittihistoria (oma auto kortissa, muut autot dialogissa) ---------- */
@@ -1542,7 +1549,7 @@ let NETV=10;try{NETV=Math.max(1,+localStorage.getItem('pw-netv')||10)}catch(e){}
 function renderNet(){if(!$('netDlg').open)return;const now=Sorsa.now(),B=Object.values(S.bridges||{}).filter(b=>b&&b.ts&&now-b.ts<12*3600).sort((a,b)=>String(a.car||'~').localeCompare(String(b.car||'~'),'fi',{numeric:true})||b.ts-a.ts),on=B.filter(b=>now-b.ts<=35&&b.rxh!=null);
   const c=Sorsa.netCommon(S,now),rx=on.reduce((a,b)=>a+b.rxh,0),tx=on.reduce((a,b)=>a+(b.txh||0),0);
   if(document.activeElement?.id==='netV')return;   // lukua kirjoitetaan
-  setH($('netList'),(c?`<p style="margin:0 0 8px"><b style="color:var(--warn)">⚠ ${esc(c)}</b></p>`:'')+netTable(B,now)+(on.length?`<h3 style="font-size:18px;margin:14px 0 4px">Datankulutus</h3><p style="margin:0">Bridget lataavat ~${Sorsa.dec(rx,0)} Mt/h ja jokainen avoin näkymä ~${Sorsa.dec(tx,1)} Mt/h. <label>Avoimia näkymiä <input id="netV" type="number" min="1" max="99" value="${NETV}" style="width:4.5em"></label> → 24 h kisassa ~<b>${Sorsa.dec((rx+tx*NETV)*24/1000,1)} Gt</b>. Ilmaisen tason raja on 10 Gt kuukaudessa.</p><p class="mute" style="margin:4px 0 0;font-size:13px">Arvio Bridgejen käynnistyksestä lähtien, ilman Coachin ja ratakartan lisäosuutta. Tarkka luku näkyy Firebasen konsolissa (Realtime Database → Usage).</p>`:''))}
+  setH($('netList'),(c?`<p style="margin:0 0 8px"><b style="color:var(--warnT,var(--warn))">⚠ ${esc(c)}</b></p>`:'')+netTable(B,now)+(on.length?`<h3 style="font-size:18px;margin:14px 0 4px">Datankulutus</h3><p style="margin:0">Bridget lataavat ~${Sorsa.dec(rx,0)} Mt/h ja jokainen avoin näkymä ~${Sorsa.dec(tx,1)} Mt/h. <label>Avoimia näkymiä <input id="netV" type="number" min="1" max="99" value="${NETV}" style="width:4.5em"></label> → 24 h kisassa ~<b>${Sorsa.dec((rx+tx*NETV)*24/1000,1)} Gt</b>. Ilmaisen tason raja on 10 Gt kuukaudessa.</p><p class="mute" style="margin:4px 0 0;font-size:13px">Arvio Bridgejen käynnistyksestä lähtien, ilman Coachin ja ratakartan lisäosuutta. Tarkka luku näkyy Firebasen konsolissa (Realtime Database → Usage).</p>`:''))}
 $('netBtn').onclick=()=>{$('netDlg').showModal();renderNet()};$('netOk').onclick=()=>$('netDlg').close();
 $('netList').addEventListener('change',e=>{if(e.target.id!=='netV')return;NETV=Math.max(1,Math.min(99,+e.target.value||1));try{localStorage.setItem('pw-netv',NETV)}catch(x){}e.target.blur();renderNet()});
 setInterval(renderNet,2000);

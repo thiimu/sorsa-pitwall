@@ -299,14 +299,15 @@
       if (o.W) { const dx = Math.max(0, -best.b[0]) - Math.max(0, best.b[2] - o.W); best.b[0] += dx; best.b[2] += dx }
       box.push(best.b);
       /* nimi jäi lähemmäs toista kohtaa kuin omaansa: ohut viiva omaan kohtaan (o.own(x, y) = lähin kohta) */
-      if (o.own && l.id != null) { const cx = best.b[0] + w / 2, cy = best.b[1] + h / 2; if (o.own(cx, cy) !== l.id) out.push(`<line x1="${cx.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${l.x.toFixed(1)}" y2="${l.y.toFixed(1)}" stroke="${o.ink || 'var(--ink)'}" stroke-width="1.5"/>`) }
+      if (o.own && l.id != null) { const cx = best.b[0] + w / 2, cy = best.b[1] + h / 2; if (o.own(cx, cy) !== l.id || o.over && o.over(best.b, l.id)) out.push(`<line x1="${cx.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${l.x.toFixed(1)}" y2="${l.y.toFixed(1)}" stroke="${o.ink || 'var(--ink)'}" stroke-width="1.5"/>`) }
       out.push(`<text x="${(best.b[0] + w / 2).toFixed(1)}" y="${(best.b[1] + h * .82).toFixed(1)}" text-anchor="middle" font-size="${fs.toFixed(1)}" font-weight="${l.b ? 700 : 500}" fill="${l.ink || o.ink || 'var(--ink)'}" stroke="${o.halo || 'var(--panel)'}" stroke-width="${(fs * .3).toFixed(1)}" stroke-linejoin="round" paint-order="stroke">${esc(l.t)}</text>`);
     }
     return out.join('');
   }
   /* Kuskien värit samat joka näkymässä: järjestys Asetusten autoista ja kuskilistoista. Ensin sininen ja oranssi (puna-vihersokeus), nimi aina näkyvissä. */
   /* värit valittu niin, että ne erottuvat myös puna-vihersokeana (OKLab-ero lasketusti suurin ensimmäisille) ja musta teksti näkyy päällä; ei violettia sinisen rinnalla */
-  const DRVPAL = ['#6fb8ff', '#ff9f5a', '#a5ffff', '#b47887', '#e1ff1e', '#3c87ff', '#87d2c3', '#d2f0a5', '#5a96c3', '#78b4c3', '#d29687', '#f0d23c', '#96e1ff', '#5a963c', '#78f0d2', '#d0d5da'];
+  /* järjestys: neljä peräkkäistä (yhden auton kuskit) erottuvat toisistaan mahdollisimman hyvin */
+  const DRVPAL = ['#6fb8ff', '#ff9f5a', '#a5ffff', '#b47887', '#3c87ff', '#f0d23c', '#d0d5da', '#c8892b', '#7f8c99', '#e1ff1e', '#87d2c3', '#5a963c', '#5a96c3', '#d2f0a5', '#ffb3e6', '#d29687'];
   function driverColors(st, extra) {
     const m = {}; let i = 0; const add = n => { if (n && !(n in m)) m[n] = DRVPAL[i++ % DRVPAL.length] }, C = (st && st.config) || {};
     Object.values(C.cars || {}).forEach(c => ((c && c.drivers) || []).forEach(add)); Object.values((C.plan && C.plan.cars) || {}).forEach(q => { ((q && q.order) || []).forEach(add); ((q && q.spotters) || []).forEach(add) }); (extra || []).forEach(add); return m;

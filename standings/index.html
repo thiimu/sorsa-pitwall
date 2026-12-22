@@ -6,8 +6,8 @@
 <title>Sorsa Standings</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.32">
-<script src="../core/sorsa-core.js?v=3.32"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.33">
+<script src="../core/sorsa-core.js?v=3.33"></script>
 <style>
 /* TV-näkymä: luettava 3 metristä, ei hiirtä tarvita */
 html,body{height:100%}
@@ -43,8 +43,8 @@ table.st{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .st tr.own td.pos{box-shadow:inset 5px 0 0 var(--acc)}
 .st tr.own td.drv{color:var(--ink)}
 .pit{background:var(--warn);color:#111;border-radius:4px;padding:.05em .4em;font-weight:700}
-.soon{color:var(--warn)}
-.best{color:var(--acc);font-weight:700}
+.soon{color:var(--warnT,var(--warn))}
+.best{color:var(--okT,var(--acc));font-weight:700}
 aside{display:flex;flex-direction:column;gap:1vw;min-height:0}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.8em 1em}
 .panel h2{font-size:.8em;color:var(--mute);font-family:Barlow,sans-serif;font-weight:500;margin-bottom:.4em;text-transform:uppercase;letter-spacing:.06em}
@@ -53,7 +53,7 @@ aside{display:flex;flex-direction:column;gap:1vw;min-height:0}
 .al div{display:flex;gap:.5em;align-items:baseline}
 .al b{font-family:"Barlow Condensed",sans-serif;font-size:1.1em}
 .al .ic{width:1.3em;text-align:center;flex:none;font-weight:700}
-.al .w .ic{color:var(--warn)}.al .i .ic{color:var(--mute)}.al .g .ic{color:var(--ok)}
+.al .w .ic{color:var(--warnT,var(--warn))}.al .i .ic{color:var(--mute)}.al .g .ic{color:var(--okT,var(--ok))}
 .wx{display:grid;grid-template-columns:1fr 1fr;gap:.4em 1em}
 .wx span{display:block;font-size:.72em;color:var(--mute)}.wx b{font:600 1.25em/1.1 "Barlow Condensed",sans-serif}
 .empty{padding:3em 1em;text-align:center;color:var(--mute)}
