@@ -498,6 +498,28 @@ async def j9(b):
     check(f and (not f[0] or 'nostelu' in t.lower()), 'J9: Driver näyttää nostelutavoitteen', f'{f} {t[:300]}'); check(not D.errs, 'J9: ei JS-virheitä (Driver)', '; '.join(D.errs[:2])); await D.context.close()
 
 
-OSAT = {'nakyvyys': nakyvyys, 'j1': j1, 'j2': j2, 'j3': j3, 'j4': j4, 'j5': j5, 'j6': j6, 'j7': j7, 'j8': j8, 'j9': j9}
+async def j10(b):
+    # 3.37 nostelulista: laskenta tunnetulla autolla ja radalla, .ibt:n luku, lista Coachissa
+    A = await show(b, 'coach/', 1300, 1000); await A.evaluate("()=>document.getElementById('ta').click()"); await A.wait_for_timeout(700)
+    r = await A.evaluate("""async()=>{const P=210,D=5e-4,H=10,t=[],v=[],th=[],br=[];let x=30,T=0;for(let i=0;i<1200;i++){const k=i%200,b=k>=175,a=b?-13:P/x-0.2-D*x*x;t.push(T);v.push(x*3.6);th.push(b?0:100);br.push(b?90:0);const n=Math.sqrt(Math.max(900,x*x+2*a*H));T+=2*H/(x+n);x=n}
+      const tr={dm:10,t,v,th,br,lt:T},A=SorsaLift.analyze(tr,{fpl:5}),z=A.zones,tau=.5,V=v[174]/3.6,dd=P/V+0.4,m=tau*V,c=z[0].c,i=c.findIndex(q=>q.m>=m),w=(m-c[i-1].m)/(c[i].m-c[i-1].m),s=c[i-1].s+w*(c[i].s-c[i-1].s),ref=.5*dd*tau*tau*(1+dd/(13-dd))/V;
+      const p=[.05,.1,.2,.4].map(q=>SorsaLift.pick(A,q)),few=SorsaLift.pick(A,.2,2);
+      /* sama kierros .ibt-tiedostona 60 Hz, kaksi kokonaista kierrosta */
+      const Vv=[['SessionTime',5],['LapDistPct',4],['Speed',4],['Throttle',4],['Brake',4],['FuelLevel',4],['OnPitRoad',1],['IsOnTrack',1]],SZ={1:1,4:4,5:8};let off=0;const vars=Vv.map(([n,y])=>{const o=off;off+=SZ[y];return{n,y,o}}),R=[],len=12000;let st=0,j=0;
+      for(let q=0;q<2.6*T*60;q++){const tt=q/60,l=Math.floor(tt/T),u=tt-l*T;if(u<(t[j]||0))j=0;while(j<1199&&t[j+1]<=u)j++;const z1=j<1199?t[j+1]:T,f=(u-t[j])/(z1-t[j]),pos=(j+f)*10/len;R.push([tt,Math.min(.99999,pos),(v[j]+f*((v[j+1]??v[0])-v[j]))/3.6,th[j]/100,br[j]/100,60-5*(l+u/T),0,1])}
+      const info=new TextEncoder().encode('WeekendInfo:\\n TrackDisplayName: Testi\\n TrackID: 1\\n TrackLength: 12.00 km\\nDriverInfo:\\n DriverCarIdx: 1\\n'),vo=144,io=vo+vars.length*144,bo=io+info.length,d=new DataView(new ArrayBuffer(bo+R.length*off));
+      [[8,60],[16,info.length],[20,io],[24,vars.length],[28,vo],[36,off],[52,bo],[140,R.length]].forEach(([o,x])=>d.setInt32(o,x,true));vars.forEach((q,k)=>{const o=vo+k*144;d.setInt32(o,q.y,true);d.setInt32(o+4,q.o,true);d.setInt32(o+8,1,true);[...q.n].forEach((c,m)=>d.setUint8(o+16+m,c.charCodeAt(0)))});new Uint8Array(d.buffer).set(info,io);
+      R.forEach((r,q)=>vars.forEach((z,k)=>{const o=bo+q*off+z.o;z.y===5?d.setFloat64(o,r[k],true):z.y===4?d.setFloat32(o,r[k],true):d.setUint8(o,r[k])}));
+      const dt=new DataTransfer();dt.items.add(new File([d.buffer],'testi.ibt'));const I=document.getElementById('liftFile');I.files=dt.files;I.dispatchEvent(new Event('change'));
+      return{n:z.length,P:A.fit.P,ok:A.fit.ok,s,ref,cost:p.map(q=>q.s),l:p.map(q=>q.l),few:[few.list.length,few.s,few.l],T}}""")
+    check(r['n'] == 6 and r['ok'] and abs(r['P'] - 210) < 15 and abs(r['s'] / r['ref'] - 1) < 0.25, 'J10: noston hinta vastaa käsin laskettua', str(r)[:400])
+    c = r['cost']; check(c[0] < c[1] < c[2] < c[3] and c[2] / max(c[1], 1e-9) > 2.5 and all(abs(x - y) < 0.002 for x, y in zip(r['l'], (.05, .1, .2, .4))) and r['few'][0] == 2 and r['few'][1] > c[2], 'J10: hinta kasvaa kiihtyvästi, ja harvempi jarrutus maksaa enemmän', str(r)[:400])
+    await A.wait_for_timeout(1500); t = await A.inner_text('#liftsum'); o = await A.evaluate("()=>[document.getElementById('liftSrc').value,document.querySelectorAll('#lifttab tbody tr').length]")
+    check('Säästää 0,15 l/krs' in t and o[0].startswith('ibt|') and o[1] == 6, 'J10: .ibt-tiedosto listaksi', f'{t} {o}')
+    await A.select_option('#liftSrc', index=2); await A.click("[data-lm='5']"); await A.click("[data-lp='0.04']"); t = await A.inner_text('#lifttab'); n = await A.evaluate("()=>[document.querySelectorAll('#lifttab tbody tr').length,document.getElementById('liftCopy').dataset.fbcopy]")
+    check(1 <= n[0] <= 5 and 'T' in t and 'aiemmin' in n[1], 'J10: lista telemetriakierroksesta, enintään 5 jarrutusta', str(n)); check(not A.errs, 'J10: ei JS-virheitä', '; '.join(A.errs[:2])); await A.context.close()
+
+
+OSAT = {'nakyvyys': nakyvyys, 'j1': j1, 'j2': j2, 'j3': j3, 'j4': j4, 'j5': j5, 'j6': j6, 'j7': j7, 'j8': j8, 'j9': j9, 'j10': j10}
 if __name__ == '__main__':
     asyncio.run(main())

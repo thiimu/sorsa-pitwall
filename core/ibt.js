@@ -120,6 +120,29 @@
       tyreEach: md(st.map(s => s.each).filter(Boolean)), tyreTime: md(st.map(s => s.other).filter(x => x > 2)) };
   }
 
-  root.SorsaIBT = { header, analyze, meta };
+  /* 3.37: kokonaiset kierrokset 10 m välein (samat kentät kuin Bridgen lähettämä telemetria): {dm, t, v, th, br, lt, fuel, n}. Pitti- ja keskeytyneet kierrokset pois. */
+  async function traces(src, onProgress) {
+    const H = await header(src), M = meta(H.info), need = ['SessionTime', 'LapDistPct', 'Speed', 'Throttle', 'Brake', 'FuelLevel', 'OnPitRoad', 'IsOnTrack'];
+    for (const n of need.slice(0, 5)) if (!H.vars[n]) throw new Error('Tiedostosta puuttuu ' + n + '.');
+    const km = parseFloat(yval(H.info, 'TrackLength', 'WeekendInfo')) || 0, len = km * 1000; if (!(len > 500)) throw new Error('Radan pituus puuttuu tiedostosta.');
+    const N = Math.floor(len / 10) + 1, get = (dv, o, n) => { const v = H.vars[n]; return v ? dv[TYPES[v.type][1]](o + v.off, true) : null }, out = [];
+    let cur = null, pp = null, pt = null, n = 0; const CH = Math.max(1, Math.floor((16 << 20) / H.bufLen));
+    const close = (tc, f1) => { if (!cur || cur.bad || cur.s.length < 200) return; const S = cur.s, L = { dm: 10, t: [], v: [], th: [], br: [], n: cur.n, lt: +(tc - cur.t0).toFixed(3), fuel: cur.f0 != null && f1 != null ? +(cur.f0 - f1).toFixed(3) : null }; let j = 0;
+      for (let i = 0; i < N; i++) { const p = i * 10 / len; while (j < S.length - 2 && S[j + 1][0] < p) j++; const a = S[j], b = S[j + 1], w = b[0] > a[0] ? Math.min(1, Math.max(0, (p - a[0]) / (b[0] - a[0]))) : 0; L.t.push(a[1] + w * (b[1] - a[1]) - cur.t0); L.v.push((a[2] + w * (b[2] - a[2])) * 3.6); L.th.push((a[3] + w * (b[3] - a[3])) * 100); L.br.push((a[4] + w * (b[4] - a[4])) * 100) }
+      out.push(L) };
+    for (let r0 = 0; r0 < H.records; r0 += CH) {
+      const c = Math.min(CH, H.records - r0), buf = await read(src, H.bufOff + r0 * H.bufLen, H.bufOff + (r0 + c) * H.bufLen), dv = new DataView(buf), m = Math.floor(buf.byteLength / H.bufLen);
+      for (let k = 0; k < m; k++) {
+        const o = k * H.bufLen, t = get(dv, o, 'SessionTime'), p = get(dv, o, 'LapDistPct'), f = get(dv, o, 'FuelLevel'), on = H.vars.IsOnTrack ? !!get(dv, o, 'IsOnTrack') : true;
+        if (pp != null && pp > 0.9 && p < 0.1) { if (t - pt < 1) { const w = (1 - pp) / (p + 1 - pp), tc = pt + w * (t - pt); close(tc, f); cur = { t0: tc, f0: f, s: [], n: ++n, bad: false } } else cur = null }
+        if (cur) { if (!on || get(dv, o, 'OnPitRoad') || pp != null && p < pp - 0.001 && pp < 0.9) cur.bad = true; const L = cur.s[cur.s.length - 1]; if (!L || p > L[0]) cur.s.push([p, t, get(dv, o, 'Speed'), get(dv, o, 'Throttle'), get(dv, o, 'Brake')]) }
+        pt = t; pp = p;
+      }
+      onProgress && onProgress(Math.min(1, (r0 + c) / H.records));
+    }
+    return { ...M, len, laps: out };
+  }
+
+  root.SorsaIBT = { header, analyze, meta, traces };
   if (typeof module !== 'undefined') module.exports = root.SorsaIBT;
 })(typeof window !== 'undefined' ? window : globalThis);
