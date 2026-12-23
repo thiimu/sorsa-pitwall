@@ -3,11 +3,11 @@
 <title>Sorsa Coach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.37">
-<script src="../core/sorsa-core.js?v=3.37"></script>
-<script src="../core/sorsa-models.js?v=3.37"></script>
-<script src="../core/ibt.js?v=3.37"></script>
-<script src="../core/sorsa-lift.js?v=3.37"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.37.1">
+<script src="../core/sorsa-core.js?v=3.37.1"></script>
+<script src="../core/sorsa-models.js?v=3.37.1"></script>
+<script src="../core/ibt.js?v=3.37.1"></script>
+<script src="../core/sorsa-lift.js?v=3.37.1"></script>
 <style>
 :root{--zone:var(--panel2);--rule:var(--line);--mut:var(--mute);--grid:var(--line);--good:var(--ok);--strip:var(--acc);--push:var(--ok);--hold:var(--panel2);--ease:var(--warn);--pit:var(--mute)}
 h2{font-size:22px}h3{font-size:20px}
@@ -618,7 +618,7 @@ function liftUI(){const sel=$('liftSrc');if(!sel)return;const L=liftList(),clr=t
  $('liftMax').innerHTML='<span class="mute" style="align-self:center">Jarrutuksia</span>'+[5,10,0].map(v=>`<button type="button" data-lm="${v}" aria-pressed="${LIFTX===v}">${v?'enintään '+v:'kaikki'}</button>`).join('');
  const R=P.list.map((q,i)=>{const nz=A.zones[q.zi+1],lim=nz?nz.p:1.02,c=C.filter(c=>c.p>=q.z.p-0.0005&&c.p<lim)[0];return{...q,p:q.z.p,name:c?'T'+c.n:'km '+f2(q.z.p*nl/1000,1),km:q.z.p*nl/1000,sec:q.m/(q.z.v/3.6),mr:Math.max(5,Math.round(q.m/5)*5)}}),big=new Set([...R].sort((a,b)=>b.l-a.l).slice(0,3));
  $('liftsum').innerHTML=(LIFTM?`<b>${esc(LIFTM)}</b><br>`:'')+`Säästää <b>${f2(P.l,2)} l/krs</b> (${f2(P.l/f*100,1)} %), hidastaa noin <b>${f2(P.s,2)} s/krs</b>.${P.reach?'':` <b class="warn">Näillä jarrutuksilla ei saa ${f2(f*pc,2)} l säästöä: ota lisää jarrutuksia mukaan.</b>`}${LIFTX&&all.list.length>LIFTX&&P.s-all.s>0.02?` Kaikilla ${all.list.length} jarrutuksella sama säästö maksaisi ${f2(all.s,2)} s.`:''}${A.fit.ok?'':' Auton kiihtyvyyttä ei saatu tältä radalta luotettavasti, joten laskelma on karkea.'} <button type="button" class="ghost" id="liftCopy" style="min-height:32px;padding:2px 10px">Kopioi lista</button>`;
- $('lifttab').innerHTML='<thead><tr><th style="text-align:left">Mutka</th><th>Nosta aiemmin</th><th title="Sama aikana nopeudella ennen jarrutusta">Aikana</th><th>Säästö</th><th>Hinta</th><th>Kohta</th><th>Nopeus ennen</th></tr></thead><tbody>'+R.map(q=>`<tr><td style="text-align:left"><b>${esc(q.name)}</b></td><td class="num"${big.has(q)?' style="font-weight:700"':''}>${q.mr} m</td><td class="num">${f2(q.sec,1)} s</td><td class="num">${f2(q.l,f<6?3:2)} l</td><td class="num">${f2(q.s,2)} s</td><td class="num">${f2(q.km,1)} km</td><td class="num">${Math.round(q.z.v)} km/h</td></tr>`).join('')+'</tbody>';
+ $('lifttab').innerHTML='<thead><tr><th style="text-align:left">Mutka</th><th>Nosta aiemmin</th><th title="Sama aikana nopeudella ennen jarrutusta">Aikana</th><th>Säästö</th><th>Hinta</th><th>Kohta</th><th>Nopeus ennen</th></tr></thead><tbody>'+R.map(q=>`<tr><td style="text-align:left"><b>${esc(q.name)}</b></td><td class="num"${big.has(q)?' style="font-weight:700"':''}>${q.mr} m</td><td class="num">${f2(q.sec,1)} s</td><td class="num">${f2(q.l,f<6?3:2)} l</td><td class="num">${f2(q.s,2)} s</td><td class="num">${f2(q.km,1)} km</td><td class="num">${Math.round(q.z.v)} km/h</td></tr>`).join('')+`</tbody><tfoot><tr style="font-weight:700;border-top:2px solid var(--mute)"><td style="text-align:left">Yhteensä</td><td class="num">${Math.round(R.reduce((a,q)=>a+q.m,0)/5)*5} m</td><td class="num">${f2(R.reduce((a,q)=>a+q.sec,0),1)} s</td><td class="num">${f2(P.l,f<6?3:2)} l</td><td class="num">${f2(P.s,2)} s</td><td></td><td></td></tr></tfoot>`;
  $('liftCopy').dataset.fbcopy=`Nostelulista ${x.ibt?LIFTI.car||'':'#'+x.num}: säästö ${f2(P.l,2)} l/krs, noin ${f2(P.s,2)} s/krs\n`+R.map(q=>`${q.name}${/^km/.test(q.name)?'':` (km ${f2(q.km,1)})`}: nosta ${q.mr} m aiemmin`).join('\n');
  const mp=!x.ibt||tid===S.session?.tid;$('liftmapd').hidden=!mp;if(mp){const mx=Math.max(...R.map(q=>q.l),1e-6);cornerMap('liftmap',R,q=>({c:css('--d0'),r:7+10*q.l/mx}),q=>`${q.name} ${q.mr} m`)}}
 $('liftSrc').onchange=e=>{LIFTS=e.target.value;LIFTM='';e.target.blur();liftUI()};

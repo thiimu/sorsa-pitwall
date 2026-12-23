@@ -516,6 +516,7 @@ async def j10(b):
     c = r['cost']; check(c[0] < c[1] < c[2] < c[3] and c[2] / max(c[1], 1e-9) > 2.5 and all(abs(x - y) < 0.002 for x, y in zip(r['l'], (.05, .1, .2, .4))) and r['few'][0] == 2 and r['few'][1] > c[2], 'J10: hinta kasvaa kiihtyvästi, ja harvempi jarrutus maksaa enemmän', str(r)[:400])
     await A.wait_for_timeout(1500); t = await A.inner_text('#liftsum'); o = await A.evaluate("()=>[document.getElementById('liftSrc').value,document.querySelectorAll('#lifttab tbody tr').length]")
     check('Säästää 0,15 l/krs' in t and o[0].startswith('ibt|') and o[1] == 6, 'J10: .ibt-tiedosto listaksi', f'{t} {o}')
+    y = await A.inner_text('#lifttab tfoot'); check('Yhteensä' in y and '0,150 l' in y and ' m' in y, 'J10: yhteensä-rivi', y)
     await A.select_option('#liftSrc', index=2); await A.click("[data-lm='5']"); await A.click("[data-lp='0.04']"); t = await A.inner_text('#lifttab'); n = await A.evaluate("()=>[document.querySelectorAll('#lifttab tbody tr').length,document.getElementById('liftCopy').dataset.fbcopy]")
     check(1 <= n[0] <= 5 and 'T' in t and 'aiemmin' in n[1], 'J10: lista telemetriakierroksesta, enintään 5 jarrutusta', str(n)); check(not A.errs, 'J10: ei JS-virheitä', '; '.join(A.errs[:2])); await A.context.close()
 
