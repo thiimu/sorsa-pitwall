@@ -59,8 +59,8 @@
     if (sl.length) V.slow = { perLap: Math.max(0, med(sl.map(x => x.v))), n: sl.reduce((a, x) => a + x.n, 0) };
     /* säästön hinta: saman ajon vähintään 2 säästökierrosta (vähintään 7 % alle tavallisen) vs. tavalliset, % aikaa / % bensaa */
     const sv = []; L.forEach(r => { const F = r.good.filter(l => l[1] > 0); if (F.length < 3 || !r.d) return; const f = med(F.map(l => l[1])), hi = F.filter(l => l[1] >= f * 0.98), fn = med(hi.map(l => l[1])), tn = med(hi.map(l => l[0])), lo = F.filter(l => l[1] < fn * 0.93); if (lo.length < 2 || hi.length < 2) return;
-      sv.push({ p: Math.max(0, (Sorsa.mean(lo.map(l => l[0])) / tn - 1) / (1 - Sorsa.mean(lo.map(l => l[1])) / fn)), n: lo.length }) });
-    const pr = sv.length ? med(sv.map(x => x.p)) : 0; if (pr > 0.005) V.save = { price: med(sv.map(x => x.p)), n: sv.reduce((a, x) => a + x.n, 0) };
+      sv.push({ p: Math.max(0, (Sorsa.mean(lo.map(l => l[0])) / tn - 1) / (1 - Sorsa.mean(lo.map(l => l[1])) / fn)), s: 1 - Sorsa.mean(lo.map(l => l[1])) / fn, n: lo.length }) });
+    const pr = sv.length ? med(sv.map(x => x.p)) : 0; if (pr > 0.005) V.save = { price: med(sv.map(x => x.p)), s: med(sv.map(x => x.s)), n: sv.reduce((a, x) => a + x.n, 0) };
     return V;
   }
   window.SorsaRuns = { list, values, key, roster, MIN };

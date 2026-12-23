@@ -6,11 +6,11 @@
 <title>Sorsa Pitwall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="core/sorsa.css?v=3.35.1">
-<script src="core/sorsa-core.js?v=3.35.1"></script>
-<script src="core/sorsa-models.js?v=3.35.1"></script>
-<script src="core/sorsa-runs.js?v=3.35.1"></script>
-<script src="core/sorsa-plan.js?v=3.35.1"></script>
+<link rel="stylesheet" href="core/sorsa.css?v=3.36">
+<script src="core/sorsa-core.js?v=3.36"></script>
+<script src="core/sorsa-models.js?v=3.36"></script>
+<script src="core/sorsa-runs.js?v=3.36"></script>
+<script src="core/sorsa-plan.js?v=3.36"></script>
 </head>
 <body>
 
@@ -711,7 +711,7 @@ function tacInfo(){const el=$('tacInfo');if(!el)return;const cars=S.config?.cars
   el.textContent=Object.keys(cars).map(n=>{const q=P[n]||{};return`#${n}: ${q.stints?.length?(q.src||'taktiikka').replace(/^Sorsa Planner: /,''):'ei taktiikkaa'}`}).join(' · ')}
 function pvState(){const m=PVM;if(!m||!S.config?.cars?.[m.num])return null;const num=m.num,pl=S.config.planner?.[num]||{};
   const car={...S.config.cars[num],...m.car},q=JSON.parse(JSON.stringify(S.config.plan?.cars?.[num]||{}));
-  Object.assign(q,{stints:m.stints,tyres:m.tyres,tmask:m.tmask||null,lit:m.lit||null,src:'Esikatselu: '+m.name,drivers:null,man:m.man||null});if(m.over)q.over=JSON.parse(JSON.stringify(m.over));else Object.values(q.over||{}).forEach(o=>{if(o)delete o.t});
+  Object.assign(q,{stints:m.stints,tyres:m.tyres,tmask:m.tmask||null,lit:m.lit||null,sf:m.sf||null,src:'Esikatselu: '+m.name,drivers:null,man:m.man||null});if(m.over)q.over=JSON.parse(JSON.stringify(m.over));else Object.values(q.over||{}).forEach(o=>{if(o)delete o.t});
   return{...S,config:{...S.config,cars:{...S.config.cars,[num]:car},plan:{...(S.config.plan||{}),cars:{...(S.config.plan?.cars||{}),[num]:q}},planner:{...(S.config.planner||{}),[num]:{...pl,v:{...(pl.v||{}),...(m.v||{}),wl:m.wl}}}}}}
 function pvBan(){pvBan0();pvPad()}
 function pvBan0(){const b=$('pvBan'),t=PVMSG||(PVBAD?`<span class="bad">${PVBAD}</span>`:'');$('vPlan').classList.toggle('pvon',!!(PVM||t));if(!PVM){b.hidden=!t;b.innerHTML=t?`<span class="w">${t}</span>`:'';return}
@@ -798,7 +798,7 @@ function renderPlan(force){
 const CONF={},CONFT={reopt:['Laske loppu uudelleen','Vahvista: korvaa loppukisan stintit'],unplan:['Poista taktiikka','Vahvista poisto']};
 /* Laske loppu uudelleen: optimi suunnitelmaan. Sama muutos vahvistuksen vertailuun ja tallennukseen. */
 function reoptApply(num,r){const P=JSON.parse(JSON.stringify(S.config?.plan||{}));P.cars=P.cars||{};const q=P.cars[num]=P.cars[num]||{};
-  q.stints=r.stints;q.tyres=r.tyres;q.tmask=r.tmask;q.lit=null;q.src='Optimi loppukisaan '+klo(timing(num).tod0).replace('klo ','klo ');q.drivers=null;delete q.man;
+  q.stints=r.stints;q.tyres=r.tyres;q.tmask=r.tmask;q.lit=null;q.sf=r.sf||null;q.src='Optimi loppukisaan '+klo(timing(num).tod0).replace('klo ','klo ');q.drivers=null;delete q.man;
   Object.entries(q.over||{}).forEach(([k,o])=>{if(o&&/^\d+$/.test(k)&&+k>Math.min(pastStints(num).length,PL.planMap(num).next-1)){delete o.t;if(!Object.keys(o).length)delete q.over[k]}});   // tulevien stinttien rengasvalinnat optimista
   return P}
 /* vanha → uusi ennen vahvistusta: pitit, renkaat, seuraava pitti ja maali */
@@ -1174,7 +1174,7 @@ function carCard(num,now){
   </div>
   <div class="sl">${(L=>L.length?`<div class="mute" style="font-size:13px">${L.map(x=>`Oma ${x.t} <b class="warn">${x.f(x.plan)}</b> · mitattu ${x.f(x.meas)} <button type="button" class="ghost" data-val="free" data-num="${esc(num)}" data-k="${x.k}" style="min-height:32px;padding:2px 10px;font-size:13px">Käytä mitattua</button>`).join('<br>')}</div>`:'')(PL.values(num).filter(x=>x.own&&x.meas))}</div>
   <div class="sl">${repairBox(num)}</div><div class="sl">${npBox(num)}</div><div class="sl">${repLine(num)}</div><div class="sl">${rejoinBox(num)}</div>
-  <div class="sl">${(ft=>ft?`<div class="ftl" title="Fuel target: kulutus, jolla bensa (miinus varabensa ${Sorsa.dec(ft.res,1)} l) riittää">Fuel target ${ft.last?'maaliin':'krs '+ft.lap}: ${ft.plenty?`<b class="ok">✓</b> <span class="mute">${Sorsa.ownVal(S,num,'fpl')?'oma':'nyt'} ${Sorsa.dec(ft.cur,2)} l/krs</span>`:`<b class="${ft.cur>ft.t0?'warn':'ok'}">${ft.cur>ft.t0?'⚠ ':'✓ '}${Sorsa.dec(ft.t0,2)}</b> · ${ft.last?'maali +1':'+1 krs'}: <b>${ft.ok1?Sorsa.dec(ft.t1,2)+' l/krs':'ei realistinen'}</b> <span class="mute">· ${Sorsa.ownVal(S,num,'fpl')?'oma':'nyt'} ${Sorsa.dec(ft.cur,2)}</span>`}${ft.plenty?` · <b class="ok">riittää, ylimääräistä ${Sorsa.dec(ft.surplus,1)} l</b>`:ft.beyond&&!ft.last?` · <span class="warn">suunnitelma krs ${ft.lap} vaatii säästöä ${Sorsa.dec(ft.save0,2)} l/krs, ilman säästöä krs ${ft.noSaveLap}</span>`:''}</div>`:'')(PL.fuelTarget(num))}</div>
+  <div class="sl">${(ft=>ft?`<div class="ftl" title="${ft.lift?'Nostelutavoite taktiikasta: säästetty bensa lyhentää seuraavaa tankkausta. ':''}Fuel target: kulutus, jolla bensa (miinus varabensa ${Sorsa.dec(ft.res,1)} l) riittää">Fuel target ${ft.last?'maaliin':'krs '+ft.lap}${ft.lift?' (nostelu)':''}: ${ft.plenty?`<b class="ok">✓</b> <span class="mute">${Sorsa.ownVal(S,num,'fpl')?'oma':'nyt'} ${Sorsa.dec(ft.cur,2)} l/krs</span>`:`<b class="${ft.cur>ft.t0?'warn':'ok'}">${ft.cur>ft.t0?'⚠ ':'✓ '}${Sorsa.dec(ft.t0,2)}</b> · ${ft.last?'maali +1':'+1 krs'}: <b>${ft.ok1?Sorsa.dec(ft.t1,2)+' l/krs':'ei realistinen'}</b> <span class="mute">· ${Sorsa.ownVal(S,num,'fpl')?'oma':'nyt'} ${Sorsa.dec(ft.cur,2)}</span>`}${ft.plenty?` · <b class="ok">riittää, ylimääräistä ${Sorsa.dec(ft.surplus,1)} l</b>`:ft.beyond&&!ft.last?` · <span class="warn">suunnitelma krs ${ft.lap} vaatii säästöä ${Sorsa.dec(ft.save0,2)} l/krs, ilman säästöä krs ${ft.noSaveLap}</span>`:''}</div>`:'')(PL.fuelTarget(num))}</div>
   <div class="grid4">
    <div><span>Viimeisin</span><b>${fmtLap(c.last)}</b></div><div><span>Ka 3 krs</span><b>${fmtLap(c.avg3??c.avg5)}</b></div>
    <div><span>Väli edellä</span><b>${c.gapA!=null?c.gapA.toFixed(1):'–'}</b></div><div><span>Väli takana</span><b>${c.gapB!=null?Math.abs(c.gapB).toFixed(1):'–'}</b></div>
@@ -1407,7 +1407,7 @@ $('repCsvP').onclick=()=>{const out=[['auto','kierros','pitlane_s','ruudussa_s',
 
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-unplan]');if(!b)return;
   if(!confArm('unplan:'+b.dataset.unplan))return;   // kaksivaiheinen: ei vahingossa
-  const num=b.dataset.unplan,P=S.config?.plan||{},q=JSON.parse(JSON.stringify(P.cars?.[num]||{}));delete q.stints;delete q.drivers;delete q.src;delete q.tyres;delete q.tmask;delete q.lit;delete q.man;
+  const num=b.dataset.unplan,P=S.config?.plan||{},q=JSON.parse(JSON.stringify(P.cars?.[num]||{}));delete q.stints;delete q.drivers;delete q.src;delete q.tyres;delete q.tmask;delete q.lit;delete q.sf;delete q.man;
   Object.values(q.over||{}).forEach(o=>{if(o)delete o.t});   // taktiikan rengasvalinnat pois, kuskivalinnat säilyvät
   await savePlan({...P,cars:{...(P.cars||{}),[num]:q}},`#${num} taktiikan poisto`)});
 let msgCar=null;

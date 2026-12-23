@@ -464,7 +464,40 @@ async def main():
     print(f'\n{len(e2e.FAILS)} virhettä' if e2e.FAILS else '\nKaikki työnkulun testit OK')
     sys.exit(1 if e2e.FAILS else 0)
 
+async def j9(b):
+    # 3.36 nostelu: hinnan käyrä, Plannerin valinta, siirto kisaan, Driverin tavoite ja Laske loppu uudelleen ilman kaksinkertaista säästöä
+    c = rt24.rt24(0.1)['config']; K = 'tk-j9-a1b2c3d4e5'
+    for n in ('12', '14'):
+        c['cars'][n].update(lap=493.5, fpl=15.7, tank=108.9, rate=1.85, tt=5, loss=50, to=0, sim=0, res=0.3)
+    c.pop('planner', None); put(K, {'config': {**c, 'name': 'J9'}}); A = await show(b, f'?view=plan&auto=12#k={K}'); fr = await tac_frame(A)
+    v = await fr.evaluate("""()=>{const o={clp:'0.65',cl2p:'1.3',sfp:'2.0',fsp:'0.70',rate:'1.85'};const run=x=>{Object.entries({...o,svt:'',sim:'Ei',...x}).forEach(([k,v])=>$(k).value=v);F.save=true;calc();const q=TACS[0].r[0];return{l:q.lift,g:q.liftGain,t:q.tot,n:TACS[0].name}};
+      const a=run({}),z=run({svt:'0'}),e=run({svt:'12'}),p=run({clp:'6',cl2p:'12',sfp:'0'}),s=run({sim:'Kyllä',tr:'40'});const r={a,z,e,p,s};$('tr').value='5';F.save=false;calc();r.off=TACS[0].r[0].lift;run({});r.c=[.01,.02,.03,.05,.1,.126].map(D.price);r.rec=$('rec').innerText;return r}""")
+    check(v['a']['l'] > 0.02 and v['a']['g'] > 5 and v['a']['t'] < v['z']['t'] - 5 and v['z']['l'] == 0 and 'nostelu' in v['a']['n'] and 'Nostelutavoite' in v['rec'], 'J9: Planner löytää säästön ja vajaan tankkauksen yhdistelmän', str(v)[:500])
+    check(v['e']['g'] < 0 and v['p']['l'] == 0 and v['s']['l'] < v['a']['l'] and v['off'] == 0, 'J9: ei nostelua, kun se on kallista tai pois päältä, ja vähemmän, kun renkaat vaihdetaan tankkauksen aikana', str(v)[:600])
+    check(v['c'][0] == 0 and v['c'][1] < 1e-9 and v['c'][2] < 0.1 and all(x <= y for x, y in zip(v['c'], v['c'][1:])) and 3 < v['c'][5] < 3.3, 'J9: hinta kasvaa käyrällä', str(v['c']))
+    await fr.evaluate("()=>{touchV();pick(TACS[0].key)}"); await A.wait_for_timeout(500)
+    for _ in range(2):
+        if await fr.evaluate("()=>{const b=$('xferBtn');if(/Käytössä kisassa/.test($('xferMsg').innerText))return 0;b.click();return 1}"):
+            await A.wait_for_timeout(1500)
+    q = (cfg_of(K).get('plan') or {}).get('cars', {}).get('12', {}); sf = q.get('sf'); same = ''
+    for _ in range(12):
+        same = await fr.evaluate("()=>$('activeTac').innerText")
+        if 'valittu taktiikka on käytössä' in same:
+            break
+        await A.wait_for_timeout(500)
+    check(sf and 14.8 < sf < 15.4 and 'valittu taktiikka on käytössä' in same, 'J9: nostelutavoite siirtyy kisaan', f'{sf} {same}'); check(not A.errs, 'J9: ei JS-virheitä (Planner)', '; '.join(A.errs[:2])); await A.context.close()
+    # kisassa: tavoite Driverissa ja Pitwallissa, ja optimi
+    K = 'tk-j9b-a1b2c3d4e5'; d = rt24.rt24(6.3); prof = {'v': {'clp': '0.65', 'cl2p': '1.3', 'sfp': '2.0', 'fsp': '0.70', 'res': '0.3'}, 'F': {'save': True}}
+    for n in ('12', '14'):
+        d['config']['cars'][n].update(lap=493.5, fpl=15.7, tank=108.9, res=0.3, rate=1.85, tt=5, loss=50, own={'fpl': time.time()})
+    d['config']['planner'] = {'12': prof}; put(K, d); A = await show(b, f'?view=plan#k={K}')
+    r = await A.evaluate("""d=>{const f=(sf,fpl)=>{const X=JSON.parse(JSON.stringify(d)),q=((X.config.plan=X.config.plan||{}).cars=X.config.plan.cars||{});q['12']={...(q['12']||{}),sf};X.config.cars['12'].own.fpl=1;if(fpl)Object.values(X.laps?.['12']||{}).forEach(l=>{if(l)l.fuel=fpl});const L=SorsaPlan.make(()=>X),o=L.reoptPlan('12'),t=L.fuelTarget('12');return[o.sf,o.stints.slice(7).join('+'),t&&t.t0,t&&t.lift,t&&t.cur]};return[f(null),f(15.1)]}""", d)
+    check(r[0][0] and 14.8 < r[0][0] < 15.5 and r[1][0] == 15.1, 'J9: Laske loppu uudelleen antaa nostelutavoitteen ja pitää vanhan', str(r))
+    await A.click('[data-reopt="12"]'); await A.wait_for_timeout(300); await A.click('[data-reopt="12"]'); await A.wait_for_timeout(1500); q = cfg_of(K)['plan']['cars']['12']; t = await A.inner_text('#plans'); check(q.get('sf') and 'nostelutavoite' in t, 'J9: tavoite näkyy stint planissa', str(q.get('sf')))
+    await A.context.close(); D = await show(b, f'driver/?auto=12#k={K}', 1200, 800); f = await D.evaluate("()=>{const x=DPL.fuelTarget('12');return x&&[x.lift,x.t0,x.cur]}"); t = await D.inner_text('#main')
+    check(f and (not f[0] or 'nostelu' in t.lower()), 'J9: Driver näyttää nostelutavoitteen', f'{f} {t[:300]}'); check(not D.errs, 'J9: ei JS-virheitä (Driver)', '; '.join(D.errs[:2])); await D.context.close()
 
-OSAT = {'nakyvyys': nakyvyys, 'j1': j1, 'j2': j2, 'j3': j3, 'j4': j4, 'j5': j5, 'j6': j6, 'j7': j7, 'j8': j8}
+
+OSAT = {'nakyvyys': nakyvyys, 'j1': j1, 'j2': j2, 'j3': j3, 'j4': j4, 'j5': j5, 'j6': j6, 'j7': j7, 'j8': j8, 'j9': j9}
 if __name__ == '__main__':
     asyncio.run(main())

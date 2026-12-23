@@ -7,11 +7,11 @@
 <title>Sorsa Driver</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.35.1">
-<script src="../core/sorsa-core.js?v=3.35.1"></script>
-<script src="../core/sorsa-models.js?v=3.35.1"></script>
-<script src="../core/sorsa-runs.js?v=3.35.1"></script>
-<script src="../core/sorsa-plan.js?v=3.35.1"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.36">
+<script src="../core/sorsa-core.js?v=3.36"></script>
+<script src="../core/sorsa-models.js?v=3.36"></script>
+<script src="../core/sorsa-runs.js?v=3.36"></script>
+<script src="../core/sorsa-plan.js?v=3.36"></script>
 <style>
 /* Kuskin näyttö rigin vieressä: iso, rauhallinen, vain olennainen. Värit vain kun jotain pitää tehdä. */
 html,body{height:100%}
@@ -341,11 +341,11 @@ function render(){
   <div class="t"><h2>Bensa</h2><div class="big ${fl!=null&&fl<=2?'bad':fl!=null&&fl<=5?'warn':''}">${fl??'–'}<small>krs</small></div>
     <div class="sub"><b>${c.fuel!=null?Sorsa.dec(c.fuel,1)+' l':'–'}</b> · ${fpl?Sorsa.dec(fpl,2)+' l/krs':'kulutus ei vielä tiedossa'}${Sorsa.ownVal(S,car,'fpl')?' <b class="warn">(oma arvo)</b>':''}${pitLap&&!np&&!(ss.state>=6)?` · pitti viimeistään kierroksella <b>${pitLap}</b>`:''}</div>
     ${tank&&c.fuel!=null?`<div class="bar"><div style="width:${Math.min(100,c.fuel/tank*100)}%;background:${fl<=2?'var(--bad)':fl<=5?'var(--warn)':'var(--ok)'}"></div></div>`:''}</div>
-  ${(ft=>ft?`<div class="t fuelt"><h2>Fuel target ${ft.last?'· maaliin':'· pitti krs '+ft.lap}</h2>
+  ${(ft=>ft?`<div class="t fuelt"><h2>Fuel target ${ft.last?'· maaliin':'· pitti krs '+ft.lap}${ft.lift?' · nostelu':''}</h2>
     ${ft.plenty?`<div class="ftpair"><div><div class="big ok">Riittää</div><div class="sub">ylimääräistä <b>${Sorsa.dec(ft.surplus,1)} l</b></div></div></div>`:
     `<div class="ftpair"><div><div class="sub">${ft.last?'Maaliin':'Pittiin krs <b>'+ft.lap+'</b>'}</div><div class="big ${ft.ok0?ft.cur>ft.t0?'warn':'ok':'bad'}">${Sorsa.dec(ft.t0,2)}<small>l/krs</small></div></div>
      <div><div class="sub">${ft.last?'Maali +1 krs':'+1 krs (krs <b>'+(ft.lap+1)+'</b>)'}</div><div class="big ${ft.ok1?'':'bad'}">${ft.ok1?Sorsa.dec(ft.t1,2)+'<small>l/krs</small>':'<span class="nr">ei realistinen</span>'}</div></div></div>`}
-    <div class="sub">${Sorsa.ownVal(S,car,'fpl')?'oma':'nyt'} <b>${Sorsa.dec(ft.cur,2)}</b> l/krs${ft.plenty?'':ft.save0>0.005?` · <span class="warn">säästä ${Sorsa.dec(ft.save0,2)}</span>`:` · <span class="ok">varaa ${Sorsa.dec(-ft.save0,2)}</span>`}${ft.beyond&&!ft.last&&!ft.plenty?` · <b class="warn">ilman säästöä pitti krs ${ft.noSaveLap}</b>`:''} · vara ${Sorsa.dec(ft.res,1)} l</div></div>`:`<div class="t fuelt"><h2>Fuel target</h2><div class="big">–</div><div class="sub">Tarvitsee bensan ja stint planin</div></div>`)(DPL.fuelTarget(car))}
+    <div class="sub">${Sorsa.ownVal(S,car,'fpl')?'oma':'nyt'} <b>${Sorsa.dec(ft.cur,2)}</b> l/krs${ft.plenty?'':ft.save0>0.005?` · <span class="warn">${ft.lift?'nostele':'säästä'} ${Sorsa.dec(ft.save0,2)}</span>`:` · <span class="ok">varaa ${Sorsa.dec(-ft.save0,2)}</span>`}${ft.beyond&&!ft.last&&!ft.plenty?` · <b class="warn">ilman säästöä pitti krs ${ft.noSaveLap}</b>`:''} · vara ${Sorsa.dec(ft.res,1)} l</div></div>`:`<div class="t fuelt"><h2>Fuel target</h2><div class="big">–</div><div class="sub">Tarvitsee bensan ja stint planin</div></div>`)(DPL.fuelTarget(car))}
   ${pitCard??`<div class="t"><h2>Stintti</h2><div class="big">${me?.stint??c.stint??'–'}<small>krs</small></div>
     <div class="sub">${ss.state>=6?'Kisa on päättynyt':isFinite(stintEnd)?`Stintti päättyy ~<b>${Math.max(0,stintEnd)}</b> krs päästä (${why})`:'Ei rajaa'}${pwTxt}${next?` · seuraavaksi <b>${esc(next)}</b>${nx.tod!=null?` ${DPL.klo(nx.tod)}${DPL.irl(nx.tod)?` (irl ${DPL.irl(nx.tod)})`:''}`:''}`:''}</div></div>`}
   <div class="gaps">${gapBox('Edellä',a,ga,'a',-1)}${gapBox('Takana',b,gb,'b',1)}</div>
@@ -371,7 +371,7 @@ function renderField(x){
   const need=lapsLeft!=null&&fpl&&c.fuel!=null?Math.max(0,lapsLeft*fpl-c.fuel):null;
   const classes=[...new Set(all.map(r=>r.cls).filter(Boolean))],sofs=classes.map(n=>[n,sof(all.filter(r=>r.cls===n))]).filter(([,v])=>v);
   const cell=(t,v,i='')=>`<div class="c"><span>${t}</span><b>${v}</b>${i?`<i>${i}</i>`:''}</div>`;
-  const hud=`<div class="hud">${cell('Bensa',c.fuel!=null?D(c.fuel)+' l':'–',fl!=null?fl+' krs':'')}${(ft=>ft&&!ft.plenty?cell('Fuel target',D(ft.t0,2),'l/krs · nyt '+D(ft.cur,2)+(ft.cur>ft.t0?' ⚠ säästä':' ✓')):cell('Kulutus',fpl?D(fpl,2):'–','l/krs'+(ft&&ft.plenty?' · riittää ✓':'')))(DPL?DPL.fuelTarget(car):null)}
+  const hud=`<div class="hud">${cell('Bensa',c.fuel!=null?D(c.fuel)+' l':'–',fl!=null?fl+' krs':'')}${(ft=>ft&&!ft.plenty?cell('Fuel target',D(ft.t0,2),'l/krs · nyt '+D(ft.cur,2)+(ft.cur>ft.t0?ft.lift?' · nostele':' ⚠ säästä':' ✓')):cell('Kulutus',fpl?D(fpl,2):'–','l/krs'+(ft&&ft.plenty?' · riittää ✓':'')))(DPL?DPL.fuelTarget(car):null)}
     ${cell('Krs maaliin',D(lapsLeft,0))}${cell('Bensaa maaliin',need!=null?D(need,0)+' l':'–')}
     ${cell('Pitti-ikkuna',!pw?'–':pw.finish?'maaliin':pw.earliest===pw.latest?pw.latest:`${pw.earliest}–${pw.latest}`,pw&&!pw.finish&&laps>=pw.earliest?'auki':'')}
     ${np&&!(np.finish&&np.fuel==null)?cell('Pittiin',np.inPit?'NYT':np.inLaps<=1?'tämä':np.inLaps+' krs',np.inPit?`tankkaa vielä ~${Math.round(np.fuel||0)} l`:`pitti krs ${np.lap} · nyt ${laps+1}`):cell('Stintti',(me?.stint??c.stint??'–')+' krs',isFinite(stintEnd)?`loppuu ~${Math.max(0,stintEnd)} krs (${why})`:'')}
