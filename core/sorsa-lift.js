@@ -4,7 +4,8 @@
    Radan kaltevuus päätellään täyskaasun kiihtyvyydestä ennen nostoa: rullatessa auto hidastuu ilmanvastuksen, moottorijarrutuksen ja mäen mukaan. */
 (function (root) {
   'use strict';
-  const EB = 0.4, RR = 0.2, VMIN = 25;   // moottorijarrutus ja vierintävastus (m/s²), hitain nopeus (m/s), jolta nostoa ehdotetaan
+  /* Moottorijarrutus vaihde päällä: teho lähes vakio (45 W/kg), joten hidastuvuus on suurempi hitaassa vauhdissa (mitattu GT3-telemetriasta: noin 1,5 m/s² 108 km/h, 0,8 m/s² 216 km/h) */
+  const EB = v => 45 / v, RR = 0.2, VMIN = 25;   // RR = vierintävastus (m/s²), VMIN = hitain nopeus (m/s), jolta nostoa ehdotetaan
 
   /* Moottorin teho/massa (P) ja ilmanvastus (d) täyskaasun kiihtyvyyksistä: a = P/v − RR − d·v² */
   function carFit(v, a, th) {
@@ -35,7 +36,7 @@
         for (let x = 1; x <= Math.min(len - 1, 40); x++) {
           let vc = v[j - x], s = 0, l = 0, q = j - x, hit = false;
           for (; q < e; q++) {
-            const ac = g(q) - RR - EB - fit.d * vc * vc, v2 = vc * vc + 2 * ac * h, nx = Math.sqrt(Math.max(9, v2));
+            const ac = g(q) - RR - EB(vc) - fit.d * vc * vc, v2 = vc * vc + 2 * ac * h, nx = Math.sqrt(Math.max(9, v2));
             if (q >= j - 1 && nx >= v[q + 1]) { const g0 = v[q] - vc, g1 = nx - v[q + 1], w = g0 + g1 > 1e-6 ? Math.min(1, Math.max(0, g0 / (g0 + g1))) : 0; s += w * h * (2 / (vc + v[q] * (1 - w) + v[q + 1] * w) - 1 / (v[q] * (1 - w / 2) + v[q + 1] * w / 2)); hit = true; break }
             if (nx < 8) break;
             s += h * (2 / (vc + nx) - 2 / (v[q] + v[q + 1])); l += th[q] * k * 2 * h / (v[q] + v[q + 1]); vc = nx;

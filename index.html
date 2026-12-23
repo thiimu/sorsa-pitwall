@@ -6,11 +6,11 @@
 <title>Sorsa Pitwall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="core/sorsa.css?v=3.37.1">
-<script src="core/sorsa-core.js?v=3.37.1"></script>
-<script src="core/sorsa-models.js?v=3.37.1"></script>
-<script src="core/sorsa-runs.js?v=3.37.1"></script>
-<script src="core/sorsa-plan.js?v=3.37.1"></script>
+<link rel="stylesheet" href="core/sorsa.css?v=3.38">
+<script src="core/sorsa-core.js?v=3.38"></script>
+<script src="core/sorsa-models.js?v=3.38"></script>
+<script src="core/sorsa-runs.js?v=3.38"></script>
+<script src="core/sorsa-plan.js?v=3.38"></script>
 </head>
 <body>
 
@@ -727,7 +727,7 @@ window.addEventListener('message',e=>{const f=$('tacFrame');if(e.origin!==locati
   if(m.type==='height')f.style.height=Math.max(320,Math.min(m.h,20000))+'px';
   else if(m.type==='car'){TACCAR=m.num;planStat();if(PVM&&PVM.num!==m.num){PVMSG='';pvClear()}}
   else if(m.type==='preview'&&m.invalid){PVBAD=`Taktiikka-paneeli #${esc(m.num||'')}: laskenta odottaa arvoja (${esc(m.invalid)}), joten taktiikkaa ei voi ottaa käyttöön.`;PVMSG='';pvClear()}
-  else if(m.type==='preview'){const hadBad=!!PVBAD;PVBAD='';const sig=JSON.stringify([m.num,m.stints,m.tyres,m.car,m.wl]);
+  else if(m.type==='preview'){const hadBad=!!PVBAD;PVBAD='';const sig=JSON.stringify([m.num,m.stints,m.tyres,m.car,m.wl,m.sf||0,m.name]);
     if(sig!==PVDISM)PVDISM='';   // perutun esikatselun ohitus vain, kunnes valinta muuttuu
     if(m.same||sig===PVDISM){if(PVM){PVMSG='';pvClear()}else if(hadBad)pvBan();return}
     if(PVM&&PVM.sig===sig)return;const o=PVM&&PVM.num===m.num&&PVM.edited?PVM:null;if(PVM&&PVM.num!==m.num)PVMSG='';
@@ -804,8 +804,8 @@ function reoptApply(num,r){const P=JSON.parse(JSON.stringify(S.config?.plan||{})
 /* vanha → uusi ennen vahvistusta: pitit, renkaat, seuraava pitti ja maali */
 function reoptCmp(num){try{const r=PL.reoptPlan(num);if(!r)return'';PRS={...S,config:{...S.config,plan:reoptApply(num,r)}};
   const f=R=>{const N=R.filter(x=>!x.past),p=N.filter(x=>!x.isLast),l=R[R.length-1];return{p:p.length,t:p.filter(x=>x.tyre).length,s:p.length?p[0].to:null,sv:Math.max(0,...N.filter(x=>x.save).map(x=>(1-x.save/PL.carP(num).fpl)*100)),e:l?klo(l.end):'–',k:l?Math.round(l.to):null}},a=f(buildPlan(num).rows),n=f(PLR.buildPlan(num).rows);
-  const d=(t,x,y)=>`<span style="white-space:nowrap">${t} ${x===y?`<b>${x}</b>`:`${x} → <b>${y}</b>`}</span>`,sv=x=>x>0.5?'enintään '+Sorsa.dec(x,1)+' %':'ei';
-  return `<div style="color:var(--ink);display:flex;flex-wrap:wrap;gap:2px 14px">${[d('pittejä jäljellä',a.p,n.p),d('rengasvaihtoja',a.t,n.t),d('seuraava pitti krs',a.s==null?'–':Math.round(a.s),n.s==null?'–':Math.round(n.s)),d((n.sv>a.sv+3?'⚠ ':'')+'säästö',sv(a.sv),sv(n.sv)),d('maali',a.e,n.e),d('kierroksia',a.k,n.k)].join('')}</div>${(g=>g==null?'':`<div style="color:var(--ink)">${Number.isNaN(g)?'Aikaeroa ei voi arvioida: nykyinen vaatii säästöä, jonka hintaa ei ole mitattu.':g<=-1?`Nykyinen on arviolta <b>${Math.round(-g)} s nopeampi</b>, mutta tarkista renkaiden riittävyys.`:g>=1?`Uusi on arviolta <b>${Math.round(g)} s nopeampi</b> maaliin (pitit, kuluma ja säästö mukana).`:'Ajallisesti sama kuin nykyinen.'} Maali ja kierrokset ovat ilman kuluman ja säästön vaikutusta.</div>`)(PL.optGain(num))}`}catch(e){return''}finally{PRS=null}}
+  const d=(t,x,y)=>`<span style="white-space:nowrap">${t} ${x===y?`<b>${x}</b>`:`${x} → <b>${y}</b>`}</span>`,tg=x=>x>0?Sorsa.dec(x,2)+' l/krs':'ei',sv=x=>x>0.5?'enintään '+Sorsa.dec(x,1)+' %':'ei';
+  return `<div style="color:var(--ink);display:flex;flex-wrap:wrap;gap:2px 14px">${[d('pittejä jäljellä',a.p,n.p),d('rengasvaihtoja',a.t,n.t),d('seuraava pitti krs',a.s==null?'–':Math.round(a.s),n.s==null?'–':Math.round(n.s)),d((n.sv>a.sv+3?'⚠ ':'')+'säästö',sv(a.sv),sv(n.sv)),d('tavoite',tg(PL.liftOf(num)),tg(r.sf)),d('maali',a.e,n.e),d('kierroksia',a.k,n.k)].join('')}</div>${(g=>g==null?'':`<div style="color:var(--ink)">${Number.isNaN(g)?'Aikaeroa ei voi arvioida: nykyinen vaatii säästöä, jonka hintaa ei ole mitattu.':g<=-1?`Nykyinen on arviolta <b>${Math.round(-g)} s nopeampi</b>, mutta tarkista renkaiden riittävyys.`:g>=1?`Uusi on arviolta <b>${Math.round(g)} s nopeampi</b> maaliin (pitit, kuluma ja säästö mukana).`:'Ajallisesti sama kuin nykyinen.'} Maali ja kierrokset ovat ilman kuluman ja säästön vaikutusta.</div>`)(PL.optGain(num))}`}catch(e){return''}finally{PRS=null}}
 function confShow(){const now=Date.now();document.querySelectorAll('#plans [data-reopt],#plans [data-unplan]').forEach(b=>{const t=b.dataset.reopt!=null?'reopt':'unplan',on=CONF[t+':'+b.dataset[t]]>now;
   b.dataset.ok=on?'1':'';b.textContent=CONFT[t][on?1:0];b.classList.toggle('bad',on&&t==='unplan');
   /* vahvistuksen aikana näkyy, mitkä käsin tehdyt muutokset katoavat */
@@ -949,7 +949,7 @@ function renderAlerts(){renderVal();
     if(KEY&&live&&brOk&&ns&&ns.k==='warn')out.push([2,'warn',`#${num}: ${ns.t}${ns.fix?' ('+ns.fix+')':''}`]);
     if(KEY&&live&&inField&&!brOk)out.push([2,'warn',`#${num}: ei ajavaa Bridgeä${ns&&ns.k!=='ok'?` (${cb.user?cb.user+': ':''}${ns.t}, ${ns.fix})`:''} – bensa, pitit ja kierrokset eivät päivity`]);
     else if(c.ts&&now-c.ts>30)out.push([1,'warn',`#${num}: ei dataa rigiltä ${Math.round((now-c.ts)/60)} min`]);
-    const fu=Sorsa.fuelPerLap(S,num,S.config?.cars?.[num]?.fpl),fc=isRace()?Sorsa.fuelCall(S,c,fu):null;
+    const fc=PL.fuelCall(num);
     if(fc!=null&&!c.onPit){if(fc<=1)out.push([3,'bad',`#${num}: pittiin tällä kierroksella`]);else if(fc===2)out.push([2,'warn',`#${num}: pitti seuraavalla kierroksella`])}
     if(isRace()){const sh=PL.shortStints(num)[0];if(sh)out.push([2,'warn',`#${num}: bensa ei riitä stint planiin (stintti ${sh.n}: suunnitelma ${sh.plan} krs, enintään ${sh.can} krs)`]);(PL.pitCheck(num)?.W||[]).forEach(w=>out.push([w.lv,w.lv>=3?'bad':'warn',`#${num}: ${w.t}`]));(PL.pitReport(num)?.W||[]).forEach(w=>out.push([w.lv,'warn',`#${num}: ${w.t}`]))}
     const left=Math.min(r.lc-r.cons,r.lt-(r.tot[r.cur]||0));
@@ -1152,7 +1152,7 @@ function carCard(num,now){
   const fr=(S.field?.rows||[]).find(x=>String(x.num)===String(num)),cl=fr?(S.field.rows||[]).filter(x=>x.cls===fr.cls):[];
   const c={...(fr?{laps:fr.laps,last:fr.last,avg3:fr.avg3,best:fr.best,pits:fr.pits,stint:fr.stint,prevStint:fr.prevStint,onPit:fr.onPit,pos:fr.pos,cpos:cl.indexOf(fr)+1}:{}),...(S.cars[num]||{})}, cfg=S.config.cars[num], r=rotation(num), bp=bestPos(num);
   const fplU=Sorsa.fuelPerLap(S,num,cfg.fpl),lapsFuel=fplU>0&&c.fuel!=null?c.fuel/fplU:null, age=c.ts?now-c.ts:Infinity;
-  const fc=isRace()&&!c.onPit?Sorsa.fuelCall(S,c,fplU):null,fuelCls=fc==null?'':fc<=1?'bad':fc===2?'warn':'';
+  const fc=PL.fuelCall(num),fuelCls=fc==null?'':fc<=1?'bad':fc===2?'warn':'';
   const consLeft=r.lc-r.cons, totLeft=r.lt-(r.tot[r.cur]||0), left=Math.min(consLeft,totLeft);
   const stintLeft=lapsFuel==null?null:Math.floor(lapsFuel);
   let msg='',mc='';
@@ -1174,7 +1174,7 @@ function carCard(num,now){
   </div>
   <div class="sl">${(L=>L.length?`<div class="mute" style="font-size:13px">${L.map(x=>`Oma ${x.t} <b class="warn">${x.f(x.plan)}</b> · mitattu ${x.f(x.meas)} <button type="button" class="ghost" data-val="free" data-num="${esc(num)}" data-k="${x.k}" style="min-height:32px;padding:2px 10px;font-size:13px">Käytä mitattua</button>`).join('<br>')}</div>`:'')(PL.values(num).filter(x=>x.own&&x.meas))}</div>
   <div class="sl">${repairBox(num)}</div><div class="sl">${npBox(num)}</div><div class="sl">${repLine(num)}</div><div class="sl">${rejoinBox(num)}</div>
-  <div class="sl">${(ft=>ft?`<div class="ftl" title="${ft.lift?'Nostelutavoite taktiikasta: säästetty bensa lyhentää seuraavaa tankkausta. ':''}Fuel target: kulutus, jolla bensa (miinus varabensa ${Sorsa.dec(ft.res,1)} l) riittää">Fuel target ${ft.last?'maaliin':'krs '+ft.lap}${ft.lift?' (nostelu)':''}: ${ft.plenty?`<b class="ok">✓</b> <span class="mute">${Sorsa.ownVal(S,num,'fpl')?'oma':'nyt'} ${Sorsa.dec(ft.cur,2)} l/krs</span>`:`<b class="${ft.cur>ft.t0?'warn':'ok'}">${ft.cur>ft.t0?'⚠ ':'✓ '}${Sorsa.dec(ft.t0,2)}</b> · ${ft.last?'maali +1':'+1 krs'}: <b>${ft.ok1?Sorsa.dec(ft.t1,2)+' l/krs':'ei realistinen'}</b> <span class="mute">· ${Sorsa.ownVal(S,num,'fpl')?'oma':'nyt'} ${Sorsa.dec(ft.cur,2)}</span>`}${ft.plenty?` · <b class="ok">riittää, ylimääräistä ${Sorsa.dec(ft.surplus,1)} l</b>`:ft.beyond&&!ft.last?` · <span class="warn">suunnitelma krs ${ft.lap} vaatii säästöä ${Sorsa.dec(ft.save0,2)} l/krs, ilman säästöä krs ${ft.noSaveLap}</span>`:''}</div>`:'')(PL.fuelTarget(num))}</div>
+  <div class="sl">${(ft=>ft?`<div class="ftl" title="Raja = suurin kulutus, jolla bensa (miinus varabensa ${Sorsa.dec(ft.res,1)} l) riittää suunniteltuun pittiin. Tavoite = taktiikan säästötavoite.">Fuel target ${ft.last?'maaliin':'krs '+ft.lap}: ${ft.plenty?`<b class="ok">✓</b> <span class="mute">${Sorsa.ownVal(S,num,'fpl')?'oma':'nyt'} ${Sorsa.dec(ft.cur,2)} l/krs</span>`:`${ft.aim?`tavoite <b>${ft.state==='ok'?'✓ ':''}${Sorsa.dec(ft.aim,2)}</b> · raja `:''}<b class="${ft.state==='must'?'warn':'ok'}">${ft.state==='must'?'⚠ ':ft.aim?'':'✓ '}${Sorsa.dec(ft.t0,2)}</b> · ${ft.last?'maali +1':'+1 krs'}: <b>${ft.ok1?Sorsa.dec(ft.t1,2)+' l/krs':'ei realistinen'}</b> <span class="mute">· nyt ${Sorsa.dec(ft.cur,2)}</span>`}${ft.plenty?` · <b class="ok">riittää, ylimääräistä ${Sorsa.dec(ft.surplus,1)} l</b>`:ft.beyond&&!ft.last?` · <span class="${ft.state==='must'?'warn':'mute'}">${ft.state==='must'?`säästä ${Sorsa.dec(ft.save0,2)} l/krs, `:''}ilman säästöä pitti krs ${ft.noSaveLap}</span>`:''}</div>`:'')(PL.fuelTarget(num))}</div>
   <div class="grid4">
    <div><span>Viimeisin</span><b>${fmtLap(c.last)}</b></div><div><span>Ka 3 krs</span><b>${fmtLap(c.avg3??c.avg5)}</b></div>
    <div><span>Väli edellä</span><b>${c.gapA!=null?c.gapA.toFixed(1):'–'}</b></div><div><span>Väli takana</span><b>${c.gapB!=null?Math.abs(c.gapB).toFixed(1):'–'}</b></div>
@@ -1216,7 +1216,7 @@ function npBox(num){const p=PL.nextPit(num);if(!p)return'';
   const now=p.inPit?'<b>▶ PITISSÄ NYT</b>':p.inLaps<=1?'<b>▶ PITTI TÄLLÄ KIERROKSELLA</b>':p.inLaps===2?'<b>▶ pitti seuraavalla kierroksella</b>':'';
   return`<div class="np"><div class="nph"><span>Seuraava pitti · stint planin mukaan</span>${now}</div>
   <div class="npg"><div><span>Pitti krs</span><b>${p.inPit?'nyt':p.lap}</b><small>${p.inPit?'varikolla':`${p.est?'~':''}${p.inLaps} krs · ${t(p.min)}${at}`}</small></div>
-   <div><span>${p.inPit?'Tankkaa vielä':'Tankkaa'}</span><b>${p.fuel!=null?'~'+Math.round(p.fuel)+' l':'–'}</b><small>${p.finish?'maaliin'+(p.res>0?', sis. varan '+Sorsa.dec(p.res,1)+' l':''):'seuraava stintti'}</small></div>
+   <div><span>${p.inPit?'Tankkaa vielä':'Tankkaa'}</span><b>${p.fuel!=null?'~'+Math.ceil(p.fuel-0.05)+' l':'–'}</b><small>${p.finish?'maaliin'+(p.res>0?', sis. varan '+Sorsa.dec(p.res,1)+' l':''):'seuraava stintti'}</small></div>
    <div><span>Renkaat</span><b>${ty}</b></div>
    <div><span>Seuraava kuski</span><b>${p.change?esc(p.next):'sama jatkaa'}</b><small>${p.change?esc(p.d)+' → '+esc(p.next):esc(p.d)}</small></div></div>
   <div class="npt">${esc(p.d)}: vuoroa jäljellä <b>${p.turn.laps} krs</b> · ${t(p.turn.min)}${p.save&&!p.inPit?` · <b>säästä</b>: tavoite ${Sorsa.dec(p.save,2)} l/krs`:''}${p.est?' · <b>⚠ bensa on arvio</b> (ei tuoretta Bridge-dataa)':''}</div>${chkLine(num,p)}</div>`}

@@ -3,11 +3,11 @@
 <title>Sorsa Coach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.37.1">
-<script src="../core/sorsa-core.js?v=3.37.1"></script>
-<script src="../core/sorsa-models.js?v=3.37.1"></script>
-<script src="../core/ibt.js?v=3.37.1"></script>
-<script src="../core/sorsa-lift.js?v=3.37.1"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.38">
+<script src="../core/sorsa-core.js?v=3.38"></script>
+<script src="../core/sorsa-models.js?v=3.38"></script>
+<script src="../core/ibt.js?v=3.38"></script>
+<script src="../core/sorsa-lift.js?v=3.38"></script>
 <style>
 :root{--zone:var(--panel2);--rule:var(--line);--mut:var(--mute);--grid:var(--line);--good:var(--ok);--strip:var(--acc);--push:var(--ok);--hold:var(--panel2);--ease:var(--warn);--pit:var(--mute)}
 h2{font-size:22px}h3{font-size:20px}
@@ -73,7 +73,7 @@ td.best{color:var(--d0);font-weight:700;text-decoration:underline;text-underline
 details.info{margin:4px 0 8px}details.info summary{cursor:pointer;color:var(--mut);font-size:13px}details.info p{margin:6px 0 0}
 details.mapd>summary{cursor:pointer;color:var(--mut);font-size:13px;margin-top:8px}
 /* puhelin: taulukon ensimmäinen sarake pysyy paikallaan vieritettäessä, oikean reunan varjo kertoo vierityksestä */
-@media (max-width:760px){.ana .scroll table th:first-child,.ana .scroll table td:first-child{position:sticky;left:0;background:var(--panel);z-index:1;box-shadow:2px 0 0 var(--line)}.ana .scroll{background:linear-gradient(to left,#0006,transparent 14px) right/14px 100% no-repeat;background-attachment:local,scroll}}</style>
+@media (max-width:760px){.ana .scroll table th:first-child,.ana .scroll table td:first-child{position:sticky;left:0;background:var(--panel);z-index:1;box-shadow:2px 0 0 var(--line)}.ana .scroll{background:linear-gradient(to left,#0006,transparent 14px) right/14px 100% no-repeat;background-attachment:local,scroll}}.onlylift>section:not(#telsec){display:none}</style>
 <main class="wrap ana" id="vset" hidden>
 <section id="spdsec"><h2>Nopeudet ja aero <small class="mute" style="font:400 14px Barlow,sans-serif">huippunopeus ja mutkanopeudet autoittain</small></h2>
 <p class="note" id="spdnote">Jokainen luku on auton mediaani kaikista kierroksista pittikierroksia lukuun ottamatta (Vmax, kunkin mutkan nopeus ja kierrosaika erikseen; kierrosajasta pois myös yli 107 % auton mediaanista, esim. turva-auto; Paras kierros = yksi nopein kierros). Arvio siivestä vain saman automallin autoille. Vmax ilman imukierroksia (auto alle 1 s edellä), kun niitä on tarpeeksi. Pienempi Vmax ja kovempi nopeissa mutkissa = enemmän siipeä. Valitse vertailuauto taulukosta tai kaaviosta.</p><p class="note" id="spdgrp"></p>
@@ -600,33 +600,38 @@ function telDraw(A,B){const host=$('telfig'),a=A.t,b=B.t,n=Math.min(a.v.length,b
  svg.onmouseleave=()=>{tip.style.display='none';xl.setAttribute('visibility','hidden')}}
 $('telA').onchange=e=>{if(e.target.value===TELB)TELB=TELA;TELA=e.target.value;e.target.blur();telUI()};$('telB').onchange=e=>{if(e.target.value===TELA)TELA=TELB;TELB=e.target.value;e.target.blur();telUI()};
 /* ---------- nostelulista (3.37): core/sorsa-lift.js laskee säästön ja hinnan jarrutuksittain valitusta kierroksesta ---------- */
-let LIFTS=null,LIFTI=null,LIFTM='',LIFTK=null,LIFTA=null,LIFTP=null,LIFTX=10;   // valittu kierros, .ibt, viesti, laskennan avain, tulos, säästö (osuus tai 'tac'), montako jarrutusta
+let LIFTS=null,LIFTI=null,LIFTM='',LIFTK=null,LIFTA=null,LIFTP=null,LIFTX=0;   // valittu kierros, .ibt, viesti, laskennan avain, tulos, säästö (osuus tai 'tac:auto'), montako jarrutusta
 const liftCfg=num=>(S.config||S.cfg)?.cars?.[num]||{},liftSf=num=>+((S.config||S.cfg)?.plan?.cars?.[num]?.sf)||0;
 function liftFuel(x){const c=+liftCfg(x.num).fpl||0;if(x.ibt)return x.t.fuel>0?x.t.fuel:c;const f=+(S.laps?.[x.num]?.['l'+x.t.n]?.fuel)||0;return f>0&&(!c||f>c*0.6&&f<c*1.3)?f:c}
-function liftList(){const I=LIFTI?LIFTI.laps.map(t=>({id:'ibt|'+t.n,ibt:1,num:LIFTI.num,t,l:`.ibt ${LIFTI.car||''} ${fl(t.lt)} (krs ${t.n})`})):[];return I.concat(telList().map(x=>({...x,l:`${x.t.d} #${x.num} · ${x.kind==='best'?'paras':'viimeisin'} ${fl(x.t.lt)} (krs ${x.t.n})`})))}
+function liftList(){const I=LIFTI?LIFTI.laps.map(t=>({id:'ibt|'+t.n,ibt:1,num:car||LIFTI.num,t,l:`.ibt ${LIFTI.car||''} ${fl(t.lt)} (krs ${t.n})${LIFTI.track?' · '+LIFTI.track:''}`})):[];return I.concat(telList().map(x=>({...x,l:`${x.t.d} #${x.num} · ${x.kind==='best'?'paras':'viimeisin'} ${fl(x.t.lt)} (krs ${x.t.n})`})))}
 function liftUI(){const sel=$('liftSrc');if(!sel)return;const L=liftList(),clr=t=>{$('liftsum').innerHTML=(LIFTM?`<b>${esc(LIFTM)}</b> `:'')+esc(t);['liftAmt','liftMax','lifttab','liftmap'].forEach(i=>$(i).innerHTML='');$('liftmapd').hidden=true};
  if(!L.some(x=>x.id===LIFTS))LIFTS=(L.find(x=>x.num===car)||L[0]||{}).id||null;
  const opt=L.map(x=>`<option value="${esc(x.id)}">${esc(x.l)}</option>`).join('');if(sel.dataset.o!==opt&&document.activeElement!==sel){sel.innerHTML=opt;sel.dataset.o=opt}sel.value=LIFTS||'';sel.disabled=!L.length;
  const x=L.find(q=>q.id===LIFTS);if(!x){LIFTK=null;return clr('Ei vielä telemetriaa: aja puhdas kierros Bridgen kanssa tai avaa .ibt-tiedosto.')}
  if(!x.t.v){telLoad([x]);LIFTK=null;return clr('Haetaan kierrosta…')}
  const f=liftFuel(x),tid=x.ibt?LIFTI.tid:S.session?.tid;loadCorners(tid);if(!(f>0)){LIFTK=null;return clr('Kulutus puuttuu: kierroksella ei ole bensatietoa eikä autolla kulutusta Plannerissa.')}
- const base=+liftCfg(x.num).fpl||f,sf=x.ibt?0:liftSf(x.num),tac=sf>0&&sf<base?1-sf/base:0;if(LIFTP==null||LIFTP==='tac'&&!tac)LIFTP=tac?'tac':0.03;
- const C=CINFO[tid]||[],key=[x.id,x.t.ts||'',x.t.lt,f,tac,LIFTP,LIFTX,C.length,LIFTM,document.documentElement.dataset.theme].join('/');if(LIFTK===key)return;
+ /* taktiikan tavoite: säästö = tämän kierroksen kulutus − tavoite (jos kierros on jo ajettu tavoitteessa, säästettävää ei ole). .ibt: kaikkien omien autojen tavoitteet */
+ const tacs=(x.ibt?[...new Set([car,...Object.keys((S.config||S.cfg)?.cars||{})].filter(Boolean))]:[x.num]).map(n=>({n,sf:liftSf(n)})).filter(o=>o.sf>0&&o.sf>f*0.8);
+ if(LIFTP==null||/^tac/.test(LIFTP)&&!tacs.some(o=>'tac:'+o.n===LIFTP))LIFTP=tacs.length?'tac:'+tacs[0].n:0.02;
+ const tc=tacs.find(o=>'tac:'+o.n===LIFTP),sf=tc?.sf||0,tac=tc?Math.max(0,1-sf/f):0,MP=!!Sorsa.trackMap({session:S.session,trackmap:S.trackmap},rebuild)?.pts;
+ const C=CINFO[tid]||[],key=[x.id,x.t.ts||'',x.t.lt,f,tac,JSON.stringify(tacs),MP,LIFTP,LIFTX,C.length,LIFTM,document.documentElement.dataset.theme].join('/');if(LIFTK===key)return;
  if(!LIFTA||LIFTA.id!==x.id+x.t.lt+f)LIFTA={id:x.id+x.t.lt+f,A:SorsaLift.analyze(x.t,{fpl:f})};const A=LIFTA.A;if(!A||!A.zones.length){LIFTK=null;return clr('Tältä kierrokselta ei löytynyt jarrutuksia, joita ennen on pitkä täyskaasu.')}
- LIFTK=key;const pc=LIFTP==='tac'?tac:LIFTP,P=SorsaLift.pick(A,f*pc,LIFTX||0),all=SorsaLift.pick(A,f*pc,0),nl=(x.t.v.length-1)*(x.t.dm||10);
- $('liftAmt').innerHTML='<span class="mute" style="align-self:center">Säästö</span>'+(tac?`<button type="button" data-lp="tac" aria-pressed="${LIFTP==='tac'}">Taktiikan tavoite ${f2(sf,2)} l/krs</button>`:'')+[0.02,0.03,0.04,0.06,0.1].map(v=>`<button type="button" data-lp="${v}" aria-pressed="${LIFTP===v}">${Math.round(v*100)} % · ${f2(f*v,2)} l</button>`).join('');
+ LIFTK=key;const pc=tc?tac:LIFTP,P=SorsaLift.pick(A,f*pc,LIFTX||0),all=SorsaLift.pick(A,P.l,0),FO=document.activeElement?.closest?.('#liftAmt,#liftMax')?[document.activeElement.dataset.lp,document.activeElement.dataset.lm]:null,nl=(x.t.v.length-1)*(x.t.dm||10);
+ $('liftAmt').innerHTML='<span class="mute" style="align-self:center">Säästö</span>'+tacs.map(o=>`<button type="button" data-lp="tac:${esc(o.n)}" aria-pressed="${LIFTP==='tac:'+o.n}">Tavoite${tacs.length>1||x.ibt?' #'+esc(o.n):''} ${f2(o.sf,2)} l/krs</button>`).join('')+[0.02,0.03,0.04,0.06,0.1].map(v=>`<button type="button" data-lp="${v}" aria-pressed="${LIFTP===v}">${Math.round(v*100)} % · ${f2(f*v,2)} l</button>`).join('');
  $('liftMax').innerHTML='<span class="mute" style="align-self:center">Jarrutuksia</span>'+[5,10,0].map(v=>`<button type="button" data-lm="${v}" aria-pressed="${LIFTX===v}">${v?'enintään '+v:'kaikki'}</button>`).join('');
+ if(FO)[...document.querySelectorAll('#liftAmt button,#liftMax button')].find(b=>FO[0]!=null?b.dataset.lp===FO[0]:b.dataset.lm===FO[1])?.focus();
+ if(tc&&tac<0.001){$('liftsum').innerHTML=`Kierros on jo tavoitteessa: kulutus <b>${f2(f,2)} l/krs</b>, tavoite ${f2(sf,2)}. Nostokohtia ei tarvitse siirtää.`;['lifttab','liftmap'].forEach(i=>$(i).innerHTML='');$('liftmapd').hidden=true;return}
  const R=P.list.map((q,i)=>{const nz=A.zones[q.zi+1],lim=nz?nz.p:1.02,c=C.filter(c=>c.p>=q.z.p-0.0005&&c.p<lim)[0];return{...q,p:q.z.p,name:c?'T'+c.n:'km '+f2(q.z.p*nl/1000,1),km:q.z.p*nl/1000,sec:q.m/(q.z.v/3.6),mr:Math.max(5,Math.round(q.m/5)*5)}}),big=new Set([...R].sort((a,b)=>b.l-a.l).slice(0,3));
- $('liftsum').innerHTML=(LIFTM?`<b>${esc(LIFTM)}</b><br>`:'')+`Säästää <b>${f2(P.l,2)} l/krs</b> (${f2(P.l/f*100,1)} %), hidastaa noin <b>${f2(P.s,2)} s/krs</b>.${P.reach?'':` <b class="warn">Näillä jarrutuksilla ei saa ${f2(f*pc,2)} l säästöä: ota lisää jarrutuksia mukaan.</b>`}${LIFTX&&all.list.length>LIFTX&&P.s-all.s>0.02?` Kaikilla ${all.list.length} jarrutuksella sama säästö maksaisi ${f2(all.s,2)} s.`:''}${A.fit.ok?'':' Auton kiihtyvyyttä ei saatu tältä radalta luotettavasti, joten laskelma on karkea.'} <button type="button" class="ghost" id="liftCopy" style="min-height:32px;padding:2px 10px">Kopioi lista</button>`;
- $('lifttab').innerHTML='<thead><tr><th style="text-align:left">Mutka</th><th>Nosta aiemmin</th><th title="Sama aikana nopeudella ennen jarrutusta">Aikana</th><th>Säästö</th><th>Hinta</th><th>Kohta</th><th>Nopeus ennen</th></tr></thead><tbody>'+R.map(q=>`<tr><td style="text-align:left"><b>${esc(q.name)}</b></td><td class="num"${big.has(q)?' style="font-weight:700"':''}>${q.mr} m</td><td class="num">${f2(q.sec,1)} s</td><td class="num">${f2(q.l,f<6?3:2)} l</td><td class="num">${f2(q.s,2)} s</td><td class="num">${f2(q.km,1)} km</td><td class="num">${Math.round(q.z.v)} km/h</td></tr>`).join('')+`</tbody><tfoot><tr style="font-weight:700;border-top:2px solid var(--mute)"><td style="text-align:left">Yhteensä</td><td class="num">${Math.round(R.reduce((a,q)=>a+q.m,0)/5)*5} m</td><td class="num">${f2(R.reduce((a,q)=>a+q.sec,0),1)} s</td><td class="num">${f2(P.l,f<6?3:2)} l</td><td class="num">${f2(P.s,2)} s</td><td></td><td></td></tr></tfoot>`;
- $('liftCopy').dataset.fbcopy=`Nostelulista ${x.ibt?LIFTI.car||'':'#'+x.num}: säästö ${f2(P.l,2)} l/krs, noin ${f2(P.s,2)} s/krs\n`+R.map(q=>`${q.name}${/^km/.test(q.name)?'':` (km ${f2(q.km,1)})`}: nosta ${q.mr} m aiemmin`).join('\n');
+ $('liftsum').innerHTML=(LIFTM?`<b>${esc(LIFTM)}</b><br>`:'')+(x.ibt&&S.session?.tid&&tid&&String(tid)!==String(S.session.tid)?`<b class="warn">⚠ Tiedosto on eri radalta (${esc(LIFTI.track||tid)}).</b><br>`:'')+`Tämä kierros ${f2(f,2)} → <b>${f2(f-P.l,2)} l/krs</b>. Säästää <b>${f2(P.l,2)} l/krs</b> (${f2(P.l/f*100,1)} %), hidastaa noin <b>${f2(P.s,2)} s/krs</b>.${P.reach?'':` <b class="warn">Näillä jarrutuksilla ei saa ${f2(f*pc,2)} l säästöä: ota lisää jarrutuksia mukaan.</b>`}${LIFTX&&all.list.length>LIFTX&&P.s-all.s>0.02?` Kaikilla ${all.list.length} jarrutuksella sama säästö maksaisi ${f2(all.s,2)} s.`:''}${A.fit.ok?'':' Auton kiihtyvyyttä ei saatu tältä radalta luotettavasti, joten laskelma on karkea.'} <button type="button" class="ghost" id="liftCopy" style="min-height:32px;padding:2px 10px">Kopioi lista</button>`;
+ $('lifttab').innerHTML='<thead><tr><th style="text-align:left">Mutka</th><th title="Lihavoitu = säästää eniten">Nosta aiemmin</th><th>Aikahäviö</th><th>Säästö</th><th title="Nosto sekunteina: metrit nopeudella ennen jarrutusta">Nosto sekunteina</th><th>Kohta</th><th>Nopeus ennen</th></tr></thead><tbody>'+R.map(q=>`<tr><td style="text-align:left"><b>${esc(q.name)}</b></td><td class="num"${big.has(q)?' style="font-weight:700"':''}>${q.mr} m</td><td class="num">${f2(q.s,2)} s</td><td class="num">${f2(q.l,f<6?3:2)} l</td><td class="num">${f2(q.sec,1)} s</td><td class="num">${f2(q.km,1)} km</td><td class="num">${Math.round(q.z.v)} km/h</td></tr>`).join('')+`</tbody><tfoot><tr style="font-weight:700;border-top:2px solid var(--mute)"><td style="text-align:left">Yhteensä</td><td class="num">${Math.round(R.reduce((a,q)=>a+q.m,0)/5)*5} m</td><td class="num">${f2(P.s,2)} s</td><td class="num">${f2(P.l,f<6?3:2)} l</td><td class="num">${f2(R.reduce((a,q)=>a+q.sec,0),1)} s</td><td></td><td></td></tr></tfoot>`;
+ $('liftCopy').dataset.fbcopy=`Nostelulista ${x.ibt?LIFTI.car||'':'#'+x.num}: tavoite ${f2(f-P.l,2)} l/krs (säästö ${f2(P.l,2)} l, aikahäviö noin ${f2(P.s,2)} s/krs)\n`+R.map(q=>`${q.name}${/^km/.test(q.name)?'':` (km ${f2(q.km,1)})`}: nosta ${q.mr} m aiemmin`).join('\n');
  const mp=!x.ibt||tid===S.session?.tid;$('liftmapd').hidden=!mp;if(mp){const mx=Math.max(...R.map(q=>q.l),1e-6);cornerMap('liftmap',R,q=>({c:css('--d0'),r:7+10*q.l/mx}),q=>`${q.name} ${q.mr} m`)}}
 $('liftSrc').onchange=e=>{LIFTS=e.target.value;LIFTM='';e.target.blur();liftUI()};
 $('liftIbt').onclick=()=>$('liftFile').click();
 $('liftFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!/\.ibt$/i.test(f.name)){LIFTM='Valitse iRacingin .ibt-tiedosto.';LIFTK=null;return liftUI()}
  $('liftsum').textContent='Luetaan '+f.name+'…';try{const r=await SorsaIBT.traces(f,p=>{$('liftsum').textContent=`Luetaan ${f.name}… ${Math.round(p*100)} %`});const m=Math.min(...r.laps.map(l=>l.lt)),laps=r.laps.filter(l=>l.lt<=m*1.07).sort((a,b)=>a.lt-b.lt);
-  if(!laps.length)LIFTM='Tiedostossa ei ole kokonaista kierrosta ilman pittiä.';else{LIFTI={num:car,car:r.car,tid:r.trackId,laps};LIFTS='ibt|'+laps[0].n;LIFTM=''}}catch(x){LIFTM='Tiedostoa ei voitu lukea: '+(x.message||x)}LIFTK=null;liftUI()};
-document.addEventListener('click',e=>{const a=e.target.closest('[data-lp]'),b=e.target.closest('[data-lm]');if(!a&&!b)return;if(a)LIFTP=a.dataset.lp==='tac'?'tac':+a.dataset.lp;else LIFTX=+b.dataset.lm;liftUI()});
+  if(!laps.length)LIFTM='Tiedostossa ei ole kokonaista kierrosta ilman pittiä.';else{LIFTI={num:car,car:r.car,track:r.track,tid:r.trackId,laps};LIFTS='ibt|'+laps[0].n;LIFTM=''}}catch(x){LIFTM='Tiedostoa ei voitu lukea: '+(x.message||x)}LIFTK=null;liftUI()};
+document.addEventListener('click',e=>{const a=e.target.closest('[data-lp]'),b=e.target.closest('[data-lm]');if(!a&&!b)return;if(a)LIFTP=/^tac/.test(a.dataset.lp)?a.dataset.lp:+a.dataset.lp;else LIFTX=+b.dataset.lm;liftUI()});
 function ana(S2){fastUI();dvUI();telUI();liftUI();
  /* Tiimin kuskit: yksi taulukko. Ka korj. (kierrosaikamalli: bensa, renkaat, radan lämpö) on reilu vertailu; keskiarvo ja hajonta
     jätetty pois, koska yksittäiset hitaat kierrokset (turva-auto) vääristävät ne. Krs = samat kierrokset kuin muissa taulukoissa. */
@@ -687,12 +692,12 @@ function draw(){
  for(const b of $('spd').children)b.setAttribute('aria-pressed',+b.dataset.v==speed);
  if(rival&&document.activeElement!==$('rival')&&$('rival').value!==rival)$('rival').value=rival;
  $('vlive').hidden=view!='live';$('vana').hidden=view!='ana';$('vset').hidden=view!='set';$('tl').setAttribute('aria-pressed',view=='live');$('ta').setAttribute('aria-pressed',view=='ana');$('ts').setAttribute('aria-pressed',view=='set');
- $('nodata')?.remove();if(!car){['vlive','vana','vset'].forEach(i=>$(i).hidden=true);$('vlive').insertAdjacentHTML('beforebegin','<p id="nodata" class="note" style="padding:18px">Ei vielä kierroksia tässä sessiossa. Näkymä täyttyy, kun oma auto on ajanut ensimmäisen kierroksen.</p>');return}const hasEx=Object.values(D.extra||{}).some(a=>a.length);$('pracBox').hidden=!hasEx;
+ $('nodata')?.remove();if(!car){['vlive','vana','vset'].forEach(i=>$(i).hidden=true);$('vlive').insertAdjacentHTML('beforebegin','<p id="nodata" class="note" style="padding:18px">Ei vielä kierroksia tässä sessiossa. Näkymä täyttyy, kun oma auto on ajanut ensimmäisen kierroksen.'+(view=='ana'?' Nostelulistan voit tehdä jo nyt .ibt-tiedostosta.':'')+'</p>');$('vana').classList.toggle('onlylift',view=='ana');if(view=='ana'){$('vana').hidden=false;telUI();liftUI()}return}$('vana').classList.remove('onlylift');const hasEx=Object.values(D.extra||{}).some(a=>a.length);$('pracBox').hidden=!hasEx;
  if(view=='live')live(teamStats(false));else if(view=='set')setupUI();else ana(teamStats(incPrac&&hasEx))}
 
 /* ---------- ohjaimet ---------- */
 $('spd').innerHTML=[30,60,240].map(v=>`<button data-v="${v}">${v}×</button>`).join('');
-$('carsel').onclick=e=>{const b=e.target.closest('button');if(b){car=CARW=b.dataset.c;dsel=null;if(rival==car||(RIVW==null&&D.cars[rival]?.cls!==D.cars[car]?.cls)){RIVW=null;rival=defRival()}init()}};
+$('carsel').onclick=e=>{const b=e.target.closest('button');if(b){car=CARW=b.dataset.c;dsel=null;if(!/^ibt/.test(LIFTS||''))LIFTS=null;if(rival==car||(RIVW==null&&D.cars[rival]?.cls!==D.cars[car]?.cls)){RIVW=null;rival=defRival()}init()}};
 $('rival').onchange=e=>{rival=RIVW=e.target.value;e.target.blur();draw()};
 $('spd').onclick=e=>{const b=e.target.closest('button');if(b){speed=+b.dataset.v;draw()}};
 $('play').onclick=()=>{playing=!playing;draw()};

@@ -493,12 +493,19 @@
     if (gapNow == null || ourPit == null || theirPit == null) return null;
     return gapNow + ourPit - theirPit - (paceDiff || 0) * (lapsToTheirs || 0);
   }
+  /* 3.38: suunniteltu pitti voi olla kierroksen kauempana kuin 0,05 krs varalla laskettu bensa, kun stintti on mitoitettu tankin mukaan. Jos nykyinen
+     kulutus riittää taktiikan pittiin (2 % vara), hälytys tulee taktiikan pittikierroksella. num = auto, fpl = mitattu kulutus. */
+  function planCall(st, num, c, fpl) {
+    const n = fuelCall(st, c, fpl); if (n == null) return null;
+    const q = (((st.config || {}).plan || {}).cars || {})[num] || {}, k = Object.values((st.pits && st.pits[num]) || {}).filter(e => e && e.stintLaps > 0).length, L = +((q.stints || [])[k]) || 0, d = L - (c.stint || 0), p = lapFrac(c);
+    if (!(d > n) || c.stint == null) return n; const res = +((st.config.cars || {})[num] || {}).res; return (c.fuel - (res >= 0 ? res : 0.3)) / Math.max(0.05, d - p) >= fpl * 0.98 ? d : n;
+  }
   /* Yhteiset hälytykset tiimin autoille (Standings, kuskinäkymä). Taso 3 = toimi nyt, 2 = varoitus, 1 = tieto. */
-  function alerts(st, onlyCar) {
+  function alerts(st, onlyCar, o = {}) {
     const out = [], now = Sorsa_now(), R = rulesOf(st && st.config), rows = (st && st.field && st.field.rows) || [];
     Object.keys((st && st.config && st.config.cars) || {}).filter(n => !onlyCar || n === String(onlyCar)).forEach(num => {
-      const c = (st.cars && st.cars[num]) || {}, me = rows.find(r => String(r.num) === num), fpl = c.fpl || c.fplEst;
-      const fc = fuelCall(st, c, fpl);
+      const c = (st.cars && st.cars[num]) || {}, me = rows.find(r => String(r.num) === num), fpl = fuelPerLap(st, num, st.config.cars[num] && st.config.cars[num].fpl);
+      const fc = o.call ? o.call(num) : planCall(st, num, c, fpl);
       if (fc != null && !c.onPit) { if (fc <= 1) out.push({ lv: 3, car: num, t: 'Pittiin tällä kierroksella', k: 'fuel' }); else if (fc === 2) out.push({ lv: 2, car: num, t: 'Pitti seuraavalla kierroksella', k: 'fuel' }) }
       /* incident-raja: iRacingin palvelimen raja, jos siellä on raja; "unlimited" (0) ei ohita Asetusten rajaa (esim. sarjan sääntö). Varoitus vain kisassa */ const ss0 = (st && st.session) || {}, lim = ss0.incLim > 0 ? ss0.incLim : R.incidentLimit; if (lim > 0 && c.inc != null && (!ss0.type || /race/i.test(ss0.type))) { if (c.inc >= lim) out.push({ lv: 3, car: num, t: `Incident-raja täynnä (${c.inc}/${lim})`, k: 'inc' }); else if (c.inc >= lim * 0.8) out.push({ lv: 2, car: num, t: `Incidentit ${c.inc}/${lim}`, k: 'inc' }) }
       const sw = ((st.drivers && st.drivers[num] && st.drivers[num].swaps) || []).filter(Boolean).slice().sort((a, b) => a.lap - b.lap), cur = sw[sw.length - 1];
@@ -721,5 +728,5 @@
     if (dot) { dot.classList.toggle('on', s.k === 'on'); dot.classList.toggle('warn', s.k === 'warn' || s.k === 'wait'); dot.classList.toggle('off', s.k === 'off') }
     if (el) { el.textContent = short ? s.short || s.txt : s.txt; el.title = s.tip || '' }
   }
-  window.Sorsa = { measured, ownVal, inRace, VER, versionWatch, now, hm, netState, netCommon, rejoin, paceOf, fuelCall, lapFrac, setPitlane, reconcile, lossOk, posFeed, livePos, fieldRows, pitState, fixSwaps, mergeStops, keepField, classColor, driverColors, drvLine, classShape, classIcon, mark, labels, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
+  window.Sorsa = { measured, ownVal, inRace, VER, versionWatch, now, hm, netState, netCommon, rejoin, paceOf, fuelCall, planCall, lapFrac, setPitlane, reconcile, lossOk, posFeed, livePos, fieldRows, pitState, fixSwaps, mergeStops, keepField, classColor, driverColors, drvLine, classShape, classIcon, mark, labels, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
 })();

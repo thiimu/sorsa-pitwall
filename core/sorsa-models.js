@@ -192,8 +192,12 @@
       if (free >= s1) return (o.cl2 || o.cl || 0) * (x - xf);
       return s <= s1 ? (o.cl || 0) * ((s - free) / (s1 - free)) ** 2 : (o.cl || 0) + (o.cl2 || 0) * (x - 1) };
   }
-  /* Mitattu hinta (c s/krs säästöllä s) → hinta yhden lisäkierroksen kohdalla samalla käyrällä */
-  const savePoint = (c, s, tl, free = 0) => { const s1 = 1 / (Math.max(1, tl) + 1); return s > free + 0.005 && s1 > free ? c * ((s1 - free) / (s - free)) ** 2 : c };
 
-  window.SorsaModels = { savePrice, savePoint, slowPct, lapSec, tyreMasks, lapModel, fairPace, Kalman, monteCarlo, shrink, wls, med, dpStints };
+
+  /* 3.38: raja = kulutus, jolla täysi tankki riittää stintin n kierrosta. Pakollinen säästö = kuinka paljon raja alittaa tavallisen kulutuksen f (osuus). */
+  const mustSave = (n, f, use) => n > 0 && f > 0 && use > 0 ? Math.max(0, 1 - use / (n * f)) : 0;
+  /* Oletustavoite joka kierrokselle: vain kun vähintään puolet stinteistä vaatii pienen säästön (enintään 5 %): suurin niistä + 0,5 %-yksikön vara. Vapaaehtoista nostelua ei ehdoteta. */
+  function autoLift(ns, f, use) { const s = ns.map(n => mustSave(n, f, use)), small = s.filter(x => x > 5e-4 && x <= 0.05); return small.length && small.length >= ns.length / 2 ? Math.max(...small) + 0.005 : 0 }
+
+  window.SorsaModels = { mustSave, autoLift, savePrice, slowPct, lapSec, tyreMasks, lapModel, fairPace, Kalman, monteCarlo, shrink, wls, med, dpStints };
 })();

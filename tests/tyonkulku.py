@@ -470,11 +470,12 @@ async def j9(b):
     for n in ('12', '14'):
         c['cars'][n].update(lap=493.5, fpl=15.7, tank=108.9, rate=1.85, tt=5, loss=50, to=0, sim=0, res=0.3)
     c.pop('planner', None); put(K, {'config': {**c, 'name': 'J9'}}); A = await show(b, f'?view=plan&auto=12#k={K}'); fr = await tac_frame(A)
-    v = await fr.evaluate("""()=>{const o={clp:'0.65',cl2p:'1.3',sfp:'2.0',fsp:'0.70',rate:'1.85'};const run=x=>{Object.entries({...o,svt:'',sim:'Ei',...x}).forEach(([k,v])=>$(k).value=v);F.save=true;calc();const q=TACS[0].r[0];return{l:q.lift,g:q.liftGain,t:q.tot,n:TACS[0].name}};
-      const a=run({}),z=run({svt:'0'}),e=run({svt:'12'}),p=run({clp:'6',cl2p:'12',sfp:'0'}),s=run({sim:'Kyllä',tr:'40'});const r={a,z,e,p,s};$('tr').value='5';F.save=false;calc();r.off=TACS[0].r[0].lift;run({});r.c=[.01,.02,.03,.05,.1,.126].map(D.price);r.rec=$('rec').innerText;return r}""")
-    check(v['a']['l'] > 0.02 and v['a']['g'] > 5 and v['a']['t'] < v['z']['t'] - 5 and v['z']['l'] == 0 and 'nostelu' in v['a']['n'] and 'Nostelutavoite' in v['rec'], 'J9: Planner löytää säästön ja vajaan tankkauksen yhdistelmän', str(v)[:500])
-    check(v['e']['g'] < 0 and v['p']['l'] == 0 and v['s']['l'] < v['a']['l'] and v['off'] == 0, 'J9: ei nostelua, kun se on kallista tai pois päältä, ja vähemmän, kun renkaat vaihdetaan tankkauksen aikana', str(v)[:600])
-    check(v['c'][0] == 0 and v['c'][1] < 1e-9 and v['c'][2] < 0.1 and all(x <= y for x, y in zip(v['c'], v['c'][1:])) and 3 < v['c'][5] < 3.3, 'J9: hinta kasvaa käyrällä', str(v['c']))
+    v = await fr.evaluate("""()=>{const o={clp:'0.95',cl2p:'2.3',sfp:'0.5',fsp:'0.70',rate:'1.85'};const run=x=>{Object.entries({...o,svt:'',sim:'Ei',...x}).forEach(([k,v])=>$(k).value=v);F.save=true;calc();const q=TACS[0].r[0];return{l:q.lift,g:q.liftGain,t:q.tot,n:TACS[0].name}};
+      const a=run({}),z=run({svt:'0'}),e=run({svt:'12'}),e2=run({svt:'abc'});const r={a,z,e,e2};F.save=false;calc();r.off=TACS[0].r[0].lift;run({});r.c=[.01,.02,.03,.05,.1,.126].map(D.price);r.rec=$('rec').innerText;return r}""")
+    a = v['a']; check(0.012 < a['l'] < 0.022 and 'nostelu' not in a['n'] and '7 krs stintti: raja 15,51' in v['rec'] and 'Tavoite 15,4' in v['rec'] and 'Ilman säästöä nopein on' in v['rec'], 'J9: oletus on pakollinen säästö ja vara, raja ja tavoite näkyvät', str(v)[:900])
+    check(v['z']['l'] == 0 and v['off'] == 0 and v['e']['g'] < -50 and 'nostelu 12,0' in v['e']['n'], 'J9: 0 = ei tavoitetta, käsin annettu tavoite käyttöön', str(v)[:600])
+    check('24 pittiä' in a['n'] and '13,5' not in a['n'], 'J9: nopein pittimäärä löytyy', a['n'])
+    check(v['c'][0] < 0.03 and 0.1 < v['c'][2] < 0.3 and all(x <= y for x, y in zip(v['c'], v['c'][1:])) and 4.3 < v['c'][5] < 5, 'J9: hinta kasvaa käyrällä', str(v['c']))
     await fr.evaluate("()=>{touchV();pick(TACS[0].key)}"); await A.wait_for_timeout(500)
     for _ in range(2):
         if await fr.evaluate("()=>{const b=$('xferBtn');if(/Käytössä kisassa/.test($('xferMsg').innerText))return 0;b.click();return 1}"):
@@ -485,24 +486,24 @@ async def j9(b):
         if 'valittu taktiikka on käytössä' in same:
             break
         await A.wait_for_timeout(500)
-    check(sf and 14.8 < sf < 15.4 and 'valittu taktiikka on käytössä' in same, 'J9: nostelutavoite siirtyy kisaan', f'{sf} {same}'); check(not A.errs, 'J9: ei JS-virheitä (Planner)', '; '.join(A.errs[:2])); await A.context.close()
+    check(sf and 15.38 < sf < 15.5 and 'valittu taktiikka on käytössä' in same, 'J9: nostelutavoite siirtyy kisaan', f'{sf} {same}'); check(not A.errs, 'J9: ei JS-virheitä (Planner)', '; '.join(A.errs[:2])); await A.context.close()
     # kisassa: tavoite Driverissa ja Pitwallissa, ja optimi
     K = 'tk-j9b-a1b2c3d4e5'; d = rt24.rt24(6.3); prof = {'v': {'clp': '0.65', 'cl2p': '1.3', 'sfp': '2.0', 'fsp': '0.70', 'res': '0.3'}, 'F': {'save': True}}
     for n in ('12', '14'):
         d['config']['cars'][n].update(lap=493.5, fpl=15.7, tank=108.9, res=0.3, rate=1.85, tt=5, loss=50, own={'fpl': time.time()})
     d['config']['planner'] = {'12': prof}; put(K, d); A = await show(b, f'?view=plan#k={K}')
     r = await A.evaluate("""d=>{const f=(sf,fpl)=>{const X=JSON.parse(JSON.stringify(d)),q=((X.config.plan=X.config.plan||{}).cars=X.config.plan.cars||{});q['12']={...(q['12']||{}),sf};X.config.cars['12'].own.fpl=1;if(fpl)Object.values(X.laps?.['12']||{}).forEach(l=>{if(l)l.fuel=fpl});const L=SorsaPlan.make(()=>X),o=L.reoptPlan('12'),t=L.fuelTarget('12');return[o.sf,o.stints.slice(7).join('+'),t&&t.t0,t&&t.lift,t&&t.cur]};return[f(null),f(15.1)]}""", d)
-    check(r[0][0] and 14.8 < r[0][0] < 15.5 and r[1][0] == 15.1, 'J9: Laske loppu uudelleen antaa nostelutavoitteen ja pitää vanhan', str(r))
-    await A.click('[data-reopt="12"]'); await A.wait_for_timeout(300); await A.click('[data-reopt="12"]'); await A.wait_for_timeout(1500); q = cfg_of(K)['plan']['cars']['12']; t = await A.inner_text('#plans'); check(q.get('sf') and 'nostelutavoite' in t, 'J9: tavoite näkyy stint planissa', str(q.get('sf')))
+    check(r[0][0] and 15.3 < r[0][0] < 15.5 and r[1][0] == r[0][0], 'J9: Laske loppu uudelleen antaa pakollisen säästön tavoitteen', str(r))
+    await A.click('[data-reopt="12"]'); await A.wait_for_timeout(300); await A.click('[data-reopt="12"]'); await A.wait_for_timeout(1500); q = cfg_of(K)['plan']['cars']['12']; t = await A.inner_text('#plans'); check(q.get('sf') and 'Säästötavoite 15,4' in t, 'J9: tavoite näkyy stint planissa', str(q.get('sf')))
     await A.context.close(); D = await show(b, f'driver/?auto=12#k={K}', 1200, 800); f = await D.evaluate("()=>{const x=DPL.fuelTarget('12');return x&&[x.lift,x.t0,x.cur]}"); t = await D.inner_text('#main')
-    check(f and (not f[0] or 'nostelu' in t.lower()), 'J9: Driver näyttää nostelutavoitteen', f'{f} {t[:300]}'); check(not D.errs, 'J9: ei JS-virheitä (Driver)', '; '.join(D.errs[:2])); await D.context.close()
+    check(f and (not f[0] or 'tavoite' in t.lower()) and 'raja' in t.lower(), 'J9: Driver näyttää rajan ja tavoitteen', f'{f} {t[:300]}'); check(not D.errs, 'J9: ei JS-virheitä (Driver)', '; '.join(D.errs[:2])); await D.context.close()
 
 
 async def j10(b):
     # 3.37 nostelulista: laskenta tunnetulla autolla ja radalla, .ibt:n luku, lista Coachissa
     A = await show(b, 'coach/', 1300, 1000); await A.evaluate("()=>document.getElementById('ta').click()"); await A.wait_for_timeout(700)
     r = await A.evaluate("""async()=>{const P=210,D=5e-4,H=10,t=[],v=[],th=[],br=[];let x=30,T=0;for(let i=0;i<1200;i++){const k=i%200,b=k>=175,a=b?-13:P/x-0.2-D*x*x;t.push(T);v.push(x*3.6);th.push(b?0:100);br.push(b?90:0);const n=Math.sqrt(Math.max(900,x*x+2*a*H));T+=2*H/(x+n);x=n}
-      const tr={dm:10,t,v,th,br,lt:T},A=SorsaLift.analyze(tr,{fpl:5}),z=A.zones,tau=.5,V=v[174]/3.6,dd=P/V+0.4,m=tau*V,c=z[0].c,i=c.findIndex(q=>q.m>=m),w=(m-c[i-1].m)/(c[i].m-c[i-1].m),s=c[i-1].s+w*(c[i].s-c[i-1].s),ref=.5*dd*tau*tau*(1+dd/(13-dd))/V;
+      const tr={dm:10,t,v,th,br,lt:T},A=SorsaLift.analyze(tr,{fpl:5}),z=A.zones,tau=.5,V=v[174]/3.6,dd=P/V+45/V,m=tau*V,c=z[0].c,i=c.findIndex(q=>q.m>=m),w=(m-c[i-1].m)/(c[i].m-c[i-1].m),s=c[i-1].s+w*(c[i].s-c[i-1].s),ref=.5*dd*tau*tau*(1+dd/(13-dd))/V;
       const p=[.05,.1,.2,.4].map(q=>SorsaLift.pick(A,q)),few=SorsaLift.pick(A,.2,2);
       /* sama kierros .ibt-tiedostona 60 Hz, kaksi kokonaista kierrosta */
       const Vv=[['SessionTime',5],['LapDistPct',4],['Speed',4],['Throttle',4],['Brake',4],['FuelLevel',4],['OnPitRoad',1],['IsOnTrack',1]],SZ={1:1,4:4,5:8};let off=0;const vars=Vv.map(([n,y])=>{const o=off;off+=SZ[y];return{n,y,o}}),R=[],len=12000;let st=0,j=0;
@@ -515,12 +516,31 @@ async def j10(b):
     check(r['n'] == 6 and r['ok'] and abs(r['P'] - 210) < 15 and abs(r['s'] / r['ref'] - 1) < 0.25, 'J10: noston hinta vastaa käsin laskettua', str(r)[:400])
     c = r['cost']; check(c[0] < c[1] < c[2] < c[3] and c[2] / max(c[1], 1e-9) > 2.5 and all(abs(x - y) < 0.002 for x, y in zip(r['l'], (.05, .1, .2, .4))) and r['few'][0] == 2 and r['few'][1] > c[2], 'J10: hinta kasvaa kiihtyvästi, ja harvempi jarrutus maksaa enemmän', str(r)[:400])
     await A.wait_for_timeout(1500); t = await A.inner_text('#liftsum'); o = await A.evaluate("()=>[document.getElementById('liftSrc').value,document.querySelectorAll('#lifttab tbody tr').length]")
-    check('Säästää 0,15 l/krs' in t and o[0].startswith('ibt|') and o[1] == 6, 'J10: .ibt-tiedosto listaksi', f'{t} {o}')
-    y = await A.inner_text('#lifttab tfoot'); check('Yhteensä' in y and '0,150 l' in y and ' m' in y, 'J10: yhteensä-rivi', y)
+    check('Säästää 0,10 l/krs' in t and o[0].startswith('ibt|') and o[1] == 6, 'J10: .ibt-tiedosto listaksi', f'{t} {o}')
+    y = await A.inner_text('#lifttab tfoot'); check('Yhteensä' in y and '0,100 l' in y and ' m' in y, 'J10: yhteensä-rivi', y)
     await A.select_option('#liftSrc', index=2); await A.click("[data-lm='5']"); await A.click("[data-lp='0.04']"); t = await A.inner_text('#lifttab'); n = await A.evaluate("()=>[document.querySelectorAll('#lifttab tbody tr').length,document.getElementById('liftCopy').dataset.fbcopy]")
     check(1 <= n[0] <= 5 and 'T' in t and 'aiemmin' in n[1], 'J10: lista telemetriakierroksesta, enintään 5 jarrutusta', str(n)); check(not A.errs, 'J10: ei JS-virheitä', '; '.join(A.errs[:2])); await A.context.close()
 
 
-OSAT = {'nakyvyys': nakyvyys, 'j1': j1, 'j2': j2, 'j3': j3, 'j4': j4, 'j5': j5, 'j6': j6, 'j7': j7, 'j8': j8, 'j9': j9, 'j10': j10}
+async def j11(b):
+    # 3.38: säästöstintin jälkeen tankataan tarpeeksi, hälytys suunnitellulla kierroksella, viimeinen tankkaus oikealle pituudelle, pitin tarkistus litran tarkkuudella
+    K = 'tk-j11-a1b2c3d4e5'; d = rt24.rt24(6.3); d['config']['cars']['12'].update(lap=493.5, fpl=15.7, tank=108.9, res=0.3, rate=1.85, tt=5, loss=50); put(K, d); A = await show(b, f'?view=plan#k={K}')
+    r = await A.evaluate("""d=>{const t=493.5,mk=(o)=>{const X=JSON.parse(JSON.stringify(d)),laps=o.laps;X.config.plan={cars:{'12':{stints:o.st,tyres:o.st.map(()=>true),sf:o.sf||null}}};X.config.planner={'12':{v:{clp:'0.95',cl2p:'2.3',sfp:'0.5',fsp:'0.7',res:'0.3'},F:{save:true}}};if(o.own)X.config.cars['12'].own={fpl:1};X.pits['12']={};(o.past||[]).reduce((a,n)=>{X.pits['12']['l'+(a+n)]={lap:a+n,stintStart:a,stintLaps:n};return a+n},0);X.stops={};X.drivers={};X.laps['12']={};for(let i=1;i<=laps;i++)X.laps['12']['l'+i]={t,ok:true,fuel:o.use,...(o.wet?{wet:true}:{})};
+        Object.assign(X.cars['12'],{ts:Sorsa.now(),laps,fuel:o.fuel,stint:o.stint,pct:0.01,fuelEst:null,onPit:false,fpl:o.use,nFpl:9,svF:o.svF??0,svB:31,avg3:t});X.session.remain=(o.rem??170-laps)*t;X.session.ts=Sorsa.now();const L=SorsaPlan.make(()=>X),n=L.nextPit('12'),f=L.fuelTarget('12'),R=L.buildPlan('12').rows.filter(x=>!x.past);return{need:n&&n.need,to:n&&n.nextTo-n.lap,lap:n&&n.lap,call:L.fuelCall('12'),raw:Sorsa.planCall(X,'12',X.cars['12'],o.use),ft:f&&{t0:f.t0,aim:f.aim,st:f.state,must:f.must,cur:f.cur},chk:(L.pitCheck('12')?.W||[]).filter(w=>w.k==='fuel').length,rows:R.map(x=>[x.laps,x.need]),msg:L.valueMsgs().length,sf:L.reoptPlan('12')?.sf}};
+        const S8=[8,...Array(22).fill(7)],S7=Array(24).fill(7),F=108.9;return{
+          kova:mk({st:S8,laps:6,stint:6,use:13.58,fuel:F-6*13.58}),tav:mk({st:S7,sf:15.44,laps:3,stint:3,use:15.44,fuel:F-3*15.44}),yli:mk({st:S7,sf:15.44,laps:3,stint:3,use:15.7,fuel:F-3*15.7}),
+          loppu:mk({st:Array(27).fill(6),laps:156,stint:0,past:Array(26).fill(6),use:15.7,fuel:94.5,rem:13}),oma:mk({st:S7,sf:15.44,laps:3,stint:3,use:15.44,fuel:F-3*15.44,own:1}),marka:mk({st:S7,sf:15.44,laps:3,stint:3,use:13.2,fuel:F-3*13.2,wet:1}),kevyt:mk({st:S7,laps:4,stint:4,use:14.2,fuel:F-4*14.2}),
+          v4:mk({st:Array(28).fill(6),laps:5,stint:5,use:15.7,fuel:15.9,svF:90}),v0:mk({st:Array(28).fill(6),laps:5,stint:5,use:15.7,fuel:15.9,svF:95})}}""", d)
+    k = r['kova']; check(k['to'] == 7 and k['need'] > 108.5 and k['call'] == 2 and k['lap'] == 8 and k['ft']['must'], 'J11: kovan säästöstintin jälkeen tankki täyteen, hälytys vasta pittikierroksella', str(k))
+    t = r['tav']; check(t['need'] > 108.2 and t['call'] == 4 and t['raw'] == 4 and t['ft']['st'] == 'ok', 'J11: tavoitteessa ajava kuski', str(t)); check(t['msg'] == 0 and 15.4 < t['sf'] < 15.5, 'J11: säästö ei muuta tankillisen pituutta eikä laske kahteen kertaan', str(t))
+    y = r['yli']; check(y['ft']['st'] == 'must' and y['ft']['must'], 'J11: rajan yli = säästä', str(y)); o = r['oma']; check(abs(o['ft']['cur'] - 15.44) < 0.01, 'J11: tavoitetta verrataan mitattuun, vaikka oma arvo on käytössä', str(o))
+    L = r['loppu']['rows']; check(any(len(x) > 1 for x in L) and all(L[i][1] is None or L[i][1] >= min(108.9, L[i + 1][0] * 15.7 + 0.3) - 0.1 for i in range(len(L) - 1)) and L[-1][0] == 7, 'J11: viimeinen tankkaus riittää todelliselle stintille', str(L))
+    check(r['marka']['need'] < 96 and r['kevyt']['need'] < 101, 'J11: märkä rata ja auton oma pieni kulutus sellaisenaan', str([r['marka']['need'], r['kevyt']['need']])); check(r['v4']['chk'] == 1 and r['v0']['chk'] == 0, 'J11: 4 litran vaje varoittaa', str([r['v4'], r['v0']])[:500]); check(not A.errs, 'J11: ei JS-virheitä', '; '.join(A.errs[:2])); await A.context.close()
+    # nostelulista ennen ensimmäistä kierrosta, taktiikan tavoite .ibt:lle
+    K = 'tk-j11b-a1b2c3d4e5'; c = rt24.rt24(0.1)['config']; c['cars']['12'].update(fpl=15.7); c['plan'] = {'cars': {'12': {'stints': [7] * 24, 'sf': 15.44}}}; put(K, {'config': {**c, 'name': 'J11'}}); A = await show(b, f'coach/#v=ana&k={K}', 1300, 900)
+    v = await A.evaluate("()=>[document.getElementById('liftIbt').offsetParent!==null,[...document.querySelectorAll('#vana>section')].filter(e=>e.offsetParent).map(e=>e.id)]"); check(v[0] and v[1] == ['telsec'], 'J11: .ibt-nappi näkyy ennen ensimmäistä kierrosta', str(v)); check(not A.errs, 'J11: ei JS-virheitä (Coach)', '; '.join(A.errs[:2])); await A.context.close()
+
+
+OSAT = {'nakyvyys': nakyvyys, 'j1': j1, 'j2': j2, 'j3': j3, 'j4': j4, 'j5': j5, 'j6': j6, 'j7': j7, 'j8': j8, 'j9': j9, 'j10': j10, 'j11': j11}
 if __name__ == '__main__':
     asyncio.run(main())
