@@ -1,5 +1,13 @@
 // iRacing .ibt parser: reads only the channels needed for lap / fuel analysis.
 // readRange(start, length) -> Promise<ArrayBuffer>
+// Text bytes read as Latin-1 -> real text. iRacing files use Windows-1252, but UTF-8 is accepted too.
+// Works run by run on the non-ASCII bytes and leaves already correct text alone, so it can be repeated.
+function fixText(s) {
+  return typeof s !== 'string' ? s : s.replace(/[\x80-\xff]+/g, r => {
+    const b = Uint8Array.from(r, c => c.charCodeAt(0));
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) { return new TextDecoder('windows-1252').decode(b); }
+  });
+}
 async function parseIbt(readRange, fileSize, fileName, onProgress) {
   const hb = new DataView(await readRange(0, 144));
   const tickRate = hb.getInt32(8, true) || 60;
@@ -21,7 +29,7 @@ async function parseIbt(readRange, fileSize, fileName, onProgress) {
   }
   const siBuf = new Uint8Array(await readRange(siOff, siLen));
   let si = ''; for (let i = 0; i < siBuf.length; i++) { if (!siBuf[i]) break; si += String.fromCharCode(siBuf[i]); }
-  const meta = parseSessionInfo(si);
+  const meta = parseSessionInfo(fixText(si));
 
   for (const need of ['SessionTime', 'LapDistPct']) if (!vars[need]) throw new Error('Kanava puuttuu: ' + need);
   let n = Math.floor((fileSize - bufOff) / bufLen);
@@ -127,4 +135,4 @@ function parseSessionInfo(si) {
     timeOfDay: g(/TimeOfDay:[ \t]*(.*)/), simDate: g(/\n[ \t]*Date:[ \t]*(.*)/), weather: g(/TrackWeatherType:[ \t]*(.*)/), skies: g(/TrackSkies:[ \t]*(.*)/)
   };
 }
-if (typeof module !== 'undefined') module.exports = { parseIbt, parseSessionInfo };
+if (typeof module !== 'undefined') module.exports = { parseIbt, parseSessionInfo, fixText };

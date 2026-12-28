@@ -8,16 +8,18 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
+/* Overpassin ·-merkki syö perässään olevan välin: otetaan se laitteen omasta fontista */
+@font-face{font-family:Dot;src:local('Arial'),local('Helvetica'),local('Roboto'),local('Liberation Sans');unicode-range:U+B7}
 :root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--panel:light-dark(#ffffff,#132a35);--sea:light-dark(#bfe3ee,#173847);--ink:light-dark(#13242e,#e8f1f4);--mut:light-dark(#4d5f69,#9fb4bd);--line:light-dark(#d9ddd0,#24414f);--brown:light-dark(#a8551b,#e39a62);--acc:light-dark(#d6127e,#ff5fae);--blue:light-dark(#1f6fd1,#6aa8ff);--orange:light-dark(#e8820c,#ffad4d);--gray:light-dark(#6b7680,#a9b6bf)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Dot,Overpass,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-weight:800;line-height:1.08;margin:0 0 .4em}h2{font-size:clamp(24px,3.4vw,34px)}h3{font-size:19px}
 .w{max-width:1240px;margin:0 auto;padding:0 18px}section{padding:34px 0}
 .mut{color:var(--mut)}.small{font-size:14px}
-button,.btn{font:600 15px Overpass,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button,.btn{font:600 15px Dot,Overpass,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
 button.pri{background:var(--ink);color:var(--bg)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-input,select,textarea{font:16px Overpass,sans-serif;color:var(--ink);background:var(--panel);border:1.5px solid var(--line);border-radius:8px;min-height:44px;padding:6px 10px}
+input,select,textarea{font:16px Dot,Overpass,sans-serif;color:var(--ink);background:var(--panel);border:1.5px solid var(--line);border-radius:8px;min-height:44px;padding:6px 10px}
 table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mut);font-weight:600}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -57,7 +59,7 @@ nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}nav a{color:var(--i
 .card .big{font-size:40px;font-weight:800;line-height:1;margin:6px 0;font-variant-numeric:tabular-nums}
 .card .v{font-weight:600;color:var(--brown)}.card.base{background:var(--sea)}
 .opts{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:end;margin:6px 0 18px}.opts label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
-.chart{width:100%;display:block}.chart text{fill:var(--ink);font:13px Overpass,sans-serif}
+.chart{width:100%;display:block}.chart text{fill:var(--ink);font:13px Dot,Overpass,sans-serif}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px}@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section id="tulokset"><div class="w">
@@ -246,6 +248,7 @@ async function unshare(id) {
   delete state.tok[id]; save(); await loadShared();
 }
 function prep(s) {
+  for (const k of ['driver', 'team', 'car', 'track']) s[k] = fixText(s[k]); // aiemmin väärin luetut nimet
   const b = bopOf(s.car);
   s.tankEff = s.maxL && b ? +(s.maxL * b[4] / 100).toFixed(1) : s.tankL;
   const l0 = s.laps.find(l => !l.pit && l.f0 != null);
@@ -320,7 +323,7 @@ function render() {
 
   $('cards').innerHTML = A.rows.map(r => r.isBase ?
     `<div class="card base"><div class="small mut">Vertailuauto</div><h3>${esc(r.car)}</h3><div class="big">${lt(r.rawMedian)}</div><div class="small">mediaanikierros · ${r.laps} kierrosta · ${r.drivers.length} kuskia</div><div class="small" style="margin-top:6px">Paras hotlap ${lt(r.hot)}</div></div>` :
-    `<div class="card"><div class="small mut">${esc(r.car)}</div><div class="big">${r.delta == null ? '–' : sg(r.delta, 1) + ' s'}</div><div class="small mut">kuljettajatasoitettu ero / kierros${r.ci != null ? `, 95 %: ${sg(r.delta - r.ci, 1)} … ${sg(r.delta + r.ci, 1)} s` : ''}${r.per24h != null ? `<br>24 h:ssa ≈ ${sg(r.per24h, 1)} min` : ''}</div><div class="v" style="margin-top:8px">${esc(r.verdict)}</div><div class="small mut">${r.pairs.length} yhteistä kuskia vertailuauton kanssa${r.pairs.length ? ': ' + r.pairs.map(p => esc(p.d.split(' ')[0]) + ' ' + sg(p.delta, 1)).join(', ') : ''}</div><div class="small" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px"><b>Hotlap ${r.hotDelta == null ? '–' : sg(r.hotDelta, 1) + ' s'}${r.hotCi != null ? ' ±' + nf(r.hotCi, 1) : ''}</b>${r.hotVerdict ? ' · ' + esc(r.hotVerdict) : ''} <span class="mut">· ${r.hotPairs.length} yhteistä kuskia · paras ${lt(r.hot)}</span></div></div>`).join('');
+    `<div class="card"><div class="small mut">${esc(r.car)}</div><div class="big">${r.delta == null ? '–' : sg(r.delta, 1) + ' s'}</div><div class="small mut">kuljettajatasoitettu ero / kierros${r.ci != null ? `, 95 %: ${sg(r.delta - r.ci, 1)} … ${sg(r.delta + r.ci, 1)} s` : ''}${r.per24h != null ? `<br>24 h:ssa ≈ ${sg(r.per24h, 1)} min` : ''}</div><div class="v" style="margin-top:8px">${esc(r.verdict)}</div><div class="small mut">${r.pairs.length} yhteistä kuskia vertailuauton kanssa${r.pairs.length ? ': ' + r.pairs.map(p => esc(p.d.split(' ')[0]) + ' ' + sg(p.delta, 1)).join(', ') : ''}</div><div class="small" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px"><b>Hotlap ${r.hotDelta == null ? '–' : sg(r.hotDelta, 1) + ' s'}${r.hotCi != null ? ' ±' + nf(r.hotCi, 1) : ''}</b>${r.hotVerdict ? ' · ' + esc(r.hotVerdict) : ''} <span class="mut">· ${r.hotPairs.length} yhteistä kuskia · paras ${lt(r.hot)}</span></div></div>`).join('');
 
   $('sum').innerHTML = '<thead><tr><th>Auto</th><th class="n">Ero s/kier.</th><th class="n">±95 %</th><th>Tulos</th><th class="n">Hotlap-ero</th><th class="n">Paras hotlap</th><th class="n">Mediaani</th><th class="n">Paras</th><th class="n">Hajonta s</th><th class="n">Kulutus l/kier.</th><th class="n">Kierrosta/tankki</th><th class="n">Muutos stintissä s/kier.</th><th class="n">Kierroksia</th><th>Kuskit</th></tr></thead><tbody>' +
     A.rows.map(r => `<tr><td><b>${esc(short(r.car))}</b></td><td class="n">${r.isBase ? 'vertailu' : sg(r.delta, 2)}</td><td class="n">${r.isBase || r.ci == null ? '' : nf(r.ci, 2)}</td><td class="small">${r.isBase ? '' : esc(r.verdict)}</td><td class="n">${r.isBase ? 'vertailu' : sg(r.hotDelta, 2) + (r.hotCi != null ? ' ±' + nf(r.hotCi, 1) : '')}</td><td class="n">${lt(r.hot)}</td><td class="n">${lt(r.rawMedian)}</td><td class="n">${lt(r.best)}</td><td class="n">${nf(r.sd, 2)}</td><td class="n">${nf(r.fuel, 2)}</td><td class="n">${nf(r.tankLaps, 1)}</td><td class="n">${sg(r.deg, 2)}</td><td class="n">${r.laps}</td><td class="small">${r.drivers.map(d => esc(d)).join(', ')}</td></tr>`).join('') + '</tbody>';

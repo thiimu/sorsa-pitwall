@@ -248,6 +248,7 @@ console.log(JSON.stringify({ok,l:n(0),r:n(1),ms:r.ms}))"""
         check(not e, "Autovertailu: .ibt-lataus", "; ".join(e))
         check(await pg.evaluate("()=>/2 stinttiä/.test(document.getElementById('sub').textContent)"), "Autovertailu: .ibt jäsentyy")
         check(await pg.evaluate("()=>/1 hotlap-ajoa/.test(document.getElementById('sub').textContent)"), "Autovertailu: hotlap tunnistuu pienestä tankista")
+        check(await pg.evaluate("()=>{const t=document.getElementById('files').innerText;return (t.match(/Jörn Åkerlund/g)||[]).length===2&&/Huracán/.test(t)&&!/Ã/.test(t)}"), "Autovertailu: ääkköset oikein (Windows-1252 ja UTF-8)")
         check(await pg.evaluate("()=>/1 ajoa pois/.test(document.getElementById('sub').textContent)"), "Autovertailu: väärällä kelillä ajettu jää pois")
         await pg.evaluate("()=>[...document.querySelectorAll('[data-on]')].find(x=>!x.checked).click()")
         check(await pg.evaluate("()=>/3 stinttiä/.test(document.getElementById('sub').textContent)"), "Autovertailu: ruksi ottaa pois jätetyn ajon mukaan")

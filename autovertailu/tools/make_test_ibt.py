@@ -1,5 +1,5 @@
 import struct, sys, math, random
-def make(path, driver, car, base, laps=9, tick=60, pw=0.0, wt=0.0, fp=0.98, tod='3:00 pm', noise=1.2, fuel0=110.0, burn=15.5, event='Test'):
+def make(path, driver, car, base, laps=9, tick=60, pw=0.0, wt=0.0, fp=0.98, tod='3:00 pm', noise=1.2, fuel0=110.0, burn=15.5, event='Test', enc='latin1'):
     vars_=[('SessionTime',5),('LapDistPct',4),('FuelLevel',4),('OnPitRoad',1),('IsOnTrack',1),('LapLastLapTime',4),('PlayerCarMyIncidentCount',2),('TrackTempCrew',4)]
     sizes={1:1,2:4,4:4,5:8}; off=0; vh=b''
     for nm,tp in vars_:
@@ -45,7 +45,7 @@ DriverInfo:
    UserName: Other
    CarScreenName: X
 SplitTimeInfo:
-""".encode('latin1')
+""".encode(enc)
     vhoff=144; sioff=vhoff+len(vh); bufoff=sioff+len(si)
     recs=[]; t=100.0; fuel=fuel0; llt=-1; inc=0; random.seed(hash(driver+car)%1000)
     # out lap from pit (pit flag first 5s), then laps
