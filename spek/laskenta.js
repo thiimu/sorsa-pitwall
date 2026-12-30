@@ -23,7 +23,7 @@
           day: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
       }
     }
-    return { laps: L, ok: known }
+    return { laps: L, ok: known, ses, cars: Object.values(cars) }
   }
   /* sama kierros kahdesta lokista (kaksi Bridgeä tai sama tiedosto kahdesti) lasketaan kerran */
   function merge(lists) {

@@ -15,7 +15,7 @@ const save = (n, text) => idb('files', 'readwrite', s => s.put(text, n));
 
 /* ---------- lukeminen ---------- */
 const say = t => { $('err').textContent = t || '' };
-function put(name, text) { const p = Q.parse(text); if (!p.ok) return false; files[name] = { laps: p.laps, size: text.length }; return true }
+function put(name, text) { const p = Q.parse(text); if (!p.ok) return false; files[name] = { laps: p.laps, size: text.length, ses: p.ses, cars: p.cars }; return true }
 async function add(list) {
   const bad = []; if (isDemo) { files = {}; isDemo = false }
   for (const x of list) { const text = await x.text(); if (put(x.name, text)) { if (await save(x.name, text) === null) say('Tiedostoa ei voitu tallentaa selaimeen. Data näkyy nyt, mutta häviää, kun suljet sivun.') } else bad.push(x.name) }
@@ -59,7 +59,10 @@ function fill() {
   const A = [...M.map(([k]) => ['m:' + k, k, 'Mallit']), ...K], own = $('own').value || pref('own'), cmp = $('cmp').value || pref('cmp');
   opts($('own'), A, own); opts($('cmp'), A, cmp); if ($('cmp').value === $('own').value && M.length > 1 && !A.some(a => a[0] === cmp)) $('cmp').value = 'm:' + M.find(m => 'm:' + m[0] !== $('own').value)[0]
 }
-function status() { const L = laps.length ? laps[laps.length - 1] : null; $('stat').textContent = isDemo ? '' : [dir ? `Seurataan kansiota ${dir.name}` : '', L ? `viimeisin kierros ${dd(L.day).replace(/\d{4}$/, '')} klo ${hm(L._t)}` : dir ? 'ei vielä kierroksia' : ''].filter(Boolean).join(' · ') }
+function waiting() {   // loki on auki, mutta yhtään täyttä kierrosta ei vielä ole
+  const x = Object.values(files).filter(x => x.ses).sort((a, b) => b.ses._t - a.ses._t)[0], el = $('wait'); el.hidden = !x || laps.length > 0; if (el.hidden) return;
+  el.innerHTML = `<b>Bridge lukee sessiota: ${esc([x.ses.track, x.ses.type].filter(Boolean).join(', '))}.</b> ${x.cars.length ? `Autoja ${x.cars.length}: ${x.cars.map(c => `#${esc(c.num)} ${esc(c.cs || c.car)}`).join(', ')}.` : 'Autoja ei vielä näy.'} Ensimmäiset tulokset tulevat, kun joku on ajanut pitistä lähdön jälkeen yhden täyden kierroksen maaliviivalta maaliviivalle.` }
+function status() { waiting(); const L = laps.length ? laps[laps.length - 1] : null; $('stat').textContent = isDemo ? '' : [dir ? `Seurataan kansiota ${dir.name}` : '', L ? `viimeisin kierros ${dd(L.day).replace(/\d{4}$/, '')} klo ${hm(L._t)}` : dir ? 'ei vielä kierroksia' : ''].filter(Boolean).join(' · ') }
 
 /* ---------- näkymä ---------- */
 function draw() {
