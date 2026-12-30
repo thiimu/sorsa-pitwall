@@ -300,6 +300,11 @@ console.log(JSON.stringify({ok,l:n(0),r:n(1),ms:r.ms}))"""
                        + [{"ev": "lap", "_t": 1798740100 + 90 * k, "sn": 0, "num": "7", "lt": 90 + k / 9, "s": None, "pit": False, "d": "K", "n": k, "sl": k, "m": [2.25] * 40} for k in range(1, 7)]) + '\n{"ev":"lap","_t'
         await pg.set_input_files('#fi', {"name": "a_laps.jsonl", "mimeType": "text/plain", "buffer": js.encode()}); await pg.wait_for_timeout(800)
         check(not errs and not out and await pg.locator('#xss').count() == 0 and await pg.locator('#tt tbody tr').count() == 1 and "1:30,111" in await pg.inner_text('#sd'), "Spekkaus: oma loki (tuntematon rata, kesken oleva rivi), nimet tekstinä, ei liikennettä ulos", f"{errs} {out}")
+        # toinen malli mukaan samaan lokiin: vertailukohde vaihtuu itse; alle 3 kuskia ei ole koskaan varma
+        two = js.rsplit("\n", 1)[0] + "\n" + "\n".join(json.dumps(x) for x in [{"ev": "car", "num": "8", "car": "Toinen", "team": "T", "d": "M", "ir": 1}] + [{"ev": "lap", "_t": 1798740900 + 90 * k, "sn": 0, "num": "8", "lt": 80 + k / 9, "s": None, "pit": False, "d": "M", "n": k, "sl": k, "m": [2.0] * 40} for k in range(1, 7)])
+        h0 = await pg.inner_text('#h'); await pg.set_input_files('#fi', {"name": "a_laps.jsonl", "mimeType": "text/plain", "buffer": two.encode()}); await pg.wait_for_timeout(600)
+        h1 = await pg.inner_text('#h')
+        check(not errs and "1 auto ajanut" in h0 and "Toinen" in h1 and "liian vähän kuskeja" in h1 and await pg.locator('#rt tbody tr').count() == 2, "Spekkaus: uusi malli tulee vertailuun itse, kilpailijataulukko", f"{h0} | {h1} {errs}")
         links = [f for f in _gl.glob(os.path.join(ROOT, "**", "*.html"), recursive=True) if os.sep + "spek" + os.sep not in f and _re.search(r"spek/|[Ss]pekka", open(f, encoding="utf-8").read())]
         check(not links, "Spekkaus: ei linkkiä Sorsan sivuilla", str(links))
         await pg.close()

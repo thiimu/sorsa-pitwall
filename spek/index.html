@@ -8,7 +8,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
 main{max-width:1080px;margin:auto;padding:20px 16px 48px}
 h1,h2,b.n{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.1}
-h1{font-size:clamp(28px,5vw,42px);margin:14px 0 12px;max-width:22ch;text-wrap:balance}h2{font-size:23px;margin:36px 0 4px}
+h1{font-size:clamp(28px,5vw,42px);margin:14px 0 12px;max-width:34ch;text-wrap:balance}h2{font-size:23px;margin:36px 0 4px}
 p{margin:0 0 12px;max-width:68ch}.m{color:var(--mut);font-size:14px}
 .demo{display:inline-block;background:var(--ink);color:var(--bg);font-weight:600;font-size:14px;padding:3px 10px;border-radius:4px}
 .ctl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}.ctl label{flex:1 1 150px;max-width:260px;font-size:14px;color:var(--mut)}
@@ -38,45 +38,52 @@ ol{padding-left:22px;margin:0 0 14px;max-width:68ch}li{margin:0 0 8px}code{font-
 details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;font-weight:600;min-height:28px}details[open] summary{margin-bottom:10px}
 .un{opacity:.45}.bar{grid-template-columns:84px minmax(0,1fr) 76px}.bar .r{white-space:nowrap}.fl{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0;overflow-wrap:anywhere}
 .chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}.chk input{width:20px;height:20px;accent-color:var(--ink)}
-#tt tbody tr{cursor:pointer}#tt tbody tr.on td:nth-child(2){text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
-#tt td:nth-child(2),#tt th:nth-child(2),#tt td:nth-child(3),#tt th:nth-child(3),#ct td:nth-child(2),#ct th:nth-child(2){text-align:left}
-#sdw{max-height:440px;overflow:auto}#sd thead th{position:sticky;top:0;background:var(--bg)}#sd td:nth-child(2),#sd th:nth-child(2),#sd td:nth-child(3),#sd th:nth-child(3),#sd td:nth-child(4),#sd th:nth-child(4){text-align:left}#sd tbody tr[data-s=a] td:nth-child(2){color:var(--a);font-weight:600}#sd tbody tr[data-s=b] td:nth-child(2){color:var(--b);font-weight:600}
+#tt tbody tr,#rt tbody tr{cursor:pointer}#tt tbody tr.on td:nth-child(2){text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+#rt td:nth-child(2),#rt th:nth-child(2),#rt td:nth-child(3),#rt th:nth-child(3),#tt td:nth-child(2),#tt th:nth-child(2),#tt td:nth-child(3),#tt th:nth-child(3),#ct td:nth-child(2),#ct th:nth-child(2){text-align:left}
+#sdw{max-height:462px;overflow:auto}#sd thead th{position:sticky;top:0;background:var(--bg)}#sd td:nth-child(2),#sd th:nth-child(2),#sd td:nth-child(3),#sd th:nth-child(3),#sd td:nth-child(4),#sd th:nth-child(4){text-align:left}#sd tbody tr[data-s=a] td:nth-child(2){color:var(--a);font-weight:600}#sd tbody tr[data-s=b] td:nth-child(2){color:var(--b);font-weight:600}
+#sdTop:not(:empty){margin-bottom:32px}.mo{display:none}.kp{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.bar{grid-template-columns:104px minmax(0,1fr) 88px!important}.bar span:first-child{white-space:nowrap}
+@media(max-width:600px){.kp{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}.kp div:last-child:nth-child(odd){grid-column:1/-1}.bar{gap:6px;font-size:14px}
+.c4{display:none}.mo{display:block;font-size:12px;color:var(--mut);font-weight:400}#sd td:nth-child(3){white-space:normal;min-width:92px;line-height:1.25}#rt td:nth-child(2){white-space:normal;min-width:92px;line-height:1.25}#sd th,#sd td,#rt th,#rt td{padding-right:8px;font-size:13px}#sd th{font-size:12px}}
 #err{color:var(--a);font-weight:600}#pr{height:220px}#topbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;font-size:14px;color:var(--mut)}
 </style></head><body><main>
-<div id="topbar"><span><span class="demo" id="demo" hidden>Esimerkkidata, keksitty</span> <span id="stat" role="status"></span></span></div>
+<div id="topbar"><span><span class="demo" id="demo" hidden>Esimerkkidata, keksitty</span> <span id="stat" role="status"></span></span><button class="btn" id="cont" data-do="dir" hidden>Jatka lokit-kansion seurantaa</button></div>
 <p id="err" role="alert"></p>
 
 <section id="start">
 <h1>Spekkaa muiden autoja</h1>
 <p id="wait" role="status" hidden></p>
-<div id="drop"><p>Avaa Bridgen <code>lokit</code>-kansio, niin sivu päivittyy itsestään treenin aikana. Voit myös raahata tähän <code>…_laps.jsonl</code>-tiedostoja.</p>
-<div class="row"><button class="btn main" data-do="dir">Seuraa lokit-kansiota</button><button class="btn" data-do="file">Valitse tiedostot</button><button class="btn" data-do="demo">Kokeile esimerkkidatalla</button></div>
+<div id="drop"><p id="lead">Avaa Bridgen <code>lokit</code>-kansio, niin sivu päivittyy itsestään treenin aikana. Voit myös raahata tähän <code>…_laps.jsonl</code>-tiedostoja.</p>
+<div class="row"><button class="btn main" id="dir1" data-do="dir">Seuraa lokit-kansiota</button><button class="btn" data-do="file">Valitse tiedostot</button><button class="btn" data-do="demo">Kokeile esimerkkidatalla</button></div>
 <p class="m" id="nodir" hidden>Kansion seuraaminen toimii tietokoneen Chromella ja Edgellä. Tällä selaimella valitse tiedostot.</p>
 <p class="m">Data pysyy tässä selaimessa. Sivu ei lähetä sitä mihinkään.</p></div>
 </section>
 
 <section id="app" hidden>
+<div id="sdTop"></div>
 <h1 id="h" aria-live="polite"></h1>
 <div class="ctl"><label for="own">Oma<select id="own"></select></label><label for="cmp">Vertaa<select id="cmp"></select></label><label for="eve">Ilta<select id="eve"></select></label><label for="cls" id="clsL">Luokka<select id="cls"></select></label><label for="wet" id="wetL">Keli<select id="wet"><option value="k">Kuiva</option><option value="m">Märkä</option></select></label><label for="trk" id="trkL">Rata<select id="trk"></select></label></div>
 <label class="chk"><input type="checkbox" id="fix" checked><span>Vakioi radan lämpö ja iRating</span></label><p class="m" id="fixn"></p>
 <div class="kp" id="kp"></div><p class="m" id="kpn" style="margin-top:8px"></p>
-<h2>Standings</h2><p class="m" id="sdn"></p>
-<div class="scroll" id="sdw" tabindex="0" role="region" aria-label="Standings"><table id="sd"></table></div>
-<h2>Missä aika syntyy</h2><p class="m" id="sn"></p>
+<div id="sdMid"><section id="sdS"><h2>Standings</h2><p class="m" id="sdn"></p>
+<div class="scroll" id="sdw" tabindex="0" role="region" aria-label="Standings"><table id="sd"></table></div></section></div>
+<div id="cmpS"><h2>Missä aika syntyy</h2><p class="m" id="sn"></p>
 <div class="sw" role="group" aria-label="Kartan näkymä"><button id="m0" aria-pressed="true">Aikaero</button><button id="m1" aria-pressed="false">Mutkanopeudet</button></div>
 <div class="key" id="key"></div>
 <div class="two" id="two"><svg id="map" role="img" aria-label="Ratakartta: kumpi on nopeampi missäkin"></svg><div id="se"></div></div>
 <h2>Nopeusero radan matkalla</h2><p class="m" id="prn"></p><svg id="pr" role="img" aria-label="Nopeusero 100 metrin välein"></svg>
-<div id="cS"><h2>Suurimmat erot mutkissa</h2><p class="m">Mutkan alin nopeus (km/h). ~ = ero mahtuu kuskien väliseen vaihteluun.</p>
-<div class="scroll"><table id="ct"></table></div></div>
+<div id="cS"><h2>Suurimmat erot mutkissa</h2><p class="m">Mutkan alin nopeus (km/h). n. = ei varma ero.</p>
+<div class="scroll"><table id="ct"></table></div></div></div>
 <div id="scS"><h2>Suoravauhti ja mutkavauhti</h2><p class="m">Oikealla nopea suoralla, ylhäällä nopea nopeissa mutkissa.</p>
 <svg id="sc" role="img" aria-label="Automallien huippunopeus ja nopeus nopeissa mutkissa"></svg></div>
-<h2>Kaikki mallit</h2><p class="m">Vauhti = mallin kuskien tyypillinen kierros. Mukana kaikki kierrokset paitsi pittikierrokset ja yli 107 % illan mediaanista. ⚠ = alle 20 kierrosta tai alle 3 kuskia: ero voi johtua kuskista.</p>
+<h2>Kaikki mallit</h2><p class="m">Vauhti = mallin kuskien tyypillinen kierros. Mukana kaikki kierrokset paitsi pittikierrokset ja yli 107 % illan mediaanista. ⚠ = alle 20 kierrosta tai alle 3 kuskia: ero voi johtua kuskista. ± = vaihteluväli: jos mallien ero on sitä pienempi, järjestys ei ole varma.</p>
 <div class="scroll"><table id="mt"></table></div>
-<h2>Pitkät ajot</h2><p class="m">Jokaisen auton pisin yhtenäinen ajo (vähintään 4 kierrosta) ajettuina kierrosaikoina, ei vakioitu. Pudotus = kierrosajan trendi ajon alusta loppuun; yksittäinen hidas kierros ei vaikuta siihen. Napauta riviä, niin auto tulee kuvaan tai poistuu siitä.</p>
+<h2>Kilpailijat</h2><p class="m">Autot ajettuina kierrosaikoina, ei vakioitu. Tyypillinen = mediaani. Jos keskiarvo on selvästi hitaampi, auto tekee virheitä tai jää liikenteeseen. Hajonta = keskimmäisen puolikkaan leveys (vähintään 4 kierrosta). Yli 107 % kierrokset on laskettu erikseen. Napauta riviä, niin auto tulee vertailuun.</p>
+<div class="scroll"><table id="rt"></table></div>
+<h2>Pitkät ajot</h2><p class="m">Jokaisen auton pisin yhtenäinen ajo (vähintään 4 kierrosta) ajettuina kierrosaikoina, ei vakioitu. Pudotus = kierrosajan trendi ajon alusta loppuun; yksittäinen hidas kierros ei vaikuta siihen. Siinä näkyvät renkaat, polttoaineen keveneminen ja kuski yhdessä. Napauta riviä, niin auto tulee kuvaan tai poistuu siitä.</p>
 <svg id="st" role="img" aria-label="Kierrosajat stintin aikana, nopein alimpana"></svg>
 <div class="scroll"><table id="tt"></table></div>
-<h2>Data</h2><div class="row"><button class="btn" data-do="dir">Seuraa lokit-kansiota</button><button class="btn" data-do="file">Lisää tiedostoja</button><button class="btn" id="csv">Lataa CSV</button><button class="btn" id="clr">Tyhjennä kaikki</button></div>
+<h2>Data</h2><div class="row"><button class="btn" id="dir2" data-do="dir">Seuraa lokit-kansiota</button><button class="btn" data-do="file">Lisää tiedostoja</button><button class="btn" id="csv">Lataa CSV</button><button class="btn" id="clr">Tyhjennä kaikki</button></div>
 <div id="files"></div>
 </section>
 
@@ -87,7 +94,7 @@ details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;f
 <li>Avaa tämä sivu samalla koneella ja valitse <i>Seuraa lokit-kansiota</i>. Sivu lukee uudet kierrokset 20 sekunnin välein.</li>
 <li><b>Illan jälkeen:</b> sulje Bridge. Data jää tähän selaimeen, joten seuraava ilta tulee vanhan päälle. Toisen koneen lokit voit raahata mukaan; samat kierrokset lasketaan kerran.</li>
 <li><b>Ennen omaa kisaa:</b> liitä kisan linkki takaisin Bridgeen.</li></ol>
-<p><b>Lue tulokset näin.</b> ± on noin 90 %:n vaihteluväli, joka on laskettu mallin kuskien eroista. Himmeä palkki tai ~ tarkoittaa, että ero mahtuu siihen. Huippunopeus on luotettavin luku, koska kuski vaikuttaa siihen vähiten; se lasketaan ilman imua ajetuilta kierroksilta. Muiden autojen polttoainemäärää ja setuppia ei näe.</p></details>
+<p><b>Lue tulokset näin.</b> ± on noin 90 %:n vaihteluväli. Mallien vertailussa se on laskettu kuskien eroista, yksittäisten autojen vertailussa kierrosten eroista. Autojen välinen ero sisältää aina myös kuskien eron. Himmeä palkki tai n. tarkoittaa, että ero mahtuu siihen. Huippunopeus on luotettavin luku, koska kuski vaikuttaa siihen vähiten; se lasketaan ilman imua ajetuilta kierroksilta. Muiden autojen polttoainemäärää ja setuppia ei näe.</p></details>
 <input type="file" id="fi" multiple accept=".jsonl" hidden>
 </main>
 <script src="laskenta.js"></script>
