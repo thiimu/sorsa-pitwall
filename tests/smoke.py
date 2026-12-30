@@ -299,7 +299,7 @@ console.log(JSON.stringify({ok,l:n(0),r:n(1),ms:r.ms}))"""
         js = "\n".join(json.dumps(x) for x in [{"ev": "session", "_t": 1798740000, "sub": 1, "sn": 0, "tid": 9, "tl": 4000, "bounds": None, "mini": 100, "track": "X"}, {"ev": "car", "num": "7", "car": "<i id=xss>", "team": "<i id=xss>", "d": "K", "ir": 1}]
                        + [{"ev": "lap", "_t": 1798740100 + 90 * k, "sn": 0, "num": "7", "lt": 90 + k / 9, "s": None, "pit": False, "d": "K", "n": k, "sl": k, "m": [2.25] * 40} for k in range(1, 7)]) + '\n{"ev":"lap","_t'
         await pg.set_input_files('#fi', {"name": "a_laps.jsonl", "mimeType": "text/plain", "buffer": js.encode()}); await pg.wait_for_timeout(800)
-        check(not errs and not out and await pg.locator('#xss').count() == 0 and await pg.locator('#tt tbody tr').count() == 1, "Spekkaus: oma loki (tuntematon rata, kesken oleva rivi), nimet tekstinä, ei liikennettä ulos", f"{errs} {out}")
+        check(not errs and not out and await pg.locator('#xss').count() == 0 and await pg.locator('#tt tbody tr').count() == 1 and "1:30,111" in await pg.inner_text('#sd'), "Spekkaus: oma loki (tuntematon rata, kesken oleva rivi), nimet tekstinä, ei liikennettä ulos", f"{errs} {out}")
         links = [f for f in _gl.glob(os.path.join(ROOT, "**", "*.html"), recursive=True) if os.sep + "spek" + os.sep not in f and _re.search(r"spek/|[Ss]pekka", open(f, encoding="utf-8").read())]
         check(not links, "Spekkaus: ei linkkiä Sorsan sivuilla", str(links))
         await pg.close()

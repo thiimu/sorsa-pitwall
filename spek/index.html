@@ -40,6 +40,7 @@ details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;f
 .chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}.chk input{width:20px;height:20px;accent-color:var(--ink)}
 #tt tbody tr{cursor:pointer}#tt tbody tr.on td:nth-child(2){text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
 #tt td:nth-child(2),#tt th:nth-child(2),#tt td:nth-child(3),#tt th:nth-child(3),#ct td:nth-child(2),#ct th:nth-child(2){text-align:left}
+#sdw{max-height:440px;overflow:auto}#sd thead th{position:sticky;top:0;background:var(--bg)}#sd td:nth-child(2),#sd th:nth-child(2),#sd td:nth-child(3),#sd th:nth-child(3),#sd td:nth-child(4),#sd th:nth-child(4){text-align:left}#sd tbody tr[data-s=a] td:nth-child(2){color:var(--a);font-weight:600}#sd tbody tr[data-s=b] td:nth-child(2){color:var(--b);font-weight:600}
 #err{color:var(--a);font-weight:600}#pr{height:220px}#topbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;font-size:14px;color:var(--mut)}
 </style></head><body><main>
 <div id="topbar"><span><span class="demo" id="demo" hidden>Esimerkkidata, keksitty</span> <span id="stat" role="status"></span></span></div>
@@ -59,6 +60,8 @@ details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;f
 <div class="ctl"><label for="own">Oma<select id="own"></select></label><label for="cmp">Vertaa<select id="cmp"></select></label><label for="eve">Ilta<select id="eve"></select></label><label for="cls" id="clsL">Luokka<select id="cls"></select></label><label for="wet" id="wetL">Keli<select id="wet"><option value="k">Kuiva</option><option value="m">Märkä</option></select></label><label for="trk" id="trkL">Rata<select id="trk"></select></label></div>
 <label class="chk"><input type="checkbox" id="fix" checked><span>Vakioi radan lämpö ja iRating</span></label><p class="m" id="fixn"></p>
 <div class="kp" id="kp"></div><p class="m" id="kpn" style="margin-top:8px"></p>
+<h2>Standings</h2><p class="m" id="sdn"></p>
+<div class="scroll" id="sdw" tabindex="0" role="region" aria-label="Standings"><table id="sd"></table></div>
 <h2>Missä aika syntyy</h2><p class="m" id="sn"></p>
 <div class="sw" role="group" aria-label="Kartan näkymä"><button id="m0" aria-pressed="true">Aikaero</button><button id="m1" aria-pressed="false">Mutkanopeudet</button></div>
 <div class="key" id="key"></div>

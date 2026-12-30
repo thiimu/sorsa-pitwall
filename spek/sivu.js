@@ -74,7 +74,7 @@ function draw() {
   const la = of(pa), lb = of(pb), na = nm(pa), nb = nm(pb), no = !la.length || !lb.length, same = pa === pb, T = Q.track(L.length ? L : raw.length ? raw : laps, tj);
   const DA = no ? [] : Q.drivers(la, T, F, true), DB = no ? [] : Q.drivers(lb, T, F, true), R = no || same ? null : Q.compare(DA, DB, T);
   V = { T, R, na, nb, PA: R && Q.profile(DA, T), PB: R && Q.profile(DB, T) };
-  head(no, same, la, lb, na, nb, pa, pb, DA, DB); time(); prof(); corners(); models(L, T, F, pa, pb); long(raw, new Set(L), pa, pb); fileList()
+  head(no, same, la, lb, na, nb, pa, pb, DA, DB); standings(raw, pa, pb); time(); prof(); corners(); models(L, T, F, pa, pb); long(raw, new Set(L), pa, pb); fileList()
 }
 function fixText(F0, F) {
   const a = F0.relT ? `radan lämpöön ${f(F0.T0, 0)} °C (${sg(F0.relT * 100, 2)} % / °C)` : '', b = F0.relI ? `iRatingiin ${Math.round(F0.ir0 / 100) * 100}` : '';
@@ -90,6 +90,16 @@ function head(no, same, la, lb, na, nb, pa, pb, DA, DB) {
   const c = (x, u, t, d = 1) => `<div><b class="n${x && !x.sure ? ' un' : ''}">${x ? sg(x.d, d) + ' ' + u : '–'}</b>${t}${x && x.e != null ? ` ±${f(x.e, d)}` : ''}</div>`;
   $('kp').innerHTML = c(R.lt, 's', 'tyypillinen kierros') + c(R.vmax, 'km/h', 'huippunopeus') + (V.T.C.length ? c(R.nopea, 'km/h', 'nopeat mutkat') : '') + `<div><b class="n">${la.length} / ${lb.length}</b>kierroksia (kuskeja ${Q.uniq(DA.map(d => d.d)).length} / ${Q.uniq(DB.map(d => d.d)).length})</div>`;
   $('kpn').textContent = (R.few ? 'Kummallakin pitää olla vähintään 3 kuskia, jotta kuskin osuuden voi erottaa auton osuudesta. ' : 'Himmeä luku = ero mahtuu kuskien väliseen vaihteluun. ') + ([DA, DB].some(D => D.some(d => d.tow)) ? 'Osalla kuskeista huippunopeus on mitattu imussa, koska vapaita kierroksia on alle 3. ' : '') + (V.T.own ? '' : 'Tällä radalla huippunopeus on 100 m keskiarvo, ja imua ei ole poistettu.')
+}
+/* Standings: valinnan viimeisin sessio. Treeni ja aika-ajo parhaan kierroksen mukaan, kisa ajettujen kierrosten ja maaliviivan ajan mukaan. */
+function standings(raw, pa, pb) {
+  const z = raw.reduce((a, l) => !a || l._t > a._t ? l : a, null); if (!z) { $('sdn').textContent = ''; $('sd').innerHTML = '<tbody><tr><td>Ei kierroksia.</tr></tbody>'; return }
+  const id = s => s.sub + '|' + s.sn, race = /race/i.test(z.ses.type || ''), G = {};
+  for (const l of raw) if (id(l.ses) === id(z.ses)) { const c = G[l.num] ||= { num: l.num, best: null, n: 0, te: 0 }; if (c.best == null || l.lt < c.best) c.best = l.lt; if (l.te >= c.te) { c.te = l.te; c.last = l.lt; c.car = l.car; c.team = l.team } c.n = Math.max(c.n, l.n) }
+  for (const x of Object.values(files)) if (x.ses && id(x.ses) === id(z.ses)) for (const c of x.cars) if (!G[c.num] && (c.cls || '') === $('cls').value) G[c.num] = { num: c.num, best: null, n: 0, te: 0, car: (c.cs || c.car || '').trim(), team: c.team };
+  const A = Object.values(G).sort((a, b) => race ? b.n - a.n || a.te - b.te : (a.best ?? 1e9) - (b.best ?? 1e9) || a.num - b.num), p = A[0], gap = (c, i) => !i || c.best == null ? '–' : !race ? '+' + f(c.best - p.best, 3) : c.n < p.n ? `+${p.n - c.n} krs` : '+' + f(c.te - p.te, 1);
+  $('sdn').textContent = `${z.ses.type || 'Sessio'} ${dd(z.day)}, ${race ? 'järjestys ajettujen kierrosten mukaan' : 'järjestys parhaan kierroksen mukaan'}. Päivittyy, kun auto ylittää maaliviivan. Mukana ovat myös kierrokset, jotka iRacing on hylännyt.`;
+  $('sd').innerHTML = '<thead><tr><th>Sij<th>Nro<th>Tiimi<th>Malli<th>Paras<th>Ero<th>Viime<th>Krs</tr></thead><tbody>' + A.map((c, i) => { const k = 'c:' + c.num + '|' + (c.team || ''), t = [pa, pb].findIndex(v => v === k || v === 'm:' + c.car); return `<tr${t < 0 ? '' : ` data-s="${'ab'[t]}"`}><td>${c.best == null ? '–' : i + 1}<td>#${esc(c.num)}<td>${esc(c.team)}<td>${esc(c.car)}<td>${lt(c.best, 3)}<td>${gap(c, i)}<td>${lt(c.last, 3)}<td>${c.n}</tr>` }).join('') + '</tbody>'
 }
 function time() {
   const { T, R, na, nb } = V, sOk = R && R.s.some(x => x); $('two').style.display = T.pts ? '' : 'block'; $('map').style.display = T.pts ? '' : 'none'; $('m1').disabled = !T.C.length; map();
