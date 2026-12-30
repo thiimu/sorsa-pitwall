@@ -6,11 +6,11 @@
 <title>Sorsa Pitwall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="core/sorsa.css?v=3.38">
-<script src="core/sorsa-core.js?v=3.38"></script>
-<script src="core/sorsa-models.js?v=3.38"></script>
-<script src="core/sorsa-runs.js?v=3.38"></script>
-<script src="core/sorsa-plan.js?v=3.38"></script>
+<link rel="stylesheet" href="core/sorsa.css?v=3.38.1">
+<script src="core/sorsa-core.js?v=3.38.1"></script>
+<script src="core/sorsa-models.js?v=3.38.1"></script>
+<script src="core/sorsa-runs.js?v=3.38.1"></script>
+<script src="core/sorsa-plan.js?v=3.38.1"></script>
 </head>
 <body>
 
@@ -348,6 +348,13 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 <li><i>Kisa-valikko &gt; Kisaraportti</i> näyttää kuskit, stintit ja pitit ja lataa ne CSV-tiedostoina, myös kaikkien autojen pitit.</li>
 <li>Seuraavaan kisaan autojen arvot ja mallit tulevat mukaan valinnalla <i>Kopioi tästä kisasta</i> (Uusi kisa) tai Taktiikka-paneelin <i>Tuo toisesta kisasta</i>.</li>
 </ul>
+
+<h2>Spekkaa muita autoja</h2>
+<ol>
+<li>Luo jokaiselle illalle oma kisa ja lisää omaksi autoksi jonkin varmasti ajavan auton numero. Liity iRacing-sessioon katsojana ja käynnistä Bridge (3.26 tai uudempi).</li>
+<li>Coachin <i>Setup</i> vertaa huippunopeuksia ja mutkanopeuksia, kun autolla on vähintään 3 kierrosta.</li>
+<li>Bridge tallentaa jokaisen auton kierrokset myös koneelle: <code>lokit/iracing_…_laps.jsonl</code> (osuusajat, Vmax, mutkanopeudet ja ajat 100 m välein). Kopioi tiedosto talteen, sillä pilven osuusajat tyhjenevät, kun palvelin käynnistyy uudelleen.</li>
+</ol>
 
 <h2>Testaa ilman iRacingia</h2>
 <ol>
