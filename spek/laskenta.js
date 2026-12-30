@@ -148,6 +148,28 @@
       .map(s => { const l = s.l, K = []; for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) K.push((l[j].lt - l[i].lt) / (l[j].n - l[i].n)); const len = l[l.length - 1].n - l[0].n, b = med(K), c = med(l.map(x => x.lt - b * x.n)), mx = l.reduce((a, x) => a + x.n, 0) / l.length, sd = 1.4826 * med(l.map(x => Math.abs(x.lt - b * x.n - c))) * Math.sqrt(l.length / (l.length - 2)); return { ...s, n: l.length, pace: med(l.map(x => x.lt)), drop: b * len, dropE: tq(.95, l.length - 2) * sd / Math.sqrt(l.reduce((a, x) => a + (x.n - mx) ** 2, 0)) * len } })
   }
 
+  /* Luokkalista: rivit "Kuski; luokka; tiimi" tai RacePalmin osallistujalista sellaisenaan (luokan otsikko, numero, tiimi, kuskit pisteillä erotettuina) */
+  const KL = ['Pro', 'Pro-Am', 'Rataketut', 'Aloittelijat'], kl = s => { const x = s.trim().toLowerCase(); return KL.find(k => k.toLowerCase() === x || x === { Rataketut: 'ratakettu', Aloittelijat: 'aloittelija' }[k]) };
+  const toks = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ø/g, 'o').replace(/æ/g, 'ae').replace(/[^a-z\s-]/g, '').split(/[\s-]+/).filter(Boolean);
+  function roster(text) {
+    const R = []; let k = null, nr = '', team = ''; const add = (n, k, t) => { n = n.trim(); if (n && toks(n).length) R.push({ n, k, t: (t || '').trim() }) };
+    for (const x of text.split(/\r?\n/).map(s => s.trim())) {
+      if (!x || /^(muokkaa|edit)\b/i.test(x)) continue;
+      if (/[;\t]/.test(x)) { const [n, c, ...t] = x.split(/[;\t]/); if (kl(c || '')) add(n, kl(c), t.join(' ')); continue }
+      if (kl(x)) { k = kl(x); nr = team = ''; continue } if (/^\d+\s+(tiimiä|teams?)\b/i.test(x)) continue;
+      if (/^#?\d{1,3}$/.test(x)) { nr = x.replace('#', ''); team = ''; continue }
+      if (k && nr && !team) { team = x.replace(/\s*muokkaa.*$/i, ''); continue }
+      if (k && nr) for (const n of x.split('·')) add(n, k, `#${nr} ${team}`)
+    }
+    return R
+  }
+  /* iRacing-nimi → listan rivi: täsmälleen sama nimi (ääkköset, numerot ja kirjainkoko ohitetaan) tai sama etu- ja sukunimi, jos osumia on vain yksi */
+  function lookup(R) {
+    const T = R.map(r => ({ r, t: toks(r.n) })), M = {};
+    return d => { if (d in M) return M[d]; const q = toks(d || ''), s = q.join(' '), one = a => { const k = uniq(a.map(x => x.r.k + x.r.t)); return k.length === 1 ? a[0].r : null };
+      const a = T.filter(x => x.t.join(' ') === s), b = T.filter(x => x.t.length > 1 && q.length > 1 && x.t[0] === q[0] && x.t[x.t.length - 1] === q[q.length - 1]); return M[d] = a.length ? one(a) : one(b) }
+  }
+
   /* Kilpailijat autoittain ajettuina aikoina: tyypillinen, paras, keskiarvo, hajonta (keskimmäisen puolikkaan leveys) ja yli 107 % kierrosten määrä */
   function rivals(raw, ok) {
     const G = {}; for (const l of raw) if (!l.pit) (G[l.num + '|' + l.team] ||= []).push(l);
@@ -173,5 +195,5 @@
     });
     return files
   }
-  g.Spek = { med, wmed, uniq, parse, merge, track, segs, clean, slope, fit, factor, drivers, point, compare, margin, tq, profile, stints, rivals, demo, TY }
+  g.Spek = { med, wmed, uniq, parse, merge, track, segs, clean, slope, fit, factor, drivers, point, compare, margin, tq, profile, stints, rivals, roster, lookup, KL, demo, TY }
 })(typeof window !== 'undefined' ? window : globalThis);

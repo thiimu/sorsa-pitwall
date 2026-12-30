@@ -6,8 +6,15 @@ const lt = (s, d = 1) => { if (s == null) return '–'; const k = 10 ** d, v = M
 const hm = t => new Date(t * 1000).toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit' }), dd = s => { const [y, m, d] = s.split('-'); return `${+d}.${+m}.${y}` };
 const PRESET = { 252: [1771, 3849, 5413, 7678, 10117, 12003, 14940, 16856, 18506, 20545, 24193] };   // vain esimerkkidatalle; oikea data tuo rajat mukanaan
 let touched = {}, checked = 0, alive = 0, gone = new Set(), saved = false, wasEmpty = null;
+let ROS = [], who = () => null;
 let files = {}, laps = [], tracks = {}, isDemo = false, mode = 0, sel = -1, dir = null, timer = null, shown = null, V = null, LINES = [];
 const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem('spek.' + k); localStorage.setItem('spek.' + k, v) } catch (e) { return null } };
+
+/* ---------- RT24h-luokat (lista vain tässä selaimessa) ---------- */
+const GR = [['', 'Kaikki'], ['Pro|Pro-Am', 'Pro + Pro-Am'], ['Rataketut|Aloittelijat', 'Rataketut + Aloittelijat']];
+const klass = d => isDemo ? null : who(d), inGrp = l => { const g = $('grp').value; return !g || isDemo || g.split('|').includes(klass(l.d)?.k) };
+function useRos(text) { ROS = Q.roster(text || ''); who = Q.lookup(ROS); $('rosT').value = ROS.map(r => [r.n, r.k, r.t].filter(Boolean).join('; ')).join('\n'); $('rosn').textContent = ROS.length ? `(${ROS.length} kuskia)` : '(tyhjä)'; const v = $('grp').value; $('grp').innerHTML = [...GR, ...Q.KL.filter(k => ROS.some(r => r.k === k)).map(k => [k, k])].map(([k, t]) => `<option value="${k}">${t}</option>`).join(''); $('grp').value = v; if ($('grp').selectedIndex < 0) $('grp').value = '' }
+const sub = d => { const r = klass(d); return r?.t ? `<span class="rt">${esc(r.t)}</span>` : '' };
 
 /* ---------- tallennus ---------- */
 const db = () => new Promise((ok, no) => { const r = indexedDB.open('spek', 1); r.onupgradeneeded = () => { r.result.createObjectStore('files'); r.result.createObjectStore('meta') }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) });
@@ -65,10 +72,11 @@ function fill() {
   let L = laps.filter(l => String(l.ses.tid) === $('trk').value); const now = L.filter(l => l.day === L[L.length - 1].day);
   const C = top(L, l => l.cls), C1 = top(now, l => l.cls); opts($('cls'), C.map(([k]) => [k, k || 'Ei luokkaa']), auto('cls', (C1.find(c => /gt3/i.test(c[0])) || C1[0])[0])); $('clsL').hidden = C.length < 2; L = L.filter(l => l.cls === $('cls').value);
   const D = Q.uniq(L.map(l => l.day)).sort(); opts($('eve'), [...(D.length > 1 ? [['', 'Kaikki illat']] : []), ...D.map(d => [d, dd(d)])], auto('eve', D.length > 1 ? '' : D[0]));
-  const wet = L.some(l => l.wet >= 3), dry = L.some(l => !(l.wet >= 3)); $('wetL').hidden = !(wet && dry); if (!dry) $('wet').value = 'm'; else if (!wet) $('wet').value = 'k';
+  $('grpL').hidden = !ROS.length || isDemo; L = L.filter(inGrp);
+  const wet = L.some(l => l.wet >= 3), dry = L.some(l => !(l.wet >= 3)); $('wetL').hidden = !(wet && dry); if (L.length && !dry) $('wet').value = 'm'; else if (!wet) $('wet').value = 'k';
   const M = top(L.filter(l => !l.pit), l => l.car), K = top(L.filter(l => !l.pit), carKey).map(([k]) => { const l = L.find(l => carKey(l) === k); return [k, `#${l.num} ${l.team}`, 'Autot'] }).sort((a, b) => a[1].localeCompare(b[1], 'fi', { numeric: true }));
   const A = [...M.map(([k]) => ['m:' + k, k, 'Mallit']), ...K], own = $('own').value || pref('own'), cmp = $('cmp').value || pref('cmp');
-  opts($('own'), A, own); opts($('cmp'), A, cmp); if ($('cmp').value === $('own').value && !touched.cmp && M.length > 1) $('cmp').value = 'm:' + M.find(m => 'm:' + m[0] !== $('own').value)[0]
+  opts($('own'), A, own); opts($('cmp'), A, cmp); if ($('cmp').value === $('own').value && (!touched.cmp || !A.some(a => a[0] === cmp)) && M.length > 1) $('cmp').value = 'm:' + M.find(m => 'm:' + m[0] !== $('own').value)[0]
 }
 function waiting() {   // loki on auki, mutta yhtään täyttä kierrosta ei vielä ole
   const x = Object.values(files).filter(x => x.ses).sort((a, b) => b.ses._t - a.ses._t)[0], el = $('wait'); el.hidden = !x || laps.length > 0; if (el.hidden) return;
@@ -85,10 +93,12 @@ function status() {
 /* ---------- näkymä ---------- */
 function draw() {
   status(); if (!laps.length) return; const fo = document.activeElement, fk = fo?.dataset?.i != null && $('se').contains(fo) ? `#se [data-i="${fo.dataset.i}"]` : fo?.dataset?.k && fo.closest('table') ? `#${fo.closest('table').id} tr[data-k="${CSS.escape(fo.dataset.k)}"]` : null;
-  const tj = tracks[$('trk').value], e = $('eve').value, wm = $('wet').value === 'm', raw = laps.filter(l => String(l.ses.tid) === $('trk').value && l.cls === $('cls').value && (!e || l.day === e) && (l.wet >= 3) === wm);
+  const tj = tracks[$('trk').value], e = $('eve').value, wm = $('wet').value === 'm', raw = laps.filter(l => String(l.ses.tid) === $('trk').value && l.cls === $('cls').value && (!e || l.day === e) && (l.wet >= 3) === wm && inGrp(l));
   const L = Q.clean(raw), F0 = L.length ? Q.fit(L) : null, F = $('fix').checked ? F0 : null;
   const pa = $('own').value, pb = $('cmp').value, nm = v => $('own').querySelector(`option[value="${CSS.escape(v)}"]`)?.textContent || '', of = v => L.filter(l => v[0] === 'm' ? l.car === v.slice(2) : carKey(l) === v);
   const each = pa[0] === 'c' || pb[0] === 'c', FC = F && each ? { ...F, relI: 0 } : F; $('fixn').textContent = !F0 ? '' : fixText(F0, F) + (each ? ' Yksittäisen auton vertailussa iRatingia ei vakioida.' : '');
+  const D0 = ROS.length && !isDemo ? Q.uniq(laps.filter(l => String(l.ses.tid) === $('trk').value && l.cls === $('cls').value && (!e || l.day === e)).map(l => l.d)).filter(d => !klass(d)) : [];
+  $('grpn').textContent = ($('grp').value && !isDemo ? 'Luokkarajaus koskee vertailua, malleja, kilpailijoita ja pitkiä ajoja. Standings näyttää kaikki. ' : '') + (D0.length ? `Luokkalistalta puuttuu: ${D0.join(', ')}.` : '');
   const la = of(pa), lb = of(pb), na = nm(pa), nb = nm(pb), no = !la.length || !lb.length, same = pa === pb, T = Q.track(L.length ? L : raw.length ? raw : laps, tj);
   const DA = no ? [] : Q.drivers(la, T, FC, true, pa[0] === 'c'), DB = no ? [] : Q.drivers(lb, T, FC, true, pb[0] === 'c'), R = no || same ? null : Q.compare(DA, DB, T);
   V = { T, R, each, na, nb, PA: R && Q.profile(DA, T), PB: R && Q.profile(DB, T) };
@@ -102,7 +112,7 @@ function fixText(F0, F) {
 }
 const names = (A, B) => { const j = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' ja ' + a[a.length - 1] : a[0]; return [A.length ? 'nopeampi ' + j(A) : '', B.length ? 'hitaampi ' + j(B) : ''].filter(Boolean).join(', ') };
 function head(no, same, la, lb, na, nb, pa, pb, DA, DB) {
-  const R = V.R; if (!R) { const S = V.top; $('h').textContent = same && !touched.cmp && S ? `${S.n} ${S.n === 1 ? 'auto' : 'autoa'} ajanut, paras #${S.num} ${lt(S.best, 3)}` : same ? 'Valitse kaksi eri vertailtavaa' : `${!la.length ? na : nb}: ei kierroksia tällä valinnalla`; $('kp').innerHTML = ''; $('kpn').textContent = same && !touched.cmp ? 'Mallien vertailu alkaa, kun toisella mallilla on kierros. Autoja voit verrata heti: valitse Oma ja Vertaa.' : ''; return }
+  const R = V.R; if (!R) { const S = V.top; $('h').textContent = !la.length && $('grp').value && !isDemo && !$('own').options.length ? 'Luokan kuskeilla ei ole vielä kierroksia' : same && !touched.cmp && S && !$('grp').value ? `${S.n} ${S.n === 1 ? 'auto' : 'autoa'} ajanut, paras #${S.num} ${lt(S.best, 3)}` : same && !touched.cmp && $('grp').value ? `Luokassa on vasta yksi malli: ${na}` : same ? 'Valitse kaksi eri vertailtavaa' : `${!la.length ? na : nb}: ei kierroksia tällä valinnalla`; $('kp').innerHTML = ''; $('kpn').textContent = same && !touched.cmp ? 'Mallien vertailu alkaa, kun toisella mallilla on kierros. Autoja voit verrata heti: valitse Oma ja Vertaa.' : ''; return }
   const G = [], H = [], w = (x, t) => { if (x && x.sure) (x.d > 0 ? G : H).push(t) }; w(R.vmax, 'suoralla'); w(R.nopea, 'nopeissa mutkissa'); w(R.hidas, 'hitaissa mutkissa');
   $('h').textContent = `${na} vs. ${nb}: ` + (R.few ? `mitattu ero ${sg(R.lt?.d)} s, liian vähän ${V.each ? 'kierroksia' : 'kuskeja'} varmaan vertailuun` : !R.lt?.sure && !G.length && !H.length ? `ei varmaa eroa (mitattu ${sg(R.lt?.d)} s)` : [R.lt?.sure ? `${f(Math.abs(R.lt.d))} s ${R.lt.d < 0 ? 'nopeampi' : 'hitaampi'} kierros` : '', names(G, H)].filter(Boolean).join(', ') || 'ei varmaa eroa');
   const c = (x, u, t, d = 1) => `<div><b class="n${x && !x.sure ? ' un' : ''}">${x ? sg(x.d, d) + ' ' + u : '–'}</b>${t}${x && x.e != null ? ` ±${f(x.e, d)}` : ''}</div>`;
@@ -113,12 +123,12 @@ function head(no, same, la, lb, na, nb, pa, pb, DA, DB) {
 function standings(pa, pb, e) {
   const raw = laps.filter(l => String(l.ses.tid) === $('trk').value && l.cls === $('cls').value && (!e || l.day === e)), z = raw[raw.length - 1]; V.top = null; if (!z) { $('sdn').textContent = ''; $('sd').innerHTML = '<tbody><tr><td>Ei kierroksia.</tr></tbody>'; return }
   const id = s => s.sub + '|' + s.sn, race = /race/i.test(z.ses.type || ''), G = {}, ky = c => c.num + '|' + (c.team || '');
-  for (const l of raw) if (id(l.ses) === id(z.ses)) { const c = G[ky(l)] ||= { num: l.num, team: l.team, best: null, n: 0, te: 0 }; if (c.best == null || l.lt < c.best) c.best = l.lt; if (l.te >= c.te) { c.te = l.te; c.last = l.lt; c.car = l.car } c.n = Math.max(c.n, l.n) }
-  for (const x of Object.values(files)) if (x.ses && id(x.ses) === id(z.ses)) for (const c of x.cars) if (!G[ky(c)] && (c.cls || '') === $('cls').value) G[ky(c)] = { num: c.num, best: null, n: 0, te: 0, car: (c.cs || c.car || '').trim(), team: c.team };
+  for (const l of raw) if (id(l.ses) === id(z.ses)) { const c = G[ky(l)] ||= { num: l.num, team: l.team, best: null, n: 0, te: 0 }; if (c.best == null || l.lt < c.best) c.best = l.lt; if (l.te >= c.te) { c.te = l.te; c.last = l.lt; c.car = l.car; c.d = l.d } c.n = Math.max(c.n, l.n) }
+  for (const x of Object.values(files)) if (x.ses && id(x.ses) === id(z.ses)) for (const c of x.cars) if (!G[ky(c)] && (c.cls || '') === $('cls').value) G[ky(c)] = { num: c.num, best: null, n: 0, te: 0, car: (c.cs || c.car || '').trim(), team: c.team, d: c.d };
   const A = Object.values(G).sort((a, b) => race ? b.n - a.n || a.te - b.te : (a.best ?? 1e9) - (b.best ?? 1e9) || a.num - b.num), p = A[0], gap = (c, i) => !i || c.best == null ? '–' : !race ? '+' + f(c.best - p.best, 3) : c.n < p.n ? `+${p.n - c.n} krs` : '+' + f(c.te - p.te, 1);
   const ran = A.filter(c => c.best != null), b0 = ran.reduce((a, c) => !a || c.best < a.best ? c : a, null); V.top = b0 && { n: ran.length, num: b0.num, best: b0.best };
   $('sdn').textContent = `${z.ses.type || 'Sessio'} ${dd(z.day)}, ${A.length} ${A.length === 1 ? 'auto' : 'autoa'}, ${race ? 'järjestys ajettujen kierrosten mukaan' : 'järjestys parhaan kierroksen mukaan'}. Päivittyy, kun auto ylittää maaliviivan. Mukana ovat myös kierrokset, jotka iRacing on hylännyt.`;
-  $('sd').innerHTML = '<thead><tr><th>Sij<th>Nro<th>Tiimi<th class="c4">Malli<th>Paras<th>Ero<th>Viimeisin<th>Krs</tr></thead><tbody>' + A.map((c, i) => { const k = 'c:' + c.num + '|' + (c.team || ''), t = [pa, pb].findIndex(v => v === k || v === 'm:' + c.car); return `<tr${t < 0 ? '' : ` data-s="${'ab'[t]}"`}><td>${c.best == null ? '–' : i + 1}<td>#${esc(c.num)}<td>${esc(c.team)}<span class="mo">${esc(c.car)}</span><td class="c4">${esc(c.car)}<td>${lt(c.best, 3)}<td>${gap(c, i)}<td>${lt(c.last, 3)}<td>${c.n}</tr>` }).join('') + '</tbody>'
+  $('sd').innerHTML = `<thead><tr><th>Sij<th>Nro<th>Tiimi<th class="c4">Malli${ROS.length && !isDemo ? '<th class="c4 lk">Luokka' : ''}<th>Paras<th>Ero<th>Viimeisin<th>Krs</tr></thead><tbody>` + A.map((c, i) => { const k = 'c:' + c.num + '|' + (c.team || ''), t = [pa, pb].findIndex(v => v === k || v === 'm:' + c.car); return `<tr${t < 0 ? '' : ` data-s="${'ab'[t]}"`}><td>${c.best == null ? '–' : i + 1}<td>#${esc(c.num)}<td>${esc(c.team)}<span class="mo">${esc(c.car)}${klass(c.d) ? ', ' + klass(c.d).k : ''}</span><td class="c4">${esc(c.car)}${ROS.length && !isDemo ? `<td class="c4 lk">${klass(c.d)?.k || '–'}` : ''}<td>${lt(c.best, 3)}<td>${gap(c, i)}<td>${lt(c.last, 3)}<td>${c.n}</tr>` }).join('') + '</tbody>'
 }
 function time() {
   const { T, R, na, nb } = V, sOk = R && R.s.some(x => x); $('m0').parentNode.hidden = !T.pts; $('two').style.display = T.pts ? '' : 'block'; $('map').style.display = T.pts ? '' : 'none'; $('m1').disabled = !T.C.length; map();
@@ -165,7 +175,7 @@ function models(L, T, F, pa, pb) {
     g += `<circle cx="${x}" cy="${y}" r="${o || c ? 9 : 6}" fill="var(--${o ? 'a' : c ? 'b' : 'mut'})"/><text x="${x + best.dx}" y="${y + best.dy}" text-anchor="${best.ax}" fill="var(--${o ? 'a' : c ? 'b' : 'ink'})">${esc(m.c)}</text>` } s.innerHTML = g
 }
 function rivals(raw, ok, pa, pb) {
-  const A = Q.rivals(raw, ok); $('rt').innerHTML = !A.length ? '<tbody><tr><td>Ei vielä kierroksia.</tr></tbody>' : '<thead><tr><th>Nro<th>Tiimi<th class="c4">Malli<th>Tyypillinen<th>Paras<th>Keskiarvo<th>Hajonta<th>Krs<th>Yli 107 %</tr></thead><tbody>' + A.map(s => { const c = 'm:' + s.car === pa || 'c:' + s.k === pa ? 'a' : 'm:' + s.car === pb || 'c:' + s.k === pb ? 'b' : null; return `<tr data-k="${esc(s.k)}" tabindex="0"${c ? ` data-s="${c}"` : ''}><td>#${esc(s.num)}<td>${esc(s.team)}${s.d.length > 1 ? ` (${s.d.length} kuskia)` : ''}<span class="mo">${esc(s.car)}</span><td class="c4">${esc(s.car)}<td>${lt(s.typ)}<td>${lt(s.best)}<td>${lt(s.avg)}<td>${s.iqr == null ? '–' : f(s.iqr) + ' s'}<td>${s.n}<td>${s.slow}</tr>` }).join('') + '</tbody>'
+  const A = Q.rivals(raw, ok); $('rt').innerHTML = !A.length ? '<tbody><tr><td>Ei vielä kierroksia.</tr></tbody>' : `<thead><tr><th>Nro<th>Tiimi<th class="c4">Malli${ROS.length && !isDemo ? '<th class="c4 lk">Luokka' : ''}<th>Tyypillinen<th>Paras<th>Keskiarvo<th>Hajonta<th>Krs<th>Yli 107 %</tr></thead><tbody>` + A.map(s => { const c = 'm:' + s.car === pa || 'c:' + s.k === pa ? 'a' : 'm:' + s.car === pb || 'c:' + s.k === pb ? 'b' : null; return `<tr data-k="${esc(s.k)}" tabindex="0"${c ? ` data-s="${c}"` : ''}><td>#${esc(s.num)}<td>${esc(s.team)}${s.d.length > 1 ? ` (${s.d.length} kuskia)` : ''}${sub(s.d[0])}<span class="mo">${esc(s.car)}${klass(s.d[0]) ? ', ' + klass(s.d[0]).k : ''}</span><td class="c4">${esc(s.car)}${ROS.length && !isDemo ? `<td class="c4 lk">${klass(s.d[0])?.k || '–'}` : ''}<td>${lt(s.typ)}<td>${lt(s.best)}<td>${lt(s.avg)}<td>${s.iqr == null ? '–' : f(s.iqr) + ' s'}<td>${s.n}<td>${s.slow}</tr>` }).join('') + '</tbody>'
 }
 function long(raw, ok, pa, pb) {
   const S = {}; for (const s of Q.stints(raw, ok)) { const k = s.num + '|' + s.team; if (!S[k] || s.n > S[k].n || s.n === S[k].n && s.pace < S[k].pace) S[k] = { ...s, k } }
@@ -182,8 +192,8 @@ function long(raw, ok, pa, pb) {
 function fileList() { $('files').innerHTML = Object.entries(files).map(([n, x]) => `<div class="fl"><span>${esc(n)}<br><span class="m">${x.laps.length} kierrosta</span></span>${isDemo ? '' : `<button class="btn" data-del="${esc(n)}">Poista</button>`}</div>`).join('') }
 function csv() {
   const T = V.T, s = x => { x = String(x ?? ''); if (/^[=+\-@]/.test(x)) x = "'" + x; return /[;"\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x }, n = (x, d = 3) => x == null ? '' : x.toFixed(d).replace('.', ',');
-  const R = [['Ilta', 'Klo', 'Nro', 'Tiimi', 'Malli', 'Kuski', 'iRating', 'Kierros', 'Stintin kierros', 'Pitti', 'Aika s', 'Vmax', 'Imussa', 'Rata °C', 'TrackWetness', ...T.names, ...T.C.map(c => 'T' + c.n + ' km/h')].join(';')];
-  for (const l of laps.filter(l => String(l.ses.tid) === $('trk').value)) { const g = Q.segs(l, T) || []; R.push([l.day, hm(l._t), s(l.num), s(l.team), s(l.car), s(l.d), l.ir || '', l.n, l.sl, l.pit ? 1 : 0, n(l.lt), n(l.vx ? Math.max(...l.vx.filter(v => v != null)) : null, 1), l.tow ? 1 : 0, n(l.tt, 1), l.wet ?? '', ...T.names.map((_, i) => n(g[i])), ...T.C.map(c => n(l.vc?.['t' + c.n], 1))].join(';')) }
+  const R = [['Ilta', 'Klo', 'Nro', 'Tiimi', 'Malli', 'Kuski', 'RT24h-luokka', 'RT24h-tiimi', 'iRating', 'Kierros', 'Stintin kierros', 'Pitti', 'Aika s', 'Vmax', 'Imussa', 'Rata °C', 'TrackWetness', ...T.names, ...T.C.map(c => 'T' + c.n + ' km/h')].join(';')];
+  for (const l of laps.filter(l => String(l.ses.tid) === $('trk').value)) { const g = Q.segs(l, T) || []; R.push([l.day, hm(l._t), s(l.num), s(l.team), s(l.car), s(l.d), klass(l.d)?.k || '', s(klass(l.d)?.t || ''), l.ir || '', l.n, l.sl, l.pit ? 1 : 0, n(l.lt), n(l.vx ? Math.max(...l.vx.filter(v => v != null)) : null, 1), l.tow ? 1 : 0, n(l.tt, 1), l.wet ?? '', ...T.names.map((_, i) => n(g[i])), ...T.C.map(c => n(l.vc?.['t' + c.n], 1))].join(';')) }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + R.join('\r\n')], { type: 'text/csv' })); a.download = isDemo ? 'spekkaus_esimerkki.csv' : 'spekkaus.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000)
 }
 
@@ -200,6 +210,8 @@ const tabs = window.BroadcastChannel ? new BroadcastChannel('spek') : null; if (
 $('csv').onclick = csv;
 for (const ev of ['dragover', 'dragleave', 'drop']) document.addEventListener(ev, e => { e.preventDefault(); document.body.classList.toggle('over', ev === 'dragover'); if (ev === 'drop' && e.dataTransfer.files.length) { say(''); add([...e.dataTransfer.files]) } });
 for (const i of ['own', 'cmp']) $(i).onchange = () => { touched[i] = 1; if (!isDemo) pref(i, $(i).value); draw() };
+$('grp').onchange = () => { pref('grp', $('grp').value); shown = null; fill(); draw() };
+$('rosS').onclick = () => { const t = $('rosT').value, n = Q.roster(t); if (t.trim() && !n.length) { $('rosM').textContent = 'Listasta ei löytynyt kuskeja. Tarkista muoto.'; return } useRos(t); pref('lista', $('rosT').value); $('rosM').textContent = `Tallennettu: ${n.length} kuskia.`; if (laps.length) { fill(); draw() } };
 for (const i of ['eve', 'wet', 'fix']) $(i).onchange = () => { touched[i] = 1; draw() }; for (const i of ['trk', 'cls']) $(i).onchange = () => { touched[i] = 1; if (i === 'trk') delete touched.eve; sel = -1; shown = null; fill(); draw() };
 const press = () => { for (const i of [0, 1]) $('m' + i).setAttribute('aria-pressed', mode === i) };
 $('map').onclick = $('se').onclick = e => { const t = e.target.closest('[data-i]'); if (!t) return; sel = sel === +t.dataset.i ? -1 : +t.dataset.i; const bar = t.matches('.bar'); mode = 0; press(); time(); if (bar) $('se').querySelector(`[data-i="${t.dataset.i}"]`)?.focus({ preventScroll: true }) };
@@ -208,5 +220,6 @@ const row = e => { const t = e.target.closest('tr[data-k]'); if (!t || e.type ==
 $('rt').onclick = $('rt').onkeydown = e => { const t = e.target.closest('tr[data-k]'); if (!t || e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); $('cmp').value = 'c:' + t.dataset.k; $('cmp').onchange(); if (e.type === 'click') $('h').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }) };
 let lw = 0; new ResizeObserver(() => { const w = $('app').clientWidth; if (w && w !== lw) { lw = w; draw() } }).observe($('app'));
 async function load() { const K = await idb('files', 'readonly', s => s.getAllKeys()), X = await idb('files', 'readonly', s => s.getAll()); (K || []).forEach((k, i) => put(k, X[i])) }
+useRos(pref('lista')); $('grp').value = pref('grp') || ''; if ($('grp').selectedIndex < 0 || !ROS.length) $('grp').value = '';
 load().then(async () => { if (!window.showDirectoryPicker) $('nodir').hidden = false; gone = new Set(await idb('meta', 'readonly', s => s.get('gone')) || []); const h = await idb('meta', 'readonly', s => s.get('dir')); saved = !!h; await refresh(); if (h?.queryPermission && await h.queryPermission({ mode: 'read' }) === 'granted') follow(h) });
 }

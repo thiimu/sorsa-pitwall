@@ -305,6 +305,12 @@ console.log(JSON.stringify({ok,l:n(0),r:n(1),ms:r.ms}))"""
         h0 = await pg.inner_text('#h'); await pg.set_input_files('#fi', {"name": "a_laps.jsonl", "mimeType": "text/plain", "buffer": two.encode()}); await pg.wait_for_timeout(600)
         h1 = await pg.inner_text('#h')
         check(not errs and "1 auto ajanut" in h0 and "Toinen" in h1 and "liian vähän kuskeja" in h1 and await pg.locator('#rt tbody tr').count() == 2, "Spekkaus: uusi malli tulee vertailuun itse, kilpailijataulukko", f"{h0} | {h1} {errs}")
+        # RT24h-luokkalista: RacePalmin teksti sellaisenaan, nimien ääkköset ja numerot, suodatin
+        await pg.evaluate("document.getElementById('ros').open=true")
+        await pg.fill('#rosT', "PRO\n1 TIIMIÄ · AUTONUMEROT 1–99\n5\nTalli\nMUOKKAA →\nK · Jokü Muu\nALOITTELIJAT\n313\nToinen talli\nMUOKKAA →\nMatti Meikäläinen"); await pg.click('#rosS')
+        lk = await pg.evaluate("()=>{const f=Spek.lookup(Spek.roster('Matti Meikäläinen; Aloittelija; #313 T\\nAntti-Jussi Kaskinen; pro-am'));return [f('Matti Meikalainen2')?.k,f('Antti-Jussi Kaskinen')?.k,f('Matti Muu')]}")
+        await pg.select_option('#grp', 'Pro|Pro-Am'); await pg.wait_for_timeout(200)
+        check(not errs and lk == ['Aloittelijat', 'Pro-Am', None] and await pg.locator('#rt tbody tr').count() == 1 and await pg.locator('#sd tbody tr').count() == 2 and "puuttuu: M" in await pg.inner_text('#grpn') and "#5 Talli" in await pg.inner_text('#rt'), "Spekkaus: RT24h-luokkalista ja suodatin", f"{lk} {await pg.inner_text('#grpn')} {errs}")
         links = [f for f in _gl.glob(os.path.join(ROOT, "**", "*.html"), recursive=True) if os.sep + "spek" + os.sep not in f and _re.search(r"spek/|[Ss]pekka", open(f, encoding="utf-8").read())]
         check(not links, "Spekkaus: ei linkkiä Sorsan sivuilla", str(links))
         await pg.close()
