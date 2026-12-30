@@ -140,12 +140,12 @@
     const M = D.filter(d => d.m && d.m.length); if (!M.length) return null; const K = M[0].m.length, last = T.tl - (K - 1) * T.mini;
     return Array.from({ length: K }, (_, k) => { const t = wmed(M.filter(d => d.m.length === K).map(d => [d.m[k], d.w])); return t ? (k === K - 1 ? last : T.mini) / t * 3.6 : null })
   }
-  /* Stintit: saman auton peräkkäiset kierrokset ilman pittiä, sama kuski */
+  /* Stintit: saman auton peräkkäiset täydet kierrokset ilman pittiä, sama kuski. Pitti, hinaus ja Active Reset katkaisevat ajon (kierros jää kesken, numero puuttuu). Pudotus vasta 4 kierroksesta. */
   function stints(laps, ok) {
     const G = {}; laps.forEach(l => (G[[l.ses.sub || l.day, l.sn, l.num, l.team].join('|')] ||= []).push(l)); const out = [];
     for (const a of Object.values(G)) { a.sort((x, y) => x.n - y.n); let c = null; for (const l of a) { if (l.pit) { c = null; continue } if (!c || l.d !== c[c.length - 1].d || l.n !== c[c.length - 1].n + 1) out.push(c = []); c.push(l) } }
-    return out.map(a => { const l = a.filter(x => ok.has(x)); return { l, d: a[0].d, num: a[0].num, team: a[0].team, car: a[0].car, day: a[0].day } }).filter(s => s.l.length >= 4)
-      .map(s => { const l = s.l, K = []; for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) K.push((l[j].lt - l[i].lt) / (l[j].n - l[i].n)); const len = l[l.length - 1].n - l[0].n, b = med(K), c = med(l.map(x => x.lt - b * x.n)), mx = l.reduce((a, x) => a + x.n, 0) / l.length, sd = 1.4826 * med(l.map(x => Math.abs(x.lt - b * x.n - c))) * Math.sqrt(l.length / (l.length - 2)); return { ...s, n: l.length, pace: med(l.map(x => x.lt)), drop: b * len, dropE: tq(.95, l.length - 2) * sd / Math.sqrt(l.reduce((a, x) => a + (x.n - mx) ** 2, 0)) * len } })
+    return out.map(a => { const l = a.filter(x => ok.has(x)); return { l, d: a[0].d, num: a[0].num, team: a[0].team, car: a[0].car, day: a[0].day } }).filter(s => s.l.length >= 2)
+      .map(s => { const l = s.l, K = []; if (l.length < 4) return { ...s, n: l.length, pace: med(l.map(x => x.lt)), drop: null, dropE: null }; for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) K.push((l[j].lt - l[i].lt) / (l[j].n - l[i].n)); const len = l[l.length - 1].n - l[0].n, b = med(K), c = med(l.map(x => x.lt - b * x.n)), mx = l.reduce((a, x) => a + x.n, 0) / l.length, sd = 1.4826 * med(l.map(x => Math.abs(x.lt - b * x.n - c))) * Math.sqrt(l.length / (l.length - 2)); return { ...s, n: l.length, pace: med(l.map(x => x.lt)), drop: b * len, dropE: tq(.95, l.length - 2) * sd / Math.sqrt(l.reduce((a, x) => a + (x.n - mx) ** 2, 0)) * len } })
   }
 
   /* Luokkalista: rivit "Kuski; luokka; tiimi" tai RacePalmin osallistujalista sellaisenaan (luokan otsikko, numero, tiimi, kuskit pisteillä erotettuina) */

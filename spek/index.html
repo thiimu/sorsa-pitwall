@@ -80,7 +80,7 @@ details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;f
 <div class="scroll"><table id="mt"></table></div>
 <h2>Kilpailijat</h2><p class="m">Autot ajettuina kierrosaikoina, ei vakioitu. Tyypillinen = mediaani. Jos keskiarvo on selvästi hitaampi, auto tekee virheitä tai jää liikenteeseen. Hajonta = keskimmäisen puolikkaan leveys (vähintään 4 kierrosta). Yli 107 % kierrokset on laskettu erikseen. Napauta riviä, niin auto tulee vertailuun.</p>
 <div class="scroll"><table id="rt"></table></div>
-<h2>Pitkät ajot</h2><p class="m">Jokaisen auton pisin yhtenäinen ajo (vähintään 4 kierrosta) ajettuina kierrosaikoina, ei vakioitu. Pudotus = kierrosajan trendi ajon alusta loppuun; yksittäinen hidas kierros ei vaikuta siihen. Siinä näkyvät renkaat, polttoaineen keveneminen ja kuski yhdessä. Napauta riviä, niin auto tulee kuvaan tai poistuu siitä.</p>
+<h2>Pitkät ajot</h2><p class="m">Jokaisen auton pisin yhtenäinen ajo ajettuina kierrosaikoina, ei vakioitu. Krs = täydet kierrokset peräkkäin: lähtökierros ei ole mukana, ja pitti, hinaus ja Active Reset katkaisevat ajon. Pudotus (vähintään 4 kierrosta) = kierrosajan trendi ajon alusta loppuun; yksittäinen hidas kierros ei vaikuta siihen. Siinä näkyvät renkaat, polttoaineen keveneminen ja kuski yhdessä. Napauta riviä, niin auto tulee kuvaan tai poistuu siitä.</p>
 <svg id="st" role="img" aria-label="Kierrosajat stintin aikana, nopein alimpana"></svg>
 <div class="scroll"><table id="tt"></table></div>
 <h2>Data</h2><div class="row"><button class="btn" id="dir2" data-do="dir">Seuraa lokit-kansiota</button><button class="btn" data-do="file">Lisää tiedostoja</button><button class="btn" id="csv">Lataa CSV</button><button class="btn" id="clr">Tyhjennä kaikki</button></div>
@@ -101,5 +101,5 @@ details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;f
 <p><b>Lue tulokset näin.</b> ± on noin 90 %:n vaihteluväli. Mallien vertailussa se on laskettu kuskien eroista, yksittäisten autojen vertailussa kierrosten eroista. Autojen välinen ero sisältää aina myös kuskien eron. Himmeä palkki tai n. tarkoittaa, että ero mahtuu siihen. Huippunopeus on luotettavin luku, koska kuski vaikuttaa siihen vähiten; se lasketaan ilman imua ajetuilta kierroksilta. Muiden autojen polttoainemäärää ja setuppia ei näe.</p></details>
 <input type="file" id="fi" multiple accept=".jsonl" hidden>
 </main>
-<script src="laskenta.js?v=5"></script>
-<script src="sivu.js?v=5"></script></body></html>
+<script src="laskenta.js?v=6"></script>
+<script src="sivu.js?v=6"></script></body></html>
