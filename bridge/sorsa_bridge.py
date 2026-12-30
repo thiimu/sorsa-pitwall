@@ -721,7 +721,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.25"
+VERSION = "3.26"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -732,6 +732,56 @@ def r3(v):
 
 def at(arr, i):
     return arr[i] if arr is not None and i < len(arr) else None
+
+
+class LapLog:
+    """3.26: jokaisen auton jokainen kierros omaan tiedostoon (_laps.jsonl): osuusajat, huippu- ja mutkanopeudet ja 100 m ajat, 10 Hz datasta.
+    Toimii ilman kisa-avainta, katsojana ja passiivisena, eikä lähetä mitään pilveen (pilven osuusajat tyhjenevät uudessa sessiossa).
+    Rivit: ev=session (rata, osuusrajat), ev=car (auto, malli, tiimi, kuski; uudelleen kun muuttuu) ja ev=lap."""
+
+    def __init__(self, base):
+        self.path, self.f = base + "_laps.jsonl", None
+        self.sec, self.key, self.cars, self.stint, self.bm = Sectors(), None, {}, {}, None
+
+    def w(self, ev, **kw):
+        if self.f is None:                                   # tiedosto vasta, kun on kirjattavaa
+            self.f = open(self.path, "a", encoding="utf-8")
+        self.f.write(json.dumps({"ev": ev, "_t": round(time.time(), 1), **kw}, separators=(",", ":"), ensure_ascii=False, default=str) + "\n")
+        self.f.flush()
+
+    def step(self, src, info):
+        wk, drv = info.get("WeekendInfo") or {}, info.get("DriverInfo") or {}
+        sn, tl = src.get("SessionNum", 0) or 0, num(wk.get("TrackLength"))
+        if not tl:
+            return
+        s, key = self.sec, (wk.get("SubSessionID"), wk.get("SessionID"), sn)
+        drivers = [d for d in drv.get("Drivers") or [] if not d.get("CarIsPaceCar") and not d.get("IsSpectator") and d.get("CarIdx") is not None]
+        if key != self.key or s.bm != self.bm:
+            if key != self.key:
+                self.key, self.cars, self.stint = key, {}, {}
+                s.reset(wk.get("TrackID"), tl * 1000)
+            self.bm = s.bm
+            ses = (info.get("SessionInfo") or {}).get("Sessions") or []
+            cur = ses[sn] if 0 <= sn < len(ses) else {}
+            self.w("session", v=VERSION, sub=key[0], sid=key[1], sn=sn, type=cur.get("SessionType"), name=cur.get("SessionName"),
+                   tid=wk.get("TrackID"), track=wk.get("TrackDisplayName"), cfg=wk.get("TrackConfigName"), tl=round(tl * 1000, 1), bounds=s.bm, mini=MINI_M)
+        names = {}
+        for d in drivers:
+            n = names[d["CarIdx"]] = str(d.get("CarNumber"))
+            row = {"num": n, "car": d.get("CarScreenName"), "cs": d.get("CarScreenNameShort"), "cls": d.get("CarClassShortName"),
+                   "team": d.get("TeamName") or d.get("UserName"), "d": d.get("UserName"), "ir": d.get("IRating")}
+            if self.cars.get(n) != row:
+                self.cars[n] = row
+                self.w("car", **row)
+        s.mini = set(names.values())
+        s.step(src, drivers, drv.get("DriverCarIdx"), False)
+        out, s.out = s.out, []
+        for n, rec, _ in out:
+            if not n:
+                continue
+            k = self.stint[n] = 1 if n not in self.stint or rec.get("pit") else self.stint[n] + 1
+            self.w("lap", sn=sn, num=n, **rec, sl=k, tt=src.get("TrackTempCrew"), air=src.get("AirTemp"), wet=src.get("TrackWetness"),
+                   tod=src.get("SessionTimeOfDay"), fl=int(src.get("SessionFlags", 0) or 0) & 0xFFFF)
 
 
 class Events:
@@ -951,7 +1001,8 @@ class Logger:
         self.info_upd = None
         self.info_n = 0
         self.events = Events(self.base)
-        log(f"Loki: {self.base}.jsonl (+ _events.jsonl)")
+        self.laps = LapLog(self.base)
+        log(f"Loki: {self.base}.jsonl (+ _events.jsonl, _laps.jsonl)")
 
     def check_caridx(self, src, now):
         """3.17: kerran sessiossa minuutin datasta: saako muista autoista vaihteen, kierrokset ja ohjauksen (lokiin ja konsoliin)."""
@@ -982,6 +1033,12 @@ class Logger:
             self.events.step(src, info)
         except Exception as e:
             log(f"Tapahtumalokin virhe: {e}")
+        try:
+            self.laps.step(src, info)
+        except Exception as e:
+            if tick() - getattr(self, "laperr_t", -1e9) > 60:      # enintään kerran minuutissa
+                self.laperr_t = tick()
+                log(f"Kierroslokin virhe: {e}")
         mono = tick()
         if mono - self.last < 1.0:
             return
@@ -2944,6 +3001,25 @@ def selftest():
             raise AssertionError(f"{len(recs)} kierrosta, osuusajat {seg}, minisektorit {mini}")
         return f"{len(recs)} kierrosta, osuudet {seg}, minisektorit {mini}"
 
+    def laplog():
+        import tempfile
+        src, d = Fake(), tempfile.mkdtemp()
+        L = LapLog(os.path.join(d, "t"))
+        L.step(src, src.info())
+        for _ in range(2600):
+            src.freeze()
+            L.step(src, src.info())
+        time.sleep(0.7)
+        src.freeze()
+        L.step(src, src.info())
+        L.f.close()
+        with open(L.path, encoding="utf-8") as f:
+            R = [json.loads(x) for x in f]
+        laps = [x for x in R if x["ev"] == "lap"]
+        if R[0]["ev"] != "session" or sum(x["ev"] == "car" for x in R) != n or len({x["num"] for x in laps}) != n or not all(x.get("m") for x in laps[n:]):
+            raise AssertionError(f"{len(R)} riviä, {len(laps)} kierrosta")
+        return f"{len(laps)} kierrosta, {n} autoa, {os.path.getsize(L.path) // max(1, len(R))} t/rivi"
+
     def pusher():
         global DB_URL
         DB_URL = "http://127.0.0.1:9"                  # ei oikeaa kisaa: lähetykset epäonnistuvat hiljaa
@@ -2988,7 +3064,7 @@ def selftest():
         return f"ohjain 0: koodi {jg(0, ctypes.byref(info))}"
 
     print(f" Sorsa Bridge v{VERSION}: käynnistystesti", flush=True)
-    for name, fn in (("tiedostot", files), ("iRacing-yhteys", iracing), ("kenttädata", payload), ("osuudet ja minisektorit", sectors),
+    for name, fn in (("tiedostot", files), ("iRacing-yhteys", iracing), ("kenttädata", payload), ("osuudet ja minisektorit", sectors), ("kierrosloki", laplog),
                      ("Pitwall-lähetys", pusher), ("paikallinen sivu", http), ("ohjaimet (SDL, kaikki napit)", pads), ("ratin nappi (winmm)", wheel)):
         chk(name, fn)
     print(" KÄYNNISTYSTESTI " + ("OK" if not fails else "EPÄONNISTUI: " + ", ".join(fails)), flush=True)
