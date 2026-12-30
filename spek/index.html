@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fi"><head><meta charset="utf-8"><title>Spekkaus</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#101418;--p:#1a2026;--line:#323c46;--ink:#eef2f5;--mut:#a3b0bb;--a:#ff9a3d;--b:#5db4ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1080px;margin:auto;padding:20px 16px 48px}
+h1,h2,b.n{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.1}
+h1{font-size:clamp(28px,5vw,42px);margin:14px 0 12px;max-width:22ch;text-wrap:balance}h2{font-size:23px;margin:36px 0 4px}
+p{margin:0 0 12px;max-width:68ch}.m{color:var(--mut);font-size:14px}
+.demo{display:inline-block;background:var(--ink);color:var(--bg);font-weight:600;font-size:14px;padding:3px 10px;border-radius:4px}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}.ctl label{flex:1 1 150px;max-width:260px;font-size:14px;color:var(--mut)}
+select{display:block;width:100%;min-height:44px;margin-top:3px;font:600 16px Barlow,sans-serif;color:var(--ink);background:var(--p);border:1px solid var(--line);border-radius:6px;padding:0 10px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border-block:1px solid var(--line)}
+.kp div{background:var(--bg);padding:10px 12px;font-size:14px;color:var(--mut)}b.n{display:block;font-size:26px;color:var(--ink)}
+svg{display:block;width:100%;height:340px}svg text{font:600 14px Barlow,sans-serif}
+.bar{display:grid;grid-template-columns:108px minmax(0,1fr) 62px;gap:10px;align-items:center;height:30px;font-size:15px}
+.tr{position:relative;height:18px;background:linear-gradient(var(--mut),var(--mut)) 50%/1px 100% no-repeat}.tr i{position:absolute;inset-block:0;border-radius:2px}
+.r{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px 8px 0;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th{font-size:14px;color:var(--mut);font-weight:600}
+th:first-child,td:first-child{text-align:left}tbody tr[data-s=a] td:first-child{color:var(--a);font-weight:600}tbody tr[data-s=b] td:first-child{color:var(--b);font-weight:600}
+#map{height:auto;max-height:600px;touch-action:manipulation}#map .s{cursor:pointer}#map text{paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round}
+.sw{display:flex;margin:8px 0 10px}.sw button{min-height:44px;padding:0 16px;font:600 15px Barlow,sans-serif;color:var(--mut);background:none;border:1px solid var(--line);cursor:pointer}.sw button:first-child{border-radius:6px 0 0 6px}.sw button+button{border-left:0;border-radius:0 6px 6px 0}.sw [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin:0 0 6px}.key i{display:inline-block;width:22px;height:8px;border-radius:4px;margin-right:7px}
+.two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:8px 32px;align-items:center}
+button.bar{width:100%;border:0;background:none;color:inherit;font:inherit;font-size:15px;padding:0;text-align:left;cursor:pointer;height:36px}button.bar[aria-pressed=true]{background:var(--p);box-shadow:-6px 0 var(--p),6px 0 var(--p)}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.kp{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:14px}svg{height:300px}.bar{grid-template-columns:84px minmax(0,1fr) 76px}}
+[hidden]{display:none!important}
+.btn{min-height:44px;padding:0 16px;font:600 16px Barlow,sans-serif;color:var(--ink);background:var(--p);border:1px solid var(--line);border-radius:6px;cursor:pointer}.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 14px;align-items:center}
+#drop{border:2px dashed var(--line);border-radius:8px;padding:18px 16px;margin:0 0 20px}body.over #drop{border-color:var(--ink)}
+ol{padding-left:22px;margin:0 0 14px;max-width:68ch}li{margin:0 0 8px}code{font-size:.92em;background:var(--p);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;font-weight:600;min-height:28px}details[open] summary{margin-bottom:10px}
+.un{opacity:.45}.bar{grid-template-columns:84px minmax(0,1fr) 76px}.bar .r{white-space:nowrap}.fl{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0;overflow-wrap:anywhere}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}.chk input{width:20px;height:20px;accent-color:var(--ink)}
+#tt tbody tr{cursor:pointer}#tt tbody tr.on td:nth-child(2){text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+#tt td:nth-child(2),#tt th:nth-child(2),#tt td:nth-child(3),#tt th:nth-child(3),#ct td:nth-child(2),#ct th:nth-child(2){text-align:left}
+#err{color:var(--a);font-weight:600}#pr{height:220px}#topbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;font-size:14px;color:var(--mut)}
+</style></head><body><main>
+<div id="topbar"><span><span class="demo" id="demo" hidden>Esimerkkidata, keksitty</span> <span id="stat" role="status"></span></span></div>
+<p id="err" role="alert"></p>
+
+<section id="start">
+<h1>Spekkaa muiden autoja</h1>
+<div id="drop"><p>Avaa Bridgen <code>lokit</code>-kansio, niin sivu päivittyy itsestään treenin aikana. Voit myös raahata tähän <code>…_laps.jsonl</code>-tiedostoja.</p>
+<div class="row"><button class="btn main" data-do="dir">Seuraa lokit-kansiota</button><button class="btn" data-do="file">Valitse tiedostot</button><button class="btn" data-do="demo">Kokeile esimerkkidatalla</button></div>
+<p class="m" id="nodir" hidden>Kansion seuraaminen toimii tietokoneen Chromella ja Edgellä. Tällä selaimella valitse tiedostot.</p>
+<p class="m">Data pysyy tässä selaimessa. Sivu ei lähetä sitä mihinkään.</p></div>
+</section>
+
+<section id="app" hidden>
+<h1 id="h" aria-live="polite"></h1>
+<div class="ctl"><label for="own">Oma<select id="own"></select></label><label for="cmp">Vertaa<select id="cmp"></select></label><label for="eve">Ilta<select id="eve"></select></label><label for="cls" id="clsL">Luokka<select id="cls"></select></label><label for="wet" id="wetL">Keli<select id="wet"><option value="k">Kuiva</option><option value="m">Märkä</option></select></label><label for="trk" id="trkL">Rata<select id="trk"></select></label></div>
+<label class="chk"><input type="checkbox" id="fix" checked><span>Vakioi radan lämpö ja iRating</span></label><p class="m" id="fixn"></p>
+<div class="kp" id="kp"></div><p class="m" id="kpn" style="margin-top:8px"></p>
+<h2>Missä aika syntyy</h2><p class="m" id="sn"></p>
+<div class="sw" role="group" aria-label="Kartan näkymä"><button id="m0" aria-pressed="true">Aikaero</button><button id="m1" aria-pressed="false">Mutkanopeudet</button></div>
+<div class="key" id="key"></div>
+<div class="two" id="two"><svg id="map" role="img" aria-label="Ratakartta: kumpi on nopeampi missäkin"></svg><div id="se"></div></div>
+<h2>Nopeusero radan matkalla</h2><p class="m" id="prn"></p><svg id="pr" role="img" aria-label="Nopeusero 100 metrin välein"></svg>
+<div id="cS"><h2>Suurimmat erot mutkissa</h2><p class="m">Mutkan alin nopeus (km/h). ~ = ero mahtuu kuskien väliseen vaihteluun.</p>
+<div class="scroll"><table id="ct"></table></div></div>
+<div id="scS"><h2>Suoravauhti ja mutkavauhti</h2><p class="m">Oikealla nopea suoralla, ylhäällä nopea nopeissa mutkissa.</p>
+<svg id="sc" role="img" aria-label="Automallien huippunopeus ja nopeus nopeissa mutkissa"></svg></div>
+<h2>Kaikki mallit</h2><p class="m">Vauhti = mallin kuskien tyypillinen kierros. Mukana kaikki kierrokset paitsi pittikierrokset ja yli 107 % illan mediaanista. ⚠ = alle 20 kierrosta tai alle 3 kuskia: ero voi johtua kuskista.</p>
+<div class="scroll"><table id="mt"></table></div>
+<h2>Pitkät ajot</h2><p class="m">Jokaisen auton pisin yhtenäinen ajo (vähintään 4 kierrosta) ajettuina kierrosaikoina, ei vakioitu. Pudotus = kierrosajan trendi ajon alusta loppuun; yksittäinen hidas kierros ei vaikuta siihen. Napauta riviä, niin auto tulee kuvaan tai poistuu siitä.</p>
+<svg id="st" role="img" aria-label="Kierrosajat stintin aikana, nopein alimpana"></svg>
+<div class="scroll"><table id="tt"></table></div>
+<h2>Data</h2><div class="row"><button class="btn" data-do="dir">Seuraa lokit-kansiota</button><button class="btn" data-do="file">Lisää tiedostoja</button><button class="btn" id="csv">Lataa CSV</button><button class="btn" id="clr">Tyhjennä kaikki</button></div>
+<div id="files"></div>
+</section>
+
+<details id="help"><summary>Näin spekkaat</summary><ol>
+<li><b>Kerran:</b> lataa Bridge 3.26 tai uudempi. Aseta iRacingin asetuksista <i>Max Cars</i> suurimmaksi, sillä iRacing ei lähetä sen yli menevien autojen tietoja.</li>
+<li><b>Ennen treeniä:</b> käynnistä Bridge ilman kisan avainta. Jos se ehdottaa tallennettua kisaa, paina Enter 5 sekunnin sisällä ja jätä avain tyhjäksi. Muuten treenin data menee oikeaan kisaan.</li>
+<li>Liity palvelimelle katsojana. Autoa ei tarvitse ajaa, eikä ole väliä, ketä katsot.</li>
+<li>Avaa tämä sivu samalla koneella ja valitse <i>Seuraa lokit-kansiota</i>. Sivu lukee uudet kierrokset 20 sekunnin välein.</li>
+<li><b>Illan jälkeen:</b> sulje Bridge. Data jää tähän selaimeen, joten seuraava ilta tulee vanhan päälle. Toisen koneen lokit voit raahata mukaan; samat kierrokset lasketaan kerran.</li>
+<li><b>Ennen omaa kisaa:</b> liitä kisan linkki takaisin Bridgeen.</li></ol>
+<p><b>Lue tulokset näin.</b> ± on noin 90 %:n vaihteluväli, joka on laskettu mallin kuskien eroista. Himmeä palkki tai ~ tarkoittaa, että ero mahtuu siihen. Huippunopeus on luotettavin luku, koska kuski vaikuttaa siihen vähiten; se lasketaan ilman imua ajetuilta kierroksilta. Muiden autojen polttoainemäärää ja setuppia ei näe.</p></details>
+<input type="file" id="fi" multiple accept=".jsonl" hidden>
+</main>
+<script src="laskenta.js"></script>
+<script src="sivu.js"></script></body></html>

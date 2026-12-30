@@ -287,6 +287,22 @@ console.log(JSON.stringify({ok,l:n(0),r:n(1),ms:r.ms}))"""
         live = await pg.evaluate("()=>[...document.querySelectorAll('#rvkp div')].find(d=>/^Ero/.test(d.textContent))?.querySelector('b').textContent")
         check(live is not None and "tot" in r and abs(float(live.replace('−', '-').replace('+', '').replace(' s', '').replace(',', '.')) - r["tot"]) <= 0.1, "Coach: Ero sama Livessä ja Vertailussa", f"{live} vs {r.get('tot')}")
         await pg.close()
+        # Spekkaus (spek/, ei linkkiä muilta sivuilta): esimerkkidata, tunnetut mallierot löytyvät, tiimin nimi ei pääse HTML:ksi, mitään ei lähde ulos
+        pg, errs = await page(b, "spek/")
+        out = []; pg.on("request", lambda q: out.append(q.url) if not q.url.startswith((f"http://127.0.0.1:{PORT}", "blob:")) else None)
+        await pg.click('[data-do=demo]'); await pg.wait_for_timeout(1000)
+        await pg.select_option('#own', 'm:Aston Martin'); await pg.select_option('#cmp', 'm:BMW')
+        r = await pg.evaluate("""()=>{const L=Spek.merge(Spek.demo(tracks_(),B_()).map(x=>Spek.parse(x.text).laps)),C=Spek.clean(L),T=Spek.track(C,tracks_()),F=Spek.fit(C),D=n=>Spek.drivers(C.filter(l=>l.car===n),T,F,true),R=Spek.compare(D('Aston Martin'),D('BMW'),T);
+          return {v:R.vmax.d,vs:R.vmax.sure,n:R.nopea.d,ns:R.nopea.sure,t:F.relT,i:F.relI,dup:Spek.merge([L,L]).length===L.length}}""".replace("tracks_()", "window.__t").replace("B_()", "[1771,3849,5413,7678,10117,12003,14940,16856,18506,20545,24193]").replace("()=>{", "async()=>{window.__t=await(await fetch('../core/tracks/252.json')).json();", 1))
+        check(not errs and "nopeissa mutkissa" in await pg.inner_text('#h') and await pg.locator('#map .s').count() == 11, "Spekkaus: esimerkkidata, otsikko ja ratakartta", str(errs))
+        check(abs(r["v"] + 4.3) < .8 and r["vs"] and r["ns"] and 1 < r["n"] < 4 and abs(r["t"] - .0006) < .0003 and abs(r["i"] + .055) < .02 and r["dup"], "Spekkaus: tunnetut erot, lämpö ja iRating löytyvät datasta", str(r))
+        js = "\n".join(json.dumps(x) for x in [{"ev": "session", "_t": 1798740000, "sub": 1, "sn": 0, "tid": 9, "tl": 4000, "bounds": None, "mini": 100, "track": "X"}, {"ev": "car", "num": "7", "car": "<i id=xss>", "team": "<i id=xss>", "d": "K", "ir": 1}]
+                       + [{"ev": "lap", "_t": 1798740100 + 90 * k, "sn": 0, "num": "7", "lt": 90 + k / 9, "s": None, "pit": False, "d": "K", "n": k, "sl": k, "m": [2.25] * 40} for k in range(1, 7)]) + '\n{"ev":"lap","_t'
+        await pg.set_input_files('#fi', {"name": "a_laps.jsonl", "mimeType": "text/plain", "buffer": js.encode()}); await pg.wait_for_timeout(800)
+        check(not errs and not out and await pg.locator('#xss').count() == 0 and await pg.locator('#tt tbody tr').count() == 1, "Spekkaus: oma loki (tuntematon rata, kesken oleva rivi), nimet tekstinä, ei liikennettä ulos", f"{errs} {out}")
+        links = [f for f in _gl.glob(os.path.join(ROOT, "**", "*.html"), recursive=True) if os.sep + "spek" + os.sep not in f and _re.search(r"spek/|[Ss]pekka", open(f, encoding="utf-8").read())]
+        check(not links, "Spekkaus: ei linkkiä Sorsan sivuilla", str(links))
+        await pg.close()
         await b.close()
     print(f"\n{len(FAILS)} virhettä" if FAILS else "\nKaikki testit OK")
     sys.exit(1 if FAILS else 0)
