@@ -8,6 +8,12 @@ function fixText(s) {
     try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) { return new TextDecoder('windows-1252').decode(b); }
   });
 }
+// Döttinger Höhe on Gesamtstrecke 24h as lap fractions: flat out all the way, before the braking for Hohenrain
+const STRAIGHT = [0.880, 0.965];
+// speed trace: one point per TRACE_STEP metres, two base-36 characters each, resolution 0.25 km/h
+const TRACE_STEP = 25;
+const packSpeed = v => Math.max(0, Math.min(1295, Math.round(v * 4))).toString(36).padStart(2, '0');
+const unpackTrace = s => (s.match(/../g) || []).map(x => parseInt(x, 36) / 4);
 async function parseIbt(readRange, fileSize, fileName, onProgress) {
   const hb = new DataView(await readRange(0, 144));
   const tickRate = hb.getInt32(8, true) || 60;
@@ -40,7 +46,7 @@ async function parseIbt(readRange, fileSize, fileName, onProgress) {
     t: ['SessionTime', Float64Array], p: ['LapDistPct', Float32Array], f: ['FuelLevel', Float32Array],
     pit: ['OnPitRoad', Uint8Array], on: ['IsOnTrack', Uint8Array], llt: ['LapLastLapTime', Float32Array],
     inc: ['PlayerCarMyIncidentCount', Int32Array], tt: [vars.TrackTempCrew ? 'TrackTempCrew' : 'TrackTemp', Float32Array],
-    pa: ['PlayerCarPowerAdjust', Float32Array], wp: ['PlayerCarWeightPenalty', Float32Array]
+    v: ['Speed', Float32Array], pa: ['PlayerCarPowerAdjust', Float32Array], wp: ['PlayerCarWeightPenalty', Float32Array]
   };
   const A = {}, V = {};
   for (const k in ch) { A[k] = new ch[k][1](n); V[k] = vars[ch[k][0]] || null; }
@@ -66,15 +72,18 @@ async function parseIbt(readRange, fileSize, fileName, onProgress) {
       X.push({ i, t: A.t[i - 1] + fr * (A.t[i] - A.t[i - 1]), f: A.f[i - 1] + fr * (A.f[i] - A.f[i - 1]) });
     }
   }
-  const laps = []; let stint = 1, stintLap = 0, broken = 0, newStint = false;
+  const onStraight = /gesamtstrecke 24h/i.test(meta.track || '');
+  const at = (a, b, q) => { for (let j = a; j < b; j++) if (A.p[j] <= q && A.p[j + 1] > q) return A.t[j] + (q - A.p[j]) / (A.p[j + 1] - A.p[j]) * (A.t[j + 1] - A.t[j]); return null; };
+  const laps = [], span = []; let stint = 1, stintLap = 0, broken = 0, newStint = false;
   for (let k = 0; k + 1 < X.length; k++) {
     const a = X[k], b = X[k + 1];
-    let gap = false, pit = false, refuel = false, ts = 0, tn = 0;
+    let gap = false, pit = false, refuel = false, ts = 0, tn = 0, vm = 0;
     for (let j = a.i; j <= b.i; j++) {
       if (j > a.i && (A.t[j] - A.t[j - 1] > 1 || !A.on[j])) gap = true;
       if (A.pit[j]) pit = true;
       if (j > a.i && A.f[j] - A.f[j - 1] > 0.3) refuel = true;
       if (V.tt) { ts += A.tt[j]; tn++; }
+      if (A.v[j] > vm) vm = A.v[j];
     }
     let time = b.t - a.t;
     if (gap || time < 20) { broken++; continue; }
@@ -83,7 +92,20 @@ async function parseIbt(readRange, fileSize, fileName, onProgress) {
     pit = pit || refuel;
     if (pit) { if (stintLap > 0) newStint = true; }
     else { if (newStint) { stint++; stintLap = 0; newStint = false; } stintLap++; }
-    laps.push({ n: laps.length + 1, time: +time.toFixed(3), fuel: pit ? null : +(a.f - b.f).toFixed(3), f0: +a.f.toFixed(2), pit, inc: V.inc ? A.inc[b.i - 1] - A.inc[a.i] : null, temp: tn ? +(ts / tn).toFixed(1) : null, stint, stintLap: pit ? null : stintLap, official });
+    let vs = null;
+    if (V.v && !pit && onStraight && meta.lenM) {
+      const t0 = at(a.i, b.i - 1, STRAIGHT[0]), t1 = at(a.i, b.i - 1, STRAIGHT[1]);
+      if (t0 != null && t1 > t0) vs = (STRAIGHT[1] - STRAIGHT[0]) * meta.lenM / (t1 - t0) * 3.6;
+    }
+    span.push([a.i, b.i]);
+    laps.push({ n: laps.length + 1, time: +time.toFixed(3), fuel: pit ? null : +(a.f - b.f).toFixed(3), f0: +a.f.toFixed(2), pit, inc: V.inc ? A.inc[b.i - 1] - A.inc[a.i] : null, temp: tn ? +(ts / tn).toFixed(1) : null, stint, stintLap: pit ? null : stintLap, official, ...(V.v && !pit ? { v: +(vm * 3.6).toFixed(1), vs: vs == null ? null : +vs.toFixed(1) } : {}) });
+  }
+  // speed trace of the best lap, for comparisons added later
+  let trace = null; const bi = laps.reduce((m, l, i) => l.pit ? m : m < 0 || l.time < laps[m].time ? i : m, -1);
+  if (V.v && bi >= 0 && meta.lenM) {
+    const [i0, i1] = span[bi], N = Math.floor(meta.lenM / TRACE_STEP); let j = i0, out = '';
+    for (let k = 0; k < N; k++) { const q = k * TRACE_STEP / meta.lenM; while (j < i1 - 1 && A.p[j] < q) j++; out += packSpeed(A.v[j] * 3.6); }
+    trace = { lap: laps[bi].n, step: TRACE_STEP, v: out };
   }
   // BoP from telemetry (garage BoP also in test drive); YAML values as fallback
   if (V.pa || V.wp) {
@@ -98,7 +120,7 @@ async function parseIbt(readRange, fileSize, fileName, onProgress) {
     id: fileName + '|' + fileSize + '|' + (startDate || ''), fileName, size: fileSize, date: startDate,
     driver: meta.driver, team: meta.team, car: meta.car, track: meta.track, tankL: meta.tankL, maxL: meta.maxL, eventType: meta.eventType, bop: meta.bop,
     wx: meta.wx, timeOfDay: meta.timeOfDay, simDate: meta.simDate, weather: meta.weather, skies: meta.skies,
-    laps, broken
+    wing: meta.wing, trace, laps, broken
   };
 }
 
@@ -119,11 +141,16 @@ function parseSessionInfo(si) {
     }
   }
   const tr = g(/TrackDisplayName:[ \t]*(.*)/), cfg = g(/TrackConfigName:[ \t]*(.*)/);
+  // rear wing from the setup itself (Chassis), not from the aero calculator page above it
+  const cs = si.slice(Math.max(0, si.search(/\nCarSetup:/))), ch = cs.search(/\n Chassis:/);
+  const wre = /\n[ \t]+(?:Rear)?Wing(?:Angle|Setting|Position)?:[ \t]*(\S.*)/, wing = (ch >= 0 && g(wre, cs.slice(ch))) || (si.search(/\nCarSetup:/) >= 0 ? g(wre, cs) : null);
+  const len = parseFloat(g(/TrackLength:[ \t]*([\d.]+)/));
   const max = parseFloat(g(/DriverCarFuelMaxLtr:[ \t]*([\d.]+)/)), pct = parseFloat(g(/DriverCarMaxFuelPct:[ \t]*([\d.]+)/));
   return {
     driver: driver || 'Tuntematon', team, car: car || 'Tuntematon auto',
     track: [tr, cfg].filter(Boolean).join(' – ') || null,
     tankL: isFinite(max) ? +(max * (isFinite(pct) ? pct : 1)).toFixed(1) : null, maxL: isFinite(max) ? max : null,
+    wing: wing ? wing.replace(/[ \t]*(degrees|deg)\b/, '°').replace(/(\d)\.0(?=°|$)/, '$1').replace('.', ',') : null, lenM: isFinite(len) ? len * 1000 : null,
     eventType: g(/EventType:[ \t]*(.*)/),
     bop: { power: isFinite(pw) ? 100 + pw : null, weight: isFinite(wt) ? wt : null, fuel: isFinite(pct) ? +(pct * 100).toFixed(1) : (isFinite(cf) ? +(cf * 100).toFixed(1) : null) },
     wx: {
@@ -135,4 +162,4 @@ function parseSessionInfo(si) {
     timeOfDay: g(/TimeOfDay:[ \t]*(.*)/), simDate: g(/\n[ \t]*Date:[ \t]*(.*)/), weather: g(/TrackWeatherType:[ \t]*(.*)/), skies: g(/TrackSkies:[ \t]*(.*)/)
   };
 }
-if (typeof module !== 'undefined') module.exports = { parseIbt, parseSessionInfo, fixText };
+if (typeof module !== 'undefined') module.exports = { parseIbt, parseSessionInfo, fixText, unpackTrace };

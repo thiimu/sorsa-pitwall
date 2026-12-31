@@ -1,6 +1,6 @@
 import struct, sys, math, random
-def make(path, driver, car, base, laps=9, tick=60, pw=0.0, wt=0.0, fp=0.98, tod='3:00 pm', noise=1.2, fuel0=110.0, burn=15.5, event='Test', enc='latin1'):
-    vars_=[('SessionTime',5),('LapDistPct',4),('FuelLevel',4),('OnPitRoad',1),('IsOnTrack',1),('LapLastLapTime',4),('PlayerCarMyIncidentCount',2),('TrackTempCrew',4)]
+def make(path, driver, car, base, laps=9, tick=60, pw=0.0, wt=0.0, fp=0.98, tod='3:00 pm', noise=1.2, fuel0=110.0, burn=15.5, event='Test', enc='latin1', hum=50, wdir='SE', temp=25.0, vtop=272.0, vstr=263.0, wing='6.0 degrees'):
+    vars_=[('SessionTime',5),('LapDistPct',4),('FuelLevel',4),('OnPitRoad',1),('IsOnTrack',1),('LapLastLapTime',4),('PlayerCarMyIncidentCount',2),('TrackTempCrew',4),('Speed',4)]
     sizes={1:1,2:4,4:4,5:8}; off=0; vh=b''
     for nm,tp in vars_:
         vh+=struct.pack('<iii?3x',tp,off,1,False)+nm.encode().ljust(32,b'\0')+b''.ljust(64,b'\0')+b''.ljust(32,b'\0'); off+=sizes[tp]
@@ -9,16 +9,17 @@ def make(path, driver, car, base, laps=9, tick=60, pw=0.0, wt=0.0, fp=0.98, tod=
  EventType: {event}
  TrackDisplayName: Nürburgring Combined
  TrackConfigName: Gesamtstrecke 24h
+ TrackLength: 25.1764 km
  TrackWeatherType: Static
  TrackSkies: Mostly Cloudy
  TrackCleanup: 1
  WeekendOptions:
   WeatherType: Static
   Skies: Mostly Cloudy
-  WindDirection: SE
+  WindDirection: {wdir}
   WindSpeed: 4.83 km/h
   WeatherTemp: 21.11 C
-  RelativeHumidity: 50 %
+  RelativeHumidity: {hum} %
   TimeOfDay: {tod}
   Date: 2027-06-21
 SessionInfo:
@@ -45,23 +46,35 @@ DriverInfo:
    UserName: Other
    CarScreenName: X
 SplitTimeInfo:
+ Sectors:
+CarSetup:
+ TiresAero:
+  AeroBalanceCalc:
+   RearWingAngle: 0.0 degrees
+ Chassis:
+  Rear:
+   RearWingAngle: {wing}
 """.encode(enc)
     vhoff=144; sioff=vhoff+len(vh); bufoff=sioff+len(si)
-    recs=[]; t=100.0; fuel=fuel0; llt=-1; inc=0; random.seed(hash(driver+car)%1000)
+    recs=[]; t=100.0; fuel=fuel0; llt=-1; inc=0; random.seed(driver+car+tod+str(laps))
     # out lap from pit (pit flag first 5s), then laps
     for L in range(laps):
         lt=base+random.gauss(0,noise)+0.15*L
         n=int(lt*tick)
+        # nopeus: Döttinger Höhe (0,87–0,97) suoranopeudella, lopussa huippu, muu kierros tasaista
+        vs=vstr/3.6+random.gauss(0,.2); vt=vtop/3.6+random.gauss(0,.2); LEN=25176.4
+        tr=lt-0.085*LEN/vs-0.015*LEN/vt; vr=0.9*LEN/tr; dist=0.0
         for s in range(n):
-            p=s/n; pit=1 if (L==0 and p<0.05) or (L==laps-1 and p>0.95) else 0
+            p=min(dist/LEN,0.99999); v=vs if 0.87<=p<0.955 else vt if 0.955<=p<0.97 else vr; dist+=v/tick
+            pit=1 if (L==0 and p<0.05) or (L==laps-1 and p>0.95) else 0
             if L==laps-1 and p>0.97: fuel=min(118,fuel+0.5)
-            recs.append(struct.pack('<dff??fif',t,p,fuel,bool(pit),True,llt,inc,25.0+L*0.1))
+            recs.append(struct.pack('<dff??fiff',t,p,fuel,bool(pit),True,llt,inc,temp+L*0.1,v))
             t+=1/tick; fuel-=burn/n
             if s==int(0.5*n) and L==3: inc+=2
         llt=lt
     # one sample after crossing
     for s in range(int(tick*2)):
-        recs.append(struct.pack('<dff??fif',t,s/(base*tick),fuel,False,True,llt,inc,25.0)); t+=1/tick
+        recs.append(struct.pack('<dff??fiff',t,s/(base*tick),fuel,False,True,llt,inc,temp,50.0)); t+=1/tick
     hdr=struct.pack('<10i',2,1,tick,1,len(si),sioff,len(vars_),vhoff,1,buflen)+struct.pack('<2i',0,0)
     hdr+=struct.pack('<4i',0,bufoff,0,0)+b'\0'*48
     sub=struct.pack('<qddii',1768600000,0.0,0.0,laps,len(recs))
@@ -80,7 +93,15 @@ if __name__ == '__main__':
               ('Eetu Harjunpää', A, 498.7), ('Eetu Harjunpää', P, 498.1)]
     hot = [('Otso Mäkitalo', A, 493.4), ('Otso Mäkitalo', M, 492.6), ('Otso Mäkitalo', P, 492.9),
            ('Lassi Vuorela', A, 496.5), ('Lassi Vuorela', M, 496.0), ('Eetu Harjunpää', A, 495.1), ('Eetu Harjunpää', P, 494.9)]
+    ilta = dict(tod='8:00 pm', hum=80, wdir='NW', temp=21.0)
+    evening = [('Otso Mäkitalo', A, 495.6), ('Otso Mäkitalo', M, 495.3), ('Otso Mäkitalo', P, 494.9),
+               ('Lassi Vuorela', A, 498.9), ('Lassi Vuorela', M, 498.8), ('Eetu Harjunpää', A, 497.2), ('Eetu Harjunpää', P, 496.4)]
+    top = {A: (270.4, 262.1, '6.0 degrees'), M: (268.2, 260.3, '5.0 degrees'), P: (272.9, 264.0, '7.5 degrees')}
+    def spd(c, up=0.0): return dict(vtop=top[c][0] + up, vstr=top[c][1] + up, wing=top[c][2])
     for i, (d, c, b) in enumerate(stints):
-        make(f'{out}/stintti{i + 1}.ibt', d, c, b, fp=1.0, noise=1.0)
+        make(f'{out}/stintti{i + 1}.ibt', d, c, b, fp=1.0, noise=1.0, temp=38.0, **spd(c))
+    for i, (d, c, b) in enumerate(evening):
+        make(f'{out}/ilta{i + 1}.ibt', d, c, b, fp=1.0, noise=1.0, **ilta, **spd(c, -1.6))
     for i, (d, c, b) in enumerate(hot):
-        make(f'{out}/hotlap{i + 1}.ibt', d, c, b, laps=4, fp=1.0, noise=0.4, fuel0=47)
+        make(f'{out}/hotlap{i + 1}.ibt', d, c, b, laps=4, fp=1.0, noise=0.4, fuel0=47, temp=38.0, **spd(c, 1.1))
+

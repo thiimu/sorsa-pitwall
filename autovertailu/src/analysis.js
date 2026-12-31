@@ -1,15 +1,16 @@
 // Car comparison with driver adjustment and 95 % confidence intervals.
 //
-// Race pace: for every driver-car pair with at least MIN_LAPS clean stint laps we take the median lap.
-// Model: median[d,c] = level[d] + effect[c], effect[baseline] = 0, fitted by weighted least squares.
-// Weight of a pair = 1 / SE², SE = 1.2533 · σ / √n (standard error of a median), σ = pooled robust lap scatter.
-// Pairs disagree more than lap scatter explains, because a car suits one driver better than another.
-// That extra variance is estimated from the data (χ²) but blended with a prior: car-to-driver fit varies
-// by about FIT_SD seconds, worth PRIOR_DOF observations. With little data the prior keeps the interval
-// steady instead of letting it jump with chance; with more data the measured disagreement takes over.
-// Hotlap: best lap per driver-car pair, unweighted least squares, interval from residual scatter only.
+// Race pace: median clean stint lap for every driver, weather and car with at least MIN_LAPS laps.
+// Model: median[d,w,c] = level[d,w] + effect[c], effect[baseline] = 0. The level is separate for each weather,
+// so cars are only ever compared inside one weather and a fast weather never helps a car.
+// Errors (generalized least squares): lap scatter SE² = (1.2533 · σ)² / n, plus how a car suits a driver.
+// Suitability varies by about FIT_SD = 0.5 s: FIT_SHARED of it follows the driver and car into every weather,
+// FIT_WX is specific to one weather. Therefore one driver in two weathers does not count as two drivers.
+// The overall scale is estimated from the data (χ²) but blended with that prior, worth PRIOR_DOF observations:
+// with little data the interval stays steady, with more data the measured disagreement takes over.
+// Hotlap: best lap, same structure, but the interval comes from residual scatter only.
 // No manual threshold: a car is faster or slower only when its whole 95 % interval is on one side of zero.
-const MIN_LAPS = 3, FIT_SD = 0.5, PRIOR_DOF = 4;
+const MIN_LAPS = 3, FIT_SHARED = 0.4, FIT_WX = 0.3, PRIOR_DOF = 4;
 function median(a) { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
 function mean(a) { return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; }
 function sd(a) { if (a.length < 2) return null; const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); }
@@ -29,30 +30,46 @@ function invert(M) {
   return A.map(r => r.slice(n));
 }
 
-// cells: [{d, c, y, w}]; returns levels, effects with SE and t, or null if the baseline has no data
-function fit(cells, base, residualOnly) {
-  const linked = new Set([base]), ld = new Set(); let grew = true;
-  while (grew) { grew = false; for (const x of cells) { if (linked.has(x.c) && !ld.has(x.d)) { ld.add(x.d); grew = true; } if (ld.has(x.d) && !linked.has(x.c)) { linked.add(x.c); grew = true; } } }
+// cells: [{d, w, c, y, se}] -> effects with SE and t, or null if the baseline has no data.
+// Vf(x, z) gives the error covariance of two cells. L holds the weights that turn y into the estimates.
+const gk = x => x.d + '\u0001' + x.w;
+function fit(cells, base, Vf, residualOnly) {
+  const linked = new Set([base]), lg = new Set(); let grew = true;
+  while (grew) { grew = false; for (const x of cells) { const k = gk(x); if (linked.has(x.c) && !lg.has(k)) { lg.add(k); grew = true; } if (lg.has(k) && !linked.has(x.c)) { linked.add(x.c); grew = true; } } }
   const cl = cells.filter(x => linked.has(x.c));
   if (!cl.some(x => x.c === base)) return null;
-  const D = [...new Set(cl.map(x => x.d))], C = [...new Set(cl.map(x => x.c))].filter(c => c !== base);
-  const p = D.length + C.length, M = Array.from({ length: p }, () => Array(p).fill(0)), v = Array(p).fill(0);
-  const cols = x => [D.indexOf(x.d), x.c === base ? -1 : D.length + C.indexOf(x.c)].filter(i => i >= 0);
-  for (const x of cl) { const k = cols(x); for (const i of k) { v[i] += x.w * x.y; for (const j of k) M[i][j] += x.w; } }
+  const G = [...new Set(cl.map(gk))], C = [...new Set(cl.map(x => x.c))].filter(c => c !== base), p = G.length + C.length, n = cl.length;
+  const V = cl.map(x => cl.map(z => Vf(x, z))), Vi = invert(V); if (!Vi) return null;
+  const cols = cl.map(x => [G.indexOf(gk(x)), x.c === base ? -1 : G.length + C.indexOf(x.c)].filter(i => i >= 0));
+  const XV = Array.from({ length: p }, () => Array(n).fill(0)); // XᵀV⁻¹
+  cols.forEach((k, r) => { for (const i of k) for (let q = 0; q < n; q++) XV[i][q] += Vi[r][q]; });
+  const M = XV.map(row => { const o = Array(p).fill(0); cols.forEach((k, q) => { for (const j of k) o[j] += row[q]; }); return o; });
   const inv = invert(M); if (!inv) return null;
-  const beta = inv.map(r => r.reduce((s, a, j) => s + a * v[j], 0));
-  const a = {}, b = { [base]: 0 }; D.forEach((d, i) => a[d] = beta[i]); C.forEach((c, j) => b[c] = beta[D.length + j]);
-  let chi2 = 0; for (const x of cl) chi2 += x.w * (x.y - a[x.d] - b[x.c]) ** 2;
-  const dof = cl.length - p;
-  let scale, t;
-  if (residualOnly) { scale = dof > 0 ? chi2 / dof : null; t = tq(dof); }
-  else {
-    const prior = 1 + FIT_SD * FIT_SD * mean(cl.map(x => x.w));
-    scale = (PRIOR_DOF * prior + chi2) / (PRIOR_DOF + dof); t = tq(PRIOR_DOF + dof);
-  }
-  const se = { [base]: 0 }; C.forEach((c, j) => se[c] = scale == null ? null : Math.sqrt(inv[D.length + j][D.length + j] * scale));
-  const pairs = c => c === base ? [] : cl.filter(x => x.c === c).map(x => { const y = cl.find(y => y.d === x.d && y.c === base); return y ? { d: x.d, delta: x.y - y.y } : null; }).filter(Boolean);
-  return { a, b, se, t, dof, pairs, linked };
+  const L = inv.map(r => cl.map((_, q) => r.reduce((s, a, i) => s + a * XV[i][q], 0)));
+  const beta = L.map(r => r.reduce((s, a, q) => s + a * cl[q].y, 0));
+  const a = {}, b = { [base]: 0 }; G.forEach((d, i) => a[d] = beta[i]); C.forEach((c, j) => b[c] = beta[G.length + j]);
+  const e = cl.map((x, q) => x.y - cols[q].reduce((s, i) => s + beta[i], 0));
+  const chi2 = e.reduce((s, x, i) => s + x * Vi[i].reduce((q, v, j) => q + v * e[j], 0), 0), dof = n - p;
+  const scale = residualOnly ? (dof > 0 ? chi2 / dof : null) : (PRIOR_DOF + chi2) / (PRIOR_DOF + dof), t = tq(residualOnly ? dof : PRIOR_DOF + dof);
+  const se = { [base]: 0 }; C.forEach((c, j) => se[c] = scale == null ? null : Math.sqrt(inv[G.length + j][G.length + j] * scale));
+  // one entry per driver: mean over the weathers in which the driver drove both cars
+  const pairs = c => { if (c === base) return []; const by = {}; for (const x of cl) if (x.c === c) { const y = cl.find(y => y.c === base && gk(y) === gk(x)); if (y) (by[x.d] = by[x.d] || []).push(x.y - y.y); } return Object.entries(by).map(([d, v]) => ({ d, delta: mean(v) })); };
+  const weights = c => { const j = C.indexOf(c); return new Map(j < 0 ? [] : cl.map((x, q) => [x, L[G.length + j][q]])); };
+  return { a, b, se, t, dof, pairs, linked, chi2, weights };
+}
+const paceV = (x, z) => (x === z ? x.se ** 2 + FIT_WX ** 2 : 0) + (x.d === z.d && x.c === z.c ? FIT_SHARED ** 2 : 0);
+const hotV = (x, z) => (x === z ? 0.36 : 0) + (x.d === z.d && x.c === z.c ? 0.64 : 0);
+
+// Does the gap to the baseline differ between two weathers? The difference of the two single-weather estimates,
+// with their joint error: what suits a driver in both weathers cancels out.
+function weatherChange(cells, base, c, w1, w2) {
+  const F1 = fit(cells.filter(x => x.w === w1), base, paceV), F2 = fit(cells.filter(x => x.w === w2), base, paceV);
+  if (!F1 || !F2 || !F1.linked.has(c) || !F2.linked.has(c) || c === base) return null;
+  const lin = [...[...F2.weights(c)], ...[...F1.weights(c)].map(([x, v]) => [x, -v])];
+  let v = 0; for (const [x, p] of lin) for (const [z, q] of lin) v += p * q * paceV(x, z);
+  const dof = PRIOR_DOF + F1.dof + F2.dof, scale = (PRIOR_DOF + F1.chi2 + F2.chi2) / dof, ci = tq(dof) * Math.sqrt(v * scale);
+  const delta = F2.b[c] - F1.b[c], n = Math.min(F1.pairs(c).length, F2.pairs(c).length);
+  return { delta, ci, n, verdict: n < 2 ? 'Tarvitaan kaksi kuskia molemmissa keleissä' : delta + ci < 0 ? 'Suhteessa nopeampi illalla' : delta - ci > 0 ? 'Suhteessa hitaampi illalla' : 'Ei mitattavaa muutosta' };
 }
 
 function verdictOf(delta, ci, nPairs) {
@@ -63,7 +80,8 @@ function verdictOf(delta, ci, nPairs) {
 }
 
 function analyse(sessions, opt) {
-  const S = sessions.filter(s => s.on !== false);
+  const wx = s => s.w || 'ip', all = sessions.filter(s => s.on !== false);
+  const S = opt.view ? all.filter(s => wx(s) === opt.view) : all;
   const ST = S.filter(s => s.kind !== 'hot'), HT = S.filter(s => s.kind === 'hot');
   const cars = [...new Set(S.map(s => s.car))];
   const drivers = [...new Set(S.map(s => s.driver))];
@@ -72,28 +90,29 @@ function analyse(sessions, opt) {
   // race pace cells
   const cell = {};
   for (const s of ST) for (const l of s.laps) if (!l.pit) {
-    const k = s.driver + '\u0001' + s.car;
-    (cell[k] = cell[k] || { d: s.driver, c: s.car, t: [] }).t.push(l.time);
+    const k = s.driver + '\u0001' + wx(s) + '\u0001' + s.car;
+    (cell[k] = cell[k] || { d: s.driver, w: wx(s), c: s.car, t: [] }).t.push(l.time);
   }
   const cells = Object.values(cell).filter(x => x.t.length >= MIN_LAPS);
   let num = 0, den = 0; for (const x of cells) { const s = rsd(x.t); num += (x.t.length - 1) * s * s; den += x.t.length - 1; }
-  const sigma = den && num > 0 ? Math.sqrt(num / den) : 1;
-  for (const x of cells) { x.y = median(x.t); x.n = x.t.length; x.se = 1.2533 * sigma / Math.sqrt(x.n); x.w = 1 / (x.se * x.se); }
-  const F = fit(cells, base, false);
+  const sigma = opt.sigma || (den && num > 0 ? Math.sqrt(num / den) : 1);
+  for (const x of cells) { x.y = median(x.t); x.n = x.t.length; x.se = 1.2533 * sigma / Math.sqrt(x.n); }
+  const F = fit(cells, base, paceV);
   const a = F ? F.a : {};
 
   // hotlap cells
   const hcell = {};
   for (const s of HT) for (const l of s.laps) if (!l.pit) {
-    const k = s.driver + '\u0001' + s.car;
-    const x = hcell[k] = hcell[k] || { d: s.driver, c: s.car, y: Infinity, w: 1 };
+    const k = s.driver + '\u0001' + wx(s) + '\u0001' + s.car;
+    const x = hcell[k] = hcell[k] || { d: s.driver, w: wx(s), c: s.car, y: Infinity };
     x.y = Math.min(x.y, l.time);
   }
   const hcells = Object.values(hcell);
-  const H = fit(hcells, base, true);
+  const H = fit(hcells, base, hotV, true);
 
-  const hasCell = (d, c) => a[d] != null && cells.some(x => x.d === d && x.c === c);
-  const adjLaps = c => { const out = []; for (const s of ST) if (s.car === c && hasCell(s.driver, c)) for (const l of s.laps) if (!l.pit) out.push(l.time - a[s.driver]); return out; };
+  const lev = s => a[s.driver + '\u0001' + wx(s)];
+  const hasCell = s => lev(s) != null && cells.some(x => x.d === s.driver && x.w === wx(s) && x.c === s.car);
+  const adjLaps = c => { const out = []; for (const s of ST) if (s.car === c && hasCell(s)) for (const l of s.laps) if (!l.pit) out.push(l.time - lev(s)); return out; };
   const baseMed = median(cells.filter(x => x.c === base).flatMap(x => x.t)) || 495;
   const lapsPer24h = 86400 / baseMed;
   const rows = cars.map(c => {
@@ -126,9 +145,33 @@ function analyse(sessions, opt) {
     };
   });
   rows.sort((x, y) => (x.isBase ? -1 : y.isBase ? 1 : (x.delta ?? x.hotDelta ?? 1e9) - (y.delta ?? y.hotDelta ?? 1e9)));
-  const matrix = drivers.map(d => ({ d, cells: Object.fromEntries(cars.map(c => { const x = cell[d + '\u0001' + c], h = hcell[d + '\u0001' + c]; return [c, x || h ? { m: x ? median(x.t) : null, n: x ? x.t.length : 0, ok: !!x && x.t.length >= MIN_LAPS, hot: h ? h.y : null } : null]; })) }));
+  const ws = ['ip', 'ilta'].filter(w => S.some(s => wx(s) === w));
+  const groups = drivers.flatMap(d => ws.filter(w => S.some(s => s.driver === d && wx(s) === w)).map(w => ({ d, w })));
+  const matrix = groups.map(({ d, w }) => ({ d, w, cells: Object.fromEntries(cars.map(c => { const k = d + '\u0001' + w + '\u0001' + c, x = cell[k], h = hcell[k]; return [c, x || h ? { m: x ? median(x.t) : null, n: x ? x.t.length : 0, ok: !!x && x.t.length >= MIN_LAPS, hot: h ? h.y : null } : null]; })) }));
+  // both weathers side by side
+  let weather = null;
+  if (ws.length === 2) {
+    const one = Object.fromEntries(ws.map(w => [w, analyse(all, { baseline: base, view: w, sigma })]));
+    weather = rows.map(r => ({ car: r.car, isBase: r.isBase, change: weatherChange(cells, base, r.car, 'ip', 'ilta'), ...Object.fromEntries(ws.map(w => { const q = one[w].base === base && one[w].rows.find(x => x.car === r.car); return [w, q ? { delta: q.delta, ci: q.ci, verdict: q.verdict, med: q.rawMedian, n: q.pairs.length } : null]; })) }));
+  }
   const baseAdj = median(adjLaps(base)) || 0;
-  const curves = cars.map(c => { const by = {}; for (const s of ST) if (s.car === c && hasCell(s.driver, c)) for (const l of s.laps) if (!l.pit && l.stintLap) (by[l.stintLap] = by[l.stintLap] || []).push(l.time - a[s.driver] - baseAdj); return { car: c, pts: Object.keys(by).map(Number).sort((x, y) => x - y).map(k => [k, median(by[k]), by[k].length]) }; });
-  return { base, cars, drivers, rows, matrix, curves, baseAdj, sigma, dof: F ? F.dof : null, nStint: ST.length, nHot: HT.length, lapsPer24h };
+  const curves = cars.map(c => { const by = {}; for (const s of ST) if (s.car === c && hasCell(s)) for (const l of s.laps) if (!l.pit && l.stintLap) (by[l.stintLap] = by[l.stintLap] || []).push(l.time - lev(s) - baseAdj); return { car: c, pts: Object.keys(by).map(Number).sort((x, y) => x - y).map(k => [k, median(by[k]), by[k].length]) }; });
+  // top speeds: never mixed across weathers (wind), wings or run types; median over laps
+  const sp = {};
+  for (const s of S) for (const l of s.laps) if (!l.pit && l.v > 0) {
+    const k = [wx(s), s.car, s.wing || ''].join('\u0001'), x = sp[k] = sp[k] || { w: wx(s), c: s.car, wing: s.wing || null, stint: { v: [], vs: [] }, hot: { v: [], vs: [] }, runs: new Set(), drivers: new Set() };
+    const q = x[s.kind === 'hot' ? 'hot' : 'stint']; q.v.push(l.v); if (l.vs > 0) q.vs.push(l.vs); x.runs.add(s); x.drivers.add(s.driver);
+  }
+  const med2 = q => ({ v: median(q.v), vs: median(q.vs), n: q.v.length });
+  const speeds = Object.values(sp).map(x => ({ ...x, stint: med2(x.stint), hot: med2(x.hot), runs: x.runs.size, drivers: x.drivers.size }));
+  for (const x of speeds) {
+    const b = speeds.filter(y => y.w === x.w && y.c === base).sort((p, q) => q.runs - p.runs)[0];
+    x.ref = !!b && b === x; x.refWing = b ? b.wing : null;
+    for (const k of ['stint', 'hot']) { x[k].dv = b && b !== x && x[k].v != null && b[k].v != null ? x[k].v - b[k].v : null; x[k].dvs = b && b !== x && x[k].vs != null && b[k].vs != null ? x[k].vs - b[k].vs : null; }
+  }
+  const order = rows.map(r => r.car);
+  speeds.sort((x, y) => (x.w === y.w ? 0 : x.w === 'ip' ? -1 : 1) || order.indexOf(x.c) - order.indexOf(y.c) || String(x.wing).localeCompare(String(y.wing), 'fi', { numeric: true }));
+  const noSpeed = S.filter(s => s.laps.some(l => !l.pit) && !s.laps.some(l => l.v > 0)).length;
+  return { ws, weather, speeds, noSpeed, base, cars, drivers, rows, matrix, curves, baseAdj, sigma, dof: F ? F.dof : null, nStint: ST.length, nHot: HT.length, lapsPer24h };
 }
 if (typeof module !== 'undefined') module.exports = { analyse, median, fit };

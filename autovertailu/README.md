@@ -7,10 +7,13 @@ Sorsa Pitwallin erillinen työkalu, selaimessa Rengas Turku 24h 2027 -kisan auto
 - Kuljettajatasoitettu vertailu: jokaisen kuljettajan oma taso vähennetään, joten nopea kuski ei nosta autoa
 - Tarkistaa jokaisesta tiedostosta radan, tehon ja lisäpainon (telemetriasta) sekä lähtötankin BoP-taulukkoa vasten
 - Kaikki kierrokset mukana, myös offit; vain varikon sisään- ja ulostulokierrokset sekä resetit jätetään pois
-- Testiohjeet, referenssikeli ja BoP 2027 samalla sivulla
+- Kaksi referenssikeliä (iltapäivä 15:00 ja ilta 20:00), jotka tunnistetaan tiedostosta; autoja verrataan vain saman kelin sisällä, ja sama kuski kahdessa kelissä lasketaan yhdeksi kuskiksi
+- Huippunopeudet ja Döttinger Höhen keskinopeus autoittain, erikseen kelin ja siipikulman mukaan
+- Jokaisen ajon parhaan kierroksen nopeuskäyrä tallentuu (piste 25 m välein, kaksi base-36-merkkiä, 0,25 km/h:n tarkkuus; purku `unpackTrace`)
+- Testiohjeet, referenssikelit ja BoP 2027 samalla sivulla
 - Telemetria luetaan selaimessa; raakatelemetriaa ei lähetetä minnekään
 - Ajot, joiden rata, BoP tai keli poikkeaa, jäävät oletuksena pois vertailusta (ruksilla mukaan)
-- Jaettu vertailu: `?k=rt24h-2027-xxxxxxxxxx`-linkillä kuka tahansa linkin avannut näkee tulokset ja voi ladata omia tiedostojaan. Lasketut kierrokset tallentuvat Sorsan Firebaseen polkuun `av/<avain>` (poisto-oikeus vain lataajalla, `avo/<avain>`).
+- Jaettu vertailu: `?k=rt24h-2027-xxxxxxxxxx`-linkillä kuka tahansa linkin avannut näkee tulokset ja voi ladata omia tiedostojaan. Lasketut kierrokset tallentuvat Sorsan Firebaseen polkuun `av/<avain>` (poisto-oikeus vain lataajalla, `avo/<avain>`). Tallennettua ajoa ei voi muuttaa, joten saman tiedoston uudempi luenta (nopeustiedot) tallentuu viereen päätteellä `_v2`, ja sivu näyttää niistä yhden.
 
 ## Käyttö
 
@@ -28,5 +31,7 @@ Avaa https://thiimu.github.io/sorsa-pitwall/autovertailu/ ja pudota test driven 
 | `tools/build.py` | Kokoaa `index.html`:n: `python3 tools/build.py` |
 | `tools/make_test_ibt.py` | Tekee keinotekoisia .ibt-testitiedostoja; `python3 tools/make_test_ibt.py kansio` tekee esimerkkidatan ajot |
 | `tools/simulate.js` | Testaa luottamusvälin ja laskee ohjeiden taulukon: `node tools/simulate.js` |
+| `tools/simulate_weather.js` | Sama kahdella kelillä: `node tools/simulate_weather.js` |
+| `tools/make_sample.js` | Tekee `src/sample.json`:n esimerkkiajoista |
 | `tests/*.ibt` | Pienet testitiedostot savutesteille (`tests/smoke.py` repon juuressa) |
 
