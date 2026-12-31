@@ -242,7 +242,7 @@
     fieldRows(st); keepField(st); mergeStops(st); fixSwaps(st);
     return st;
   }
-  const BRIDGE_VERSION = '3.27';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
+  const BRIDGE_VERSION = '3.28';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
   const vnum = v => String(v || '0').split('.').map(Number).reduce((a, x, i) => a + (x || 0) / Math.pow(100, i), 0);
   const isOnline = cfg => !!(cfg && cfg.type === 'online');
 
@@ -330,6 +330,15 @@
   function driverAt(swaps, n, fallback) {
     const a = (Array.isArray(swaps) ? swaps : Object.values(swaps || {})).filter(Boolean).filter(s => (s.lap ?? 0) <= n).sort((x, y) => x.lap - y.lap);
     return a.length ? a[a.length - 1].name : fallback;
+  }
+  /* 3.40: kuka ajaa autoa kierroksella n: oma auto kuskinvaihdoista, kilpailija RacePalmiin merkityistä vaihdoista (jos asetus on käytössä), muuten iRacingin nimi. */
+  const rivalDrv = st => !!(st && st.config && st.config.rules && st.config.rules.rivalDrv);
+  function carDriver(st, num, n, fallback) { const own = !!(st && st.config && st.config.cars && st.config.cars[num]), sw = st && st.drivers && st.drivers[num] && st.drivers[num].swaps; return sw && (own || rivalDrv(st)) ? driverAt(sw, n, fallback) : fallback }
+  /* Kilpailijan kuskit: [{name, from, to, laps, cur}] kierroksittain; ennen ensimmäistä merkintää kuski ei ole tiedossa. */
+  function carStints(st, num, laps) {
+    const raw = rivalDrv(st) && st.drivers && st.drivers[num] && st.drivers[num].swaps, a = (Array.isArray(raw) ? raw : Object.values(raw || {})).filter(s => s && s.name).sort((x, y) => (x.lap || 0) - (y.lap || 0) || (x.ts || 0) - (y.ts || 0)), out = [];
+    a.forEach((s, i) => { const to = i + 1 < a.length ? a[i + 1].lap : laps; if (i + 1 < a.length && to <= s.lap) return; const p = out[out.length - 1]; if (p && p.name === s.name) { p.to = to; p.laps = to - p.from } else out.push({ name: s.name, from: s.lap || 0, to, laps: Math.max(0, to - (s.lap || 0)), ts: s.ts }) });
+    if (out.length) out[out.length - 1].cur = true; return out;
   }
 
   /* ---------- muotoilut ---------- */
@@ -728,5 +737,5 @@
     if (dot) { dot.classList.toggle('on', s.k === 'on'); dot.classList.toggle('warn', s.k === 'warn' || s.k === 'wait'); dot.classList.toggle('off', s.k === 'off') }
     if (el) { el.textContent = short ? s.short || s.txt : s.txt; el.title = s.tip || '' }
   }
-  window.Sorsa = { measured, ownVal, inRace, VER, versionWatch, now, hm, netState, netCommon, rejoin, paceOf, fuelCall, planCall, lapFrac, setPitlane, reconcile, lossOk, posFeed, livePos, fieldRows, pitState, fixSwaps, mergeStops, keepField, classColor, driverColors, drvLine, classShape, classIcon, mark, labels, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
+  window.Sorsa = { measured, ownVal, inRace, VER, versionWatch, now, hm, netState, netCommon, rejoin, paceOf, fuelCall, planCall, lapFrac, setPitlane, reconcile, lossOk, posFeed, livePos, fieldRows, pitState, fixSwaps, mergeStops, keepField, classColor, driverColors, drvLine, classShape, classIcon, mark, labels, liveState, liveUI, createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, carDriver, carStints, rivalDrv, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
 })();

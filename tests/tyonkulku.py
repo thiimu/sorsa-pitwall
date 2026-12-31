@@ -254,9 +254,12 @@ async def j4(b):
     await A.select_option("#plans select.rb[data-num='12'] >> nth=2", '5'); await A.wait_for_timeout(400)
     ds = "#plans select[data-f='d'][data-num='12'][data-n='4']"; await A.select_option(ds, 'Olli D'); await A.wait_for_timeout(900)
     check(json.dumps(cfg_of(K), sort_keys=True) == b0 and 'muokattu käsin' in await A.inner_text('#pvBan') and await A.evaluate("()=>document.querySelectorAll('#plans .uhead>div').length") == 3, 'J4: esikatselu on muokattava eikä tallennu')
+    # käyttöönotto kestää hitaalla koneella yli sekunnin: odotetaan tulosta (esikatselu kiinni tai vahvistus), ei kiinteää aikaa
     for _ in range(2):
-        if await A.is_visible('#pvBan [data-pv=apply]'):
-            await A.click('#pvBan [data-pv=apply]'); await A.wait_for_timeout(1300)
+        await A.click('#pvBan [data-pv=apply]')
+        await A.wait_for_function("k=>{const e=document.querySelector('#pvBan [data-pv=apply]');return !e||!e.checkVisibility()||(!k&&e.textContent==='Vahvista')}", arg=_, timeout=20000)
+        if not await A.is_visible('#pvBan [data-pv=apply]'): break
+    await A.wait_for_timeout(500)
     q = cfg_of(K)['plan']['cars']['12']; check(q['stints'][1] == 5 and q['over'].get('3', {}).get('t') == 5 and any(o.get('d') == 'Olli D' for o in q['over'].values()) and 'muokattu käsin' in q['src'], 'J4: käyttöönotto tallentaa käsin tehdyt muutokset', str({k: q[k] for k in ('stints', 'tmask', 'over', 'src')})[:300])
     # käyttöönoton jälkeen esikatselu on kiinni ja seuraava muutos tallentuu kisaan (ei jää luonnokseen)
     check(not await A.is_visible('#pvBan [data-pv=apply]') and 'pittiä, muokattu käsin' in q['src'], 'J4: käyttöönotto sulkee esikatselun', q['src'])
@@ -541,6 +544,30 @@ async def j11(b):
     v = await A.evaluate("()=>[document.getElementById('liftIbt').offsetParent!==null,[...document.querySelectorAll('#vana>section')].filter(e=>e.offsetParent).map(e=>e.id)]"); check(v[0] and v[1] == ['telsec'], 'J11: .ibt-nappi näkyy ennen ensimmäistä kierrosta', str(v)); check(not A.errs, 'J11: ei JS-virheitä (Coach)', '; '.join(A.errs[:2])); await A.context.close()
 
 
-OSAT = {'nakyvyys': nakyvyys, 'j1': j1, 'j2': j2, 'j3': j3, 'j4': j4, 'j5': j5, 'j6': j6, 'j7': j7, 'j8': j8, 'j9': j9, 'j10': j10, 'j11': j11}
+async def j12(b):
+    # 3.40 kilpailijoiden kuskit RacePalmista: oletuksena pois, päällä kierrokset jakautuvat kuskeittain
+    J = json.load(open(os.path.join(ROOT, 'coach', 'iec_race_demo.json'), encoding='utf-8')); d, K = J['d'], 'tk-j12-a1b2c3d4e5'
+    own = '125'; cls = next(r['cls'] for r in d['field']['rows'] if str(r['num']) == own); rv = next(r for r in d['field']['rows'] if r['cls'] == cls and str(r['num']) != own and len(J['s']['sec']['3'].get(str(r['num']), {})) > 100); n = str(rv['num'])
+    d['drivers'][n] = {'swaps': {'rp1': {'lap': 0, 'name': 'Kilpailija <b>A', 'ts': 1, 'at': 1, 'src': 'racepalm'}, 'rp2': {'lap': 60, 'name': 'Kilpailija B', 'ts': 2, 'at': 2, 'src': 'racepalm'}}}
+    for on in (False, True):
+        d['config']['rules'] = {**(d['config'].get('rules') or {}), 'rivalDrv': on}; put(K, d); req('PUT', f'/e/{K}/s', J['s'])
+        C = await show(b, f'coach/#k={K}&v=ana', 1300, 1000); await C.wait_for_timeout(2500); vis = await C.is_visible('#fdsec')
+        S_ = await show(b, f'standings/#k={K}', 1600, 1200); st = await S_.inner_text('#rows'); P = await show(b, f'?view=kisa#k={K}', 1440, 1000); f = await P.inner_text('#field')
+        await P.evaluate("n=>openCarHist(n)", n); ch = await P.inner_text('#chBody')
+        if not on:
+            check(not vis and 'Kilpailija' not in st + f + ch, 'J12: oletuksena kilpailijoiden kuskeja ei näytetä')
+        else:
+            t = await C.inner_text('#fdtab'); check(vis and 'Kilpailija <b>A' in t and 'Kilpailija B · ajaa nyt' in t and 'Kilpailija B (tili)' not in t and '▶' in t, 'J12: Coach, kentän kuskit', t[:300])
+            k = await C.evaluate("()=>[...document.querySelectorAll('#fdtab tbody tr')].filter(r=>/Kilpailija/.test(r.innerText)).map(r=>+r.cells[2].innerText.replace(/[^0-9]/g,''))"); check(len(k) == 2 and min(k) > 20 and sum(k) > 100, 'J12: kierrokset jakautuvat kahdelle', str(k))
+            await C.click('#fdtab tr:has-text("Kilpailija B")'); u = await C.inner_text('#fdcmp'); check('Kilpailija B #' in u and 's/krs' in u and u.count(' s') > 5, 'J12: osuudet oman kuskin vieressä', u[:200])
+            check('Kilpailija B' in st and 'Kilpailija B' in f, 'J12: Standings ja Kenttä näyttävät nykyisen kuskin')
+            check('Ajaa nyt: Kilpailija B' in ch and 'Kilpailija <b>A 60 krs' in ch and 'KUSKI ULOS' in ch.upper(), 'J12: auton historia', ch[:300])
+            if os.environ.get('KUVAT'): await C.locator('#fdsec').screenshot(path='/tmp/fd.png'); await P.locator('#carHist').screenshot(path='/tmp/ch.png')
+            await P.evaluate("()=>{document.getElementById('carHist').close();document.getElementById('cfgBtn').click()}"); v0 = await P.input_value('#rivDrv'); await P.evaluate("()=>document.getElementById('cfgSave').click()"); await P.wait_for_timeout(900); v1 = cfg_of(K)['rules'].get('rivalDrv')
+            await P.evaluate("()=>{document.getElementById('cfgBtn').click();document.getElementById('rivDrv').value='false';document.getElementById('cfgSave').click()}"); await P.wait_for_timeout(900); check(v0 == 'true' and v1 is True and not cfg_of(K)['rules'].get('rivalDrv'), 'J12: asetus tallentuu ja sen saa pois', f'{v0} {v1}')
+        check(not C.errs and not S_.errs and not P.errs, 'J12: ei JS-virheitä', str(C.errs[:1] + S_.errs[:1] + P.errs[:1])); [await x.context.close() for x in (C, S_, P)]
+
+
+OSAT = {'j12': j12, 'nakyvyys': nakyvyys, 'j1': j1, 'j2': j2, 'j3': j3, 'j4': j4, 'j5': j5, 'j6': j6, 'j7': j7, 'j8': j8, 'j9': j9, 'j10': j10, 'j11': j11}
 if __name__ == '__main__':
     asyncio.run(main())

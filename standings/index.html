@@ -6,8 +6,8 @@
 <title>Sorsa Standings</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.39.0">
-<script src="../core/sorsa-core.js?v=3.39.0"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.40.0">
+<script src="../core/sorsa-core.js?v=3.40.0"></script>
 <style>
 /* TV-näkymä: luettava 3 metristä, ei hiirtä tarvita */
 html,body{height:100%}
@@ -137,7 +137,7 @@ function renderRows(){
     const gp=i?(race?Sorsa.gap(list[0],r):(r.best&&list[0].best?{t:r.best-list[0].best}:null)):null,iv=i?(race?Sorsa.gap(list[i-1],r):(r.best&&list[i-1].best?{t:r.best-list[i-1].best}:null)):null;
     const pi=Sorsa.pitIn(S,r);
     const sep=prev>=0&&i-prev>1?`<tr><td colspan="13" class="mute" style="text-align:center;font-size:.7em;padding:.1em">⋯</td></tr>`:'';prev=i;
-    const drv=r.away?'ei kuskia autossa':me?Sorsa.driverAt(S.drivers?.[r.num]?.swaps||[],r.laps,r.driver||''):(r.driver||'');
+    const drv=r.away?'ei kuskia autossa':Sorsa.carDriver(S,r.num,r.laps,r.driver||'');
     return sep+`<tr class="${me?'own':''}"><td class="pos">${i+1}</td><td class="num">${classes().length>1?Sorsa.classIcon(R(),r.cls,S.field?.rows):''}<span style="background:${clsColor(r.cls)}">${esc(r.num)}</span></td><td class="l team">${me?'<b title="Oma auto">▶ </b>':''}${esc(r.team||'')}</td><td class="l drv${r.away?' mute':''}">${esc(drv)}</td><td>${r.laps??''}</td><td>${Sorsa.gapTxt(gp)}</td><td>${Sorsa.gapTxt(iv)}</td><td>${Sorsa.lap(r.last)}</td><td>${Sorsa.lap(r.avg3)}</td><td class="${r.best&&r.best===best?'best':''}">${r.best&&r.best===best?'★ ':''}${Sorsa.lap(r.best)}</td><td>${r.pits!=null?(r.pitsMin?'≥':'')+r.pits:''}</td><td>${r.stint??''}</td><td class="mute">${r.onPit?'<span class="pit">PIT</span>':(r.prevStint??'–')}</td></tr>`}).join('');
 }
 function renderLeaders(){const race=isRace();

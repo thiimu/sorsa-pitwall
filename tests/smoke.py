@@ -166,9 +166,27 @@ console.log(JSON.stringify({ok,l:n(0),r:n(1),ms:r.ms}))"""
     want = [[(0, "Henry Salmén")], [(0, "Henry Salmén"), (7, "Niklas")], [(0, "Henry Salmén"), (7, "Niklas"), (13, "Teemu Korhonen")], [(0, "Henry Salmén"), (7, "Niklas"), (14, "Teemu Korhonen")],
             [(0, "Henry Salmén"), (7, "Niklas"), (14, "Henry Salmén")], [(0, "Henry Salmén"), (7, "Niklas")]] + [[(0, "Henry Salmén"), (7, "Niklas"), (20, "Teemu Korhonen")]] * 2
     G = _sb.SwapFeed("https://x/drivers.json"); G.cars = {"24": ("Niklas", T0 - 5 * 86400)}; G.track("24", 1, False, T0 + 600)
-    G2 = _sb.SwapFeed("u"); G2.cars = {"24": ("Niklas", T0 + 1100)}; G2.track("24", 20, False, T0 + 10000)   # Bridge käynnistyi kesken kisan
+    G2 = _sb.SwapFeed("u"); G2.cars = {"24": ("Niklas", T0 + 1100)}; G2.track("24", 20, True, T0 + 10000)   # Bridge käynnistyi kesken kisan
     bad = [(i, a, b) for i, (a, b) in enumerate(zip(st, want)) if a != b]
     check(not bad and G.plan("24", {}, R, T0 + 600, T0) == [] and [v["lap"] for _, v in G2.plan("24", {}, R, T0 + 10000, T0)] == [2] and len(F.plan("24", [{"lap": 0, "name": "Henry Salmén", "ts": 1}], R, T0 + 10300, T0)) == 1, "Bridge: kuskinvaihdot RacePalmista oikealle kierrokselle", str(bad[:2]))
+    # 3.28: kilpailijoiden kuskit vain, kun asetus on päällä; kannasta yksi haku, oma kirjaus ei toistu
+    class _R(_sb.Pusher):
+        def __init__(self): self.put_, self.got, self.cache, self.last, self.rules, self.team, self.machine, self.etype = [], [], {}, {}, {}, {"24"}, "A", "lan"; self.rv_known, self.rv_seen = {}, {}; self.feed = _sb.SwapFeed("u"); self.db = {"config/cars": {"24": {"drivers": ["Oma"]}}, "drivers": {"47": {"swaps": {"rp5": {"lap": 0, "name": "Eka", "ts": 5, "at": 5, "src": "racepalm"}}}}}
+        def put(self, p, v): self.put_.append((p, v)); self.db.setdefault(p.rsplit("/", 1)[0], {})[p.rsplit("/", 1)[1]] = v
+        def fetch(self, p, every):
+            if self.due("f:" + p, every): self.got.append(p); self.cache[p] = self.db.get(p)
+            return self.cache.get(p)
+    q = _R(); tk = [T0 + 9000.0]; rt = _sb.tick; _sb.tick = lambda: tk[0]; co = _sb.CLOCK["off"]; _sb.CLOCK["off"] = 0; res = []
+    try:
+        q.feed.cars = {"24": ("Oma", T0 - 60), "47": ("Kilpa Toka", T0 + 8000), "99": (None, None)}
+        drv = [{"CarIdx": i, "CarNumber": n} for i, n in enumerate(("24", "47", "99"))]
+        for on in (False, True):
+            q.rules = {"rivalDrv": on}
+            for _ in range(40): tk[0] += 6; q.feed_swaps({"CarIdxLapCompleted": [18, 18, 18], "CarIdxOnPitRoad": [False] * 3, "SessionTime": tk[0] - T0}, drv, 3, True)
+            res.append((sorted(p.split("/")[1] for p, v in q.put_), sorted(_sb.FEED["cars"]))); q.put_.clear()
+        dg = q.got.count("drivers")
+    finally: _sb.tick = rt; _sb.CLOCK["off"] = co; _sb.FEED.clear()
+    check(res == [(["24"], ["24"]), (["47"], ["24", "47", "99"])] and dg == 1, "Bridge: kilpailijoiden kuskit vain asetuksella", f"{res} {dg}")
     A = _sb.swap_address
     check(A(" https://racepalm.net/api/stream/a/b/drivers.json ") == A("https://racepalm.net/api/stream/a/b/ATVO_teamsdata.csv") == "https://racepalm.net/api/stream/a/b/drivers.json" and not A("http://racepalm.net/a/drivers.json") and not A("https://racepalm.net/l/x/admin/driver-changes"), "Bridge: kuskinvaihtojen osoitteen tarkistus")
     # 3.20: myöhemmin mukaan tuleva auto ei tyhjennä koko kentän pysähdyksiä, session ensimmäinen tyhjentää
@@ -293,7 +311,7 @@ console.log(JSON.stringify({ok,l:n(0),r:n(1),ms:r.ms}))"""
         bg = await pg.evaluate("()=>{document.getElementById('ts').click();return document.getElementById('balgrp').textContent}")
         check("Live" in bg and "nopea" in bg, "Coach Setup: tasapaino samalla asteikolla kuin Liven puskeminen, mutkaryhmittäin", bg[:160])
         await pg.evaluate("()=>document.getElementById('ta').click()")
-        r = await pg.evaluate("()=>[document.getElementById('drv').innerText,document.getElementById('gap').innerText,document.querySelectorAll('#vana section').length,location.hash]")
+        r = await pg.evaluate("()=>[document.getElementById('drv').innerText,document.getElementById('gap').innerText,document.querySelectorAll('#vana section:not([hidden])').length,location.hash]")
         check("Ka korj." in r[0] and "Hajonta" not in r[0] and "0,000 s/krs" not in r[1] and r[2] <= 6 and "v=ana" in r[3], "Coach Kuskianalyysi: yksi kuskitaulukko (Ka korj.), kuskivertailu alkaa hitaammasta kuskista, näkymä osoitteessa", str([r[1][:80], r[2], r[3]]))
         check(await pg.evaluate("()=>document.querySelectorAll('#fast tbody tr[data-fr]').length>=2&&/Oma paras vs/.test(document.getElementById('fastcmp').textContent)"), "Coach: nopeimmat kierrokset ja vertailu omaan parhaaseen")
         check(await pg.evaluate("()=>!document.getElementById('dvsec').hidden&&/Suurimmat erot/.test(document.getElementById('dvtop').textContent)&&document.querySelectorAll('#dvfig rect').length>20"), "Coach: kuskien nopeusero samassa autossa")
@@ -331,6 +349,8 @@ console.log(JSON.stringify({ok,l:n(0),r:n(1),ms:r.ms}))"""
         h0 = await pg.inner_text('#h'); await pg.set_input_files('#fi', {"name": "a_laps.jsonl", "mimeType": "text/plain", "buffer": two.encode()}); await pg.wait_for_timeout(600)
         h1 = await pg.inner_text('#h')
         check(not errs and "1 auto ajanut" in h0 and "Toinen" in h1 and "liian vähän kuskeja" in h1 and await pg.locator('#rt tbody tr').count() == 2, "Spekkaus: uusi malli tulee vertailuun itse, kilpailijataulukko", f"{h0} | {h1} {errs}")
+        dv = await pg.evaluate("()=>{const L=[{ev:'session',_t:1000,sub:1,sn:0,tid:9,tl:4000,bounds:null},{ev:'car',num:'7',car:'A',d:'Tili',ir:3000},{ev:'drv',num:'7',d:'Eka',at:900},...[1,2,3,4].map(n=>({ev:'lap',_t:1000+n*100,num:'7',lt:100,n,d:'Tili'})),{ev:'drv',num:'7',d:'Toka',at:1230}];return Spek.parse(L.map(x=>JSON.stringify(x)).join('\\n')).laps.map(l=>[l.d,l.ir])}")
+        check(dv == [['Eka', None], ['Eka', None], ['Toka', None], ['Toka', None]], "Spekkaus: kisan loki kuskeittain", str(dv))
         # RT24h-luokkalista: RacePalmin teksti sellaisenaan, nimien ääkköset ja numerot, suodatin
         await pg.evaluate("document.getElementById('ros').open=true")
         await pg.fill('#rosT', "PRO\n1 TIIMIÄ · AUTONUMEROT 1–99\n5\nTalli\nMUOKKAA →\nK · Jokü Muu\nALOITTELIJAT\n313\nToinen talli\nMUOKKAA →\nMatti Meikäläinen"); await pg.click('#rosS')

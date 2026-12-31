@@ -721,7 +721,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.27"
+VERSION = "3.28"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -734,14 +734,18 @@ def at(arr, i):
     return arr[i] if arr is not None and i < len(arr) else None
 
 
+FEED = {}      # 3.28: {"cars": {numero: (kuski, aika)}} RacePalmista niille autoille, joiden kuskit saa lukea (SwapFeed, Pusher)
+
+
 class LapLog:
     """3.26: jokaisen auton jokainen kierros omaan tiedostoon (_laps.jsonl): osuusajat, huippu- ja mutkanopeudet ja 100 m ajat, 10 Hz datasta.
     Toimii ilman kisa-avainta, katsojana ja passiivisena, eikä lähetä mitään pilveen (pilven osuusajat tyhjenevät uudessa sessiossa).
-    Rivit: ev=session (rata, osuusrajat), ev=car (auto, malli, tiimi, kuski; uudelleen kun muuttuu) ja ev=lap."""
+    Rivit: ev=session (rata, osuusrajat), ev=car (auto, malli, tiimi, kuski; uudelleen kun muuttuu), ev=drv (RacePalmiin
+    merkitty kuski ja aika) ja ev=lap."""
 
     def __init__(self, base):
         self.path, self.f = base + "_laps.jsonl", None
-        self.sec, self.key, self.cars, self.stint, self.bm = Sectors(), None, {}, {}, None
+        self.sec, self.key, self.cars, self.stint, self.bm, self.drv = Sectors(), None, {}, {}, None, {}
 
     def w(self, ev, **kw):
         if self.f is None:                                   # tiedosto vasta, kun on kirjattavaa
@@ -758,7 +762,7 @@ class LapLog:
         drivers = [d for d in drv.get("Drivers") or [] if not d.get("CarIsPaceCar") and not d.get("IsSpectator") and d.get("CarIdx") is not None]
         if key != self.key or s.bm != self.bm:
             if key != self.key:
-                self.key, self.cars, self.stint = key, {}, {}
+                self.key, self.cars, self.stint, self.drv = key, {}, {}, {}
                 s.reset(wk.get("TrackID"), tl * 1000)
             self.bm = s.bm
             ses = (info.get("SessionInfo") or {}).get("Sessions") or []
@@ -773,6 +777,10 @@ class LapLog:
             if self.cars.get(n) != row:
                 self.cars[n] = row
                 self.w("car", **row)
+        for n, (d, at) in (FEED["cars"] if FEED else {}).items():      # 3.28: RacePalmiin merkitty kuski ja aika (jälkianalyysin kuskijako)
+            if d and at and self.drv.get(n) != (d, at) and n in names.values():
+                self.drv[n] = (d, at)
+                self.w("drv", num=n, d=d, at=round(at))
         s.mini = set(names.values())
         s.step(src, drivers, drv.get("DriverCarIdx"), False)
         out, s.out = s.out, []
@@ -1926,7 +1934,8 @@ def match_driver(name, roster):
 class SwapFeed:
     """3.27: kuskinvaihdot RacePalmista (LAN-kisa: kuski vaihtuu rigillä samalla iRacing-tilillä, joten iRacing ei näe vaihtoa).
     Tiimi merkitsee vaihdon RacePalmin linkistä, ja Bridge lukee 15 s välein, kuka omissa autoissa on nyt ja mistä alkaen.
-    Osoite on salainen: se on vain tämän koneen asetustiedostossa, ei kisan datassa eikä lokissa. Muiden tiimien rivejä ei käytetä."""
+    Osoite on salainen: se on vain tämän koneen asetustiedostossa, ei kisan datassa eikä lokissa. Muiden tiimien rivejä käytetään
+    vain, kun Pitwallin asetuksissa on "Kilpailijoiden kuskit" käytössä (3.28, oletus pois)."""
     EVERY, NEAR, AHEAD, FIX, OLD = 15, 900, 600, 1500, 6 * 3600   # hakuväli; merkintä enintään 15 min pitin jälkeen tai 10 min ennen; kierrosta saa tarkentaa; vanhin merkintä ennen kisaa
 
     def __init__(self, url):
@@ -1981,7 +1990,7 @@ class SwapFeed:
         h = self.hist.get(num) or {"laps": [], "pits": []}
         P = [(t0, t1, l) for t0, t1, l in h["pits"] if isinstance(l, int) and l > 0]
         P += [(t - 60, t, l) for t, l in pits if l > 0 and not any(abs(l - p[2]) <= 1 for p in P)]
-        dist = lambda p: 0 if p[0] <= since and (p[1] is None or since <= p[1]) else min(abs(since - p[0]), abs(since - (p[1] or since)))
+        dist = lambda p: p[0] - since if since < p[0] else 0 if p[1] is None else max(0, since - p[1])   # 3.28: kesken oleva pitti ei vedä vanhaa merkintää
         near = min(P, key=dist, default=None)
         if near and dist(near) <= (self.AHEAD if since < near[0] else self.NEAR):
             return near[2]
@@ -2052,6 +2061,7 @@ class Pusher:
         self.sec, self.secsess = Sectors(), None  # osuusajat kaikille autoille (Sorsa Coach)
         self.vmh, self.vmx = {}, {}               # 3.17: autojen Vmax-historia ja mediaani kenttään
         self.cache, self.bgq = {}, queue.Queue()   # Firebase-haut taustalla: lukusilmukka ei koskaan odota verkkoa
+        self.rv_known, self.rv_seen = {}, {}      # 3.28: kilpailijoiden kuskinvaihdot (välimuisti)
         self.feed = None                          # 3.27: kuskinvaihdot RacePalmista (SwapFeed), jos osoite on asetettu
         self.leader = True                        # kirjoittaako tämä Bridge kentän (vain yksi kerrallaan)
         threading.Thread(target=self.loop, daemon=True).start()
@@ -2293,6 +2303,10 @@ class Pusher:
             if self.get("stopssess") != mark:
                 for path in ("stops", "pitlane", "sc"):
                     self.put(path, None)
+                alld, team = self.get("drivers"), self.get("config/cars")
+                for n in (alld if isinstance(alld, dict) else {}):   # 3.28: edellisen session kilpailijoiden kuskit
+                    if n != num0 and n not in (team if isinstance(team, dict) else {}):
+                        self.put(f"drivers/{n}", None)
                 self.put("stopssess", mark)
             log("Uusi sessio: oman auton pittihistoria, kierrokset ja kuskinvaihdot nollattiin Pitwallissa.")
         self.put(f"carsess/{num0}", mark)
@@ -2343,8 +2357,11 @@ class Pusher:
             return
         now, laps, pit = wall(), src.get("CarIdxLapCompleted") or [], src.get("CarIdxOnPitRoad") or []
         if getattr(self, "feed_sn", None) != sn:
-            self.feed_sn, F.hist, F.done = sn, {}, {}
-        cars = {str(d.get("CarNumber")): d.get("CarIdx") for d in drivers if str(d.get("CarNumber")) in (getattr(self, "team", None) or ())}
+            self.feed_sn, F.hist, F.done, self.rv_known, self.rv_seen = sn, {}, {}, {}, {}
+            self.cache.pop("drivers", None), self.last.pop("f:drivers", None)
+        team, riv = getattr(self, "team", None) or set(), bool((self.rules or {}).get("rivalDrv"))
+        cars = {str(d.get("CarNumber")): d.get("CarIdx") for d in drivers if riv or str(d.get("CarNumber")) in team}
+        FEED["cars"] = {n: v for n, v in F.cars.items() if n in cars} if race else {}
         for num, i in cars.items():
             if isinstance(i, int) and i < len(laps):
                 F.track(num, laps[i], bool(pit[i]) if i < len(pit) else False, now)
@@ -2356,12 +2373,26 @@ class Pusher:
             return
         st, cfg = src.get("SessionTime"), self.fetch("config/cars", 60)
         start = now - st if isinstance(st, (int, float)) and st >= 0 else now
+        every = self.fetch("drivers", 900) if riv else None   # kilpailijat yhdellä haulla 15 min välein: omat kirjaukset ovat välimuistissa
         for num in cars:
-            path = f"drivers/{num}/swaps"
-            known = self.fetch(path, 10)
-            if path not in self.cache or num not in F.cars:
+            path, own = f"drivers/{num}/swaps", num in team
+            if num not in F.cars:
                 continue
-            P = [(v["ts"], v["lap"]) for q in (self.fetch(f"pits/{num}", 30), self.fetch(f"pitsx/{num}", 30)) if isinstance(q, dict)
+            if own:
+                known = self.fetch(path, 10)
+                if path not in self.cache:
+                    continue
+            else:
+                if "drivers" not in self.cache:
+                    continue
+                if self.rv_seen.get(num) is not every:         # uusi haku kannasta; oma, vielä matkalla oleva kirjaus säilyy
+                    got = ((every or {}).get(num) or {}).get("swaps") if isinstance(every, dict) else None
+                    got = got if isinstance(got, dict) else {str(i): x for i, x in enumerate(got or [])}
+                    old = self.rv_known.get(num) or {}
+                    self.rv_known[num] = {**got, **{k: v for k, v in old.items() if v.get("by") == self.machine and now - (v.get("w") or 0) < 60}}
+                    self.rv_seen[num] = every
+                known = self.rv_known.get(num) or {}
+            P = [] if not own else [(v["ts"], v["lap"]) for q in (self.fetch(f"pits/{num}", 30), self.fetch(f"pitsx/{num}", 30)) if isinstance(q, dict)
                  for v in q.values() if isinstance(v, dict) and isinstance(v.get("lap"), int) and isinstance(v.get("ts"), (int, float))]
             c = cfg.get(num) if isinstance(cfg, dict) else None
             for k, v in F.plan(num, known, (c or {}).get("drivers"), now, start, P, self.machine):
@@ -2370,7 +2401,13 @@ class Pusher:
                 cur.pop(k, None)
                 if v:
                     cur[k] = v
-                self.cache[path] = known = cur       # oma kirjaus näkyy heti, vaikka haku on 10 s vanha
+                if own:
+                    self.cache[path] = cur                     # oma kirjaus näkyy heti, vaikka haku on 10 s vanha
+                else:
+                    if v:
+                        cur[k] = {**v, "w": now}
+                    self.rv_known[num] = cur
+                known = cur
                 log(f"Kuskinvaihto #{num} RacePalmista: " + (f"{v['name']} (kierros {v['lap']})" if v else "poistettu tai korjattu merkintä pois"))
 
     def url(self, path):

@@ -139,6 +139,9 @@ v3.9: Viestin kuittaus ratin napilla. Sido iRacingin ohjainasetuksissa "Mark Eve
 (oletuksena M-näppäin) ratin nappiin. Kun kuski painaa sitä, kuskinäkymän viesti poistuu ja
 Pitwall näyttää viestin kuitatuksi.
 
+v3.28: Kilpailijoiden kuskit RacePalmista, jos se on otettu käyttöön Pitwallin asetuksissa (oletuksena pois). Kierrokset
+       jakautuvat kuskeittain Coachissa, Pitwallissa ja Standingsissa sekä kierroslokissa (jälkianalyysi).
+       Korjaus: kesken kisan käynnistetty Bridge ei kirjaa vanhaa vaihtomerkintää väärälle kierrokselle, vaikka auto on juuri pitissä.
 v3.27: Kuskinvaihdot RacePalmista (LAN-kisa, esim. RT24h). Kun tiimi merkitsee vaihdon RacePalmin linkistään,
        Bridge lukee sen 15 s välein ja kirjaa omille autoille oikealle pittikierrokselle. Käyttöönotto kerran
        koneella: käynnistä Bridge, paina R 5 sekunnin sisällä ja liitä osoite (RacePalm: Hallintapaneeli >

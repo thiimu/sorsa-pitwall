@@ -12,17 +12,19 @@
 
   /* Loki → kierrokset. Katkennut viimeinen rivi (Bridge kirjoittaa parhaillaan) ohitetaan. */
   function parse(text) {
-    let ses = null, cars = {}, ir = {}; const L = []; let known = false;
+    let ses = null, cars = {}, ir = {}, drv = {}; const L = []; let known = false;
     for (const row of text.split('\n')) {
       if (!row.trim()) continue; let o; try { o = JSON.parse(row) } catch (e) { continue }
-      if (o.ev === 'session') { ses = o; cars = {}; known = 'bounds' in o || known }
+      if (o.ev === 'session') { if (!ses || o.sub !== ses.sub || o.sn !== ses.sn) drv = {}; ses = o; cars = {}; known = 'bounds' in o || known }
       else if (o.ev === 'car') { cars[o.num] = o; if (o.d && o.ir > 0) ir[o.d] = o.ir }
+      else if (o.ev === 'drv') (drv[o.num] ||= []).push(o);   // Bridge 3.28: RacePalmiin merkitty kuski, kun kuskit ajavat samalla iRacing-tilillä
       else if (o.ev === 'lap' && ses && 'lt' in o) {
-        const c = cars[o.num] || {}, d = new Date((o._t - 6 * 3600) * 1000);   // ilta jatkuu aamukuuteen
-        L.push({ ...o, ses, car: (c.cs || c.car || 'Tuntematon malli').trim(), cls: c.cls || '', team: c.team || '', d: o.d || c.d || '?', ir: ir[o.d] || null,
+        const c = cars[o.num] || {}, dl = drv[o.num] ||= [], d = new Date((o._t - 6 * 3600) * 1000);   // ilta jatkuu aamukuuteen
+        L.push({ ...o, ses, car: (c.cs || c.car || 'Tuntematon malli').trim(), cls: c.cls || '', team: c.team || '', d: o.d || c.d || '?', ir: ir[o.d] || null, dl,
           day: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
       }
     }
+    for (const l of L) { const s = l.dl.filter(x => x.at <= l._t - l.lt / 2).sort((a, b) => a.at - b.at).pop(); delete l.dl; if (s && s.d !== l.d) { l.d = s.d; l.ir = null } }   // merkintä voi tulla lokiin vasta kierroksen jälkeen
     return { laps: L, ok: known, ses, cars: Object.values(cars) }
   }
   /* sama kierros kahdesta lokista (kaksi Bridgeä tai sama tiedosto kahdesti) lasketaan kerran; mittausero saa olla 0,1 s */
