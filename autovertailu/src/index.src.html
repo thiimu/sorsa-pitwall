@@ -10,7 +10,7 @@
 <style>
 /* Overpassin ·-merkki syö perässään olevan välin: otetaan se laitteen omasta fontista */
 @font-face{font-family:Dot;src:local('Arial'),local('Helvetica'),local('Roboto'),local('Liberation Sans');unicode-range:U+B7}
-:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--panel:light-dark(#ffffff,#132a35);--sea:light-dark(#bfe3ee,#173847);--ink:light-dark(#13242e,#e8f1f4);--mut:light-dark(#4d5f69,#9fb4bd);--line:light-dark(#d9ddd0,#24414f);--brown:light-dark(#a8551b,#e39a62);--acc:light-dark(#d6127e,#ff5fae);--blue:light-dark(#1f6fd1,#6aa8ff);--orange:light-dark(#e8820c,#ffad4d);--gray:light-dark(#6b7680,#a9b6bf)}
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--panel:light-dark(#ffffff,#132a35);--sea:light-dark(#bfe3ee,#173847);--ink:light-dark(#13242e,#e8f1f4);--mut:light-dark(#4d5f69,#9fb4bd);--line:light-dark(#d9ddd0,#24414f);--brown:light-dark(#a8551b,#e39a62);--acc:light-dark(#d6127e,#ff5fae);--blue:light-dark(#1f6fd1,#6aa8ff);--orange:light-dark(#e8820c,#ffad4d);--gray:light-dark(#6b7680,#a9b6bf);--bt:light-dark(#d5e4fa,#17395f);--ot:light-dark(#fde2c0,#543510)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Dot,Overpass,system-ui,sans-serif;overflow-x:clip}
@@ -36,18 +36,20 @@ header h1{font-size:clamp(32px,5vw,50px)}
 nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}nav a{color:var(--ink);font-weight:600;text-decoration-color:var(--brown);text-underline-offset:4px}
 #drop{display:block;border:2.5px dashed var(--brown);border-radius:14px;background:var(--panel);padding:22px;text-align:center;cursor:pointer}
 #drop.over{border-style:solid;background:var(--bg)}#drop b{display:block;font-size:20px;margin-bottom:4px}
+#svBox{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;margin-top:12px;align-items:start;cursor:pointer}#svBox input{min-height:24px;width:24px;margin:0}
 #prog{margin-top:10px;font-size:14px}#prog div{display:flex;gap:8px;align-items:center}#prog i{display:block;height:6px;background:var(--brown);border-radius:3px}
 @media(max-width:760px){header .w{grid-template-columns:minmax(0,1fr)}}
 </style>
 <header><div class="w">
   <div>
     <h1>Mikä auto Rengas Turku 24h:hon?</h1>
-    <p>Pudota test driven .ibt-tiedostot. Työkalu vertaa autojen kisavauhtia ja hotlap-aikoja, kulutusta ja vauhdin muutosta stintin aikana niin, että kuljettajien tasoerot eivät vääristä tulosta.</p>
-    <nav><a href="#tulokset">Tulokset</a><a href="#tiedostot">Tiedostot</a><a href="#ohjeet">Testiohjeet</a><a href="#keli">Referenssikeli</a><a href="#bop">BoP</a></nav>
+    <p>Pudota test driven .ibt-tiedostot. Työkalu vertaa autojen ja setupien kisavauhtia, hotlap-aikoja, sektoreita ja kulutusta niin, että kuljettajien tasoerot eivät vääristä tulosta.</p>
+    <nav><a href="#tulokset">Tulokset</a><a href="#sektorit">Sektorit</a><a href="#tiedostot">Tiedostot</a><a href="#ohjeet">Testiohjeet</a><a href="#keli">Referenssikelit</a><a href="#bop">BoP</a></nav>
   </div>
   <div>
     <label id="drop" for="file"><b>Pudota .ibt-tiedostot tähän</b><span class="mut">tai valitse tiedostot · useita kerralla</span></label>
     <input id="file" type="file" accept=".ibt" multiple hidden>
+    <label id="svBox" class="small"><input type="checkbox" id="shareV"> <span>Jaa myös setupin säädöt. <span class="mut">Oletuksena linkkiin tallentuvat vain setupin nimi, siipikulma ja tunniste.</span></span></label>
     <div id="prog"></div>
   </div>
 </div></header>
@@ -58,6 +60,10 @@ nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}nav a{color:var(--i
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
 .card .big{font-size:40px;font-weight:800;line-height:1;margin:6px 0;font-variant-numeric:tabular-nums}
 .card .v{font-weight:600;color:var(--brown)}.card.base{background:var(--sea)}
+.grp{display:grid;gap:4px;font-size:14px;color:var(--mut)}.grp div{display:flex}.grp button{background:var(--panel);border-color:var(--line)}.grp button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.grp button:first-child{border-radius:8px 0 0 8px}.grp button:last-child{border-radius:0 8px 8px 0;border-left:0}
+#rank{list-style:none;margin:0;padding:0;display:grid;gap:4px}#rank button{display:grid;grid-template-columns:2ch minmax(0,17em) 5.6em minmax(0,1fr) 9.5em;gap:2px 14px;align-items:center;width:100%;text-align:left;font-weight:400;background:var(--panel);border-color:var(--line);padding:7px 12px}#rank button[aria-pressed=true]{border-color:var(--ink)}#rank button:disabled{color:inherit;cursor:default;background:var(--sea)}#rank .n{font-size:22px;font-weight:800}#rank .v{text-align:right;font-variant-numeric:tabular-nums}#rank .v b{font-size:18px}
+.dot{height:22px;position:relative;background:linear-gradient(var(--gray),var(--gray)) var(--z) 0/2px 100% no-repeat}.dot u{position:absolute;top:10px;height:2px;background:var(--ink)}.dot i{position:absolute;top:4px;width:14px;height:14px;border-radius:50%;margin-left:-7px;border:2px solid var(--panel)}
+@media(max-width:700px){#rank button{grid-template-columns:1.6ch minmax(0,1fr) auto;padding:8px 10px}#rank .t{display:none}#rank .dot{grid-column:2/-1;grid-row:2}}
 .opts{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:end;margin:6px 0 18px}.opts label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
 .chart{width:100%;display:block}.chart text{fill:var(--ink);font:13px Dot,Overpass,sans-serif}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px}@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
@@ -67,31 +73,64 @@ nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}nav a{color:var(--i
   <h2 id="headline">Tulokset</h2>
   <p class="mut" id="sub"></p>
   <div class="opts">
-    <label>Vertailuauto<select id="baseline"></select></label>
+    <div class="grp">Näkymä<div><button id="vSet">Autot ja setupit</button><button id="vCar">Autot</button></div></div>
+    <label>Vertailukohta<select id="baseline"></select></label>
     <label>Keli<select id="view"></select></label>
   </div>
-  <div class="cards" id="cards"></div>
-  <h3>Yhteenveto autoittain</h3>
+  <p id="noSpeed" class="small warn" hidden></p>
+  <ol id="rank"></ol>
+  <p class="small mut" id="rankN" style="margin:10px 0 24px;max-width:75ch"></p>
+  <h3>Yhteenveto</h3>
   <div class="scroll"><table id="sum"></table></div>
-  <p class="small mut">Ero = kuljettajatasoitettu mediaaniero vertailuautoon stinteistä: jokaisen kuljettajan oma taso vähennetään, joten nopea kuski ei nosta autoa. ±95 % on luottamusväli: se kattaa kierrosaikojen vaihtelun ja sen, ettei sama auto sovi kaikille kuskeille yhtä hyvin. Sopivuuden oletetaan vaihtelevan noin 0,5 s, ja arvio tarkentuu, kun dataa kertyy. Auto on nopeampi tai hitaampi vain, jos koko väli on samalla puolella nollaa; muuten ero ei ole mitattava. Väli kapenee eniten lisäämällä kuskeja. Autoja verrataan aina saman kelin sisällä. Kun Keli-valinta on Kaikki, sama kuski kahdessa kelissä lasketaan silti yhdeksi kuskiksi. Hotlap-ero lasketaan samoin kunkin kuljettajan parhaasta hotlap-kierroksesta, ja sen väli tulee kuskien välisestä vaihtelusta. Stinteissä kaikki kierrokset ovat mukana, myös offit ja incidentit; vain varikon sisään- ja ulostulokierrokset sekä katkenneet kierrokset (resetit, hinaukset) jätetään pois. Muutos stintissä = kierrosajan tyypillinen muutos kierrosta kohti: renkaiden kuluminen ja polttoaineen keveneminen yhdessä. Kierrosta/tankki = BoP:n mukainen tankki jaettuna mediaanikulutuksella.</p>
+  <p class="small mut">Ero = kuljettajatasoitettu mediaaniero vertailukohtaan stinteistä: jokaisen kuljettajan oma taso vähennetään, joten nopea kuski ei nosta autoa. ±95 % on luottamusväli: se kattaa kierrosaikojen vaihtelun ja sen, ettei sama auto sovi kaikille kuskeille yhtä hyvin. Sopivuuden oletetaan vaihtelevan noin 0,5 s, ja arvio tarkentuu, kun dataa kertyy. Auto on nopeampi tai hitaampi vain, jos koko väli on samalla puolella nollaa; muuten ero ei ole mitattava. Väli kapenee eniten lisäämällä kuskeja. Saman auton kahta setupia verrattaessa väli on hieman kapeampi, koska osa sopivuudesta kuuluu autoon. Autoja verrataan aina saman kelin sisällä. Kun Keli-valinta on Kaikki, sama kuski kahdessa kelissä lasketaan silti yhdeksi kuskiksi. Hotlap-ero lasketaan samoin kunkin kuljettajan parhaasta hotlap-kierroksesta, ja sen väli tulee kuskien välisestä vaihtelusta. Stinteissä kaikki kierrokset ovat mukana, myös offit ja incidentit; vain varikon sisään- ja ulostulokierrokset sekä katkenneet kierrokset (resetit, hinaukset) jätetään pois. Muutos stintissä = kierrosajan tyypillinen muutos kierrosta kohti: renkaiden kuluminen ja polttoaineen keveneminen yhdessä. Kierrosta/tankki = BoP:n mukainen tankki jaettuna mediaanikulutuksella.</p>
   <div class="two" style="margin-top:26px">
-    <div><h3>Kierrosajat, kuljettajatasoitettu</h3><p class="small mut">Ero vertailuauton mediaaniin, nopeampi alempana. Pisteet ovat kierroksia, oranssi viiva auton ero ja musta jana sen 95 %:n luottamusväli.</p><svg class="chart" id="strip" height="320"></svg></div>
-    <div><h3>Kierrosaika stintin aikana</h3><p class="small mut">Mediaani kierrosnumeroittain, nopeampi alempana. Käyrässä näkyvät yhdessä renkaiden kuluminen, joka hidastaa, ja polttoaineen keveneminen, joka nopeuttaa.</p><svg class="chart" id="deg" height="320"></svg></div>
+    <div><h3>Kierrosajat, kuljettajatasoitettu</h3><p class="small mut">Ero vertailukohdan mediaaniin, nopeampi alempana. Pisteet ovat kierroksia, oranssi viiva auton ero ja musta jana sen 95 %:n luottamusväli.</p><svg class="chart" id="strip" height="320"></svg></div>
+    <div><h3>Kierrosaika stintin aikana</h3><p class="small mut">Mediaani kierrosnumeroittain, nopeampi alempana. Käyrässä näkyvät yhdessä renkaiden kuluminen, joka hidastaa, ja polttoaineen keveneminen, joka nopeuttaa.<span id="degN"></span></p><svg class="chart" id="deg" height="320"></svg></div>
   </div>
   <div id="wxBox" hidden>
     <h3 style="margin-top:26px">Erot keleittäin</h3>
-    <p class="small mut">Auton kuljettajatasoitettu ero vertailuautoon kummassakin referenssikelissä. Muutos = ilta − iltapäivä: miinus tarkoittaa, että auto on suhteessa vertailuautoon parempi illalla. Muutos on mitattava vain, jos koko 95 %:n väli on samalla puolella nollaa.</p>
+    <p class="small mut">Auton kuljettajatasoitettu ero vertailukohtaan kummassakin referenssikelissä. Muutos = ilta − iltapäivä: miinus tarkoittaa, että auto on suhteessa vertailukohtaan parempi illalla. Muutos on mitattava vain, jos koko 95 %:n väli on samalla puolella nollaa.</p>
     <div class="scroll"><table id="wxt"></table></div>
   </div>
   <h3 style="margin-top:26px">Huippunopeudet</h3>
-  <p class="small mut">Huippu = kierrosten huippunopeuksien mediaani. Döttinger Höhe = keskinopeus pitkällä suoralla, vakaampi vertailuluku kuin yksittäinen huippu. Suluissa ero vertailuautoon samassa kelissä. Kelejä ei yhdistetä, koska tuuli on niissä vastakkainen. Siipikulmat ovat omilla riveillään. Huippunopeus ei vaikuta Nopeampi/Hitaampi-tulokseen.</p>
-  <p id="noSpeed" class="small warn" hidden></p>
+  <p class="small mut">Huippu = kierrosten huippunopeuksien mediaani. Döttinger Höhe = keskinopeus pitkällä suoralla, vakaampi vertailuluku kuin yksittäinen huippu. Suluissa ero vertailukohtaan samassa kelissä. Kelejä ei yhdistetä, koska tuuli on niissä vastakkainen. Siipikulmat ovat omilla riveillään. Huippunopeus ei vaikuta Nopeampi/Hitaampi-tulokseen.</p>
   <svg class="chart" style="margin-bottom:14px" id="vmax" height="10" role="img" aria-label="Huippunopeudet autoittain"></svg>
   <div class="scroll"><table id="spd"></table></div>
   <h3 style="margin-top:26px">Kuljettajat ja autot</h3>
-  <p class="small mut">Kunkin kuljettajan stinttien mediaanikierros autoittain ja kierrosten määrä, alla paras hotlap. Suluissa ero kuljettajan omaan aikaan vertailuautolla. Vertailu on luotettavin, kun samat kuskit ovat ajaneet useampaa autoa.</p>
+  <p class="small mut">Kunkin kuljettajan stinttien mediaanikierros autoittain ja kierrosten määrä, alla paras hotlap. Suluissa ero kuljettajan omaan aikaan vertailukohdalla. Vertailu on luotettavin, kun samat kuskit ovat ajaneet useampaa autoa.</p>
   <div class="scroll"><table id="mx"></table></div>
 </div></section>
+
+<style>
+#sektorit{background:var(--sea)}#sektorit .big{font-size:48px;font-weight:800;line-height:1;margin:2px 0 4px;font-variant-numeric:tabular-nums}
+.hero{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:28px;align-items:start}@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
+#sMap{display:block;width:100%;touch-action:manipulation}#sMap text{fill:var(--ink)}#sMap .hit{cursor:pointer}.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px}.key i{display:inline-block;width:26px;border-radius:4px;margin-right:6px;vertical-align:2px}
+#sTy{display:grid;gap:14px;margin:18px 0}#sTy>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}#sTy b{font-variant-numeric:tabular-nums}.tr{grid-column:1/-1;height:16px;position:relative;background:linear-gradient(var(--gray),var(--gray)) 50% 0/2px 100% no-repeat}.tr i{position:absolute;top:2px;height:12px;border-radius:3px}.tr u{position:absolute;top:7px;height:2px;background:var(--ink)}
+#sDet{background:var(--panel);border-radius:12px;padding:14px 16px;min-height:112px}#sDet>div{display:flex;justify-content:space-between;gap:10px;margin-top:4px}#sDet>div>span:last-child{text-align:right}
+#sWear{display:grid;gap:10px;margin-top:14px}#sWear>div{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:4px 12px;align-items:center}.wb{display:grid;gap:3px}.wb span{display:flex;align-items:center;gap:8px;font-size:14px;font-variant-numeric:tabular-nums}.wb i{flex:none;height:12px;border-radius:0 4px 4px 0}
+#sTab td{text-align:right;font-variant-numeric:tabular-nums}#sTab th{text-align:right}#sTab td:first-child,#sTab th:first-child{text-align:left}#sTb tr{cursor:pointer}#sTb tr:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}#sTb tr.on{outline:2px solid var(--ink);outline-offset:-2px}#sTb .f{background:var(--bt)}#sTb .h{background:var(--ot)}#sTb .m{font-weight:800}@media(max-width:600px){#sTab td,#sTab th{padding:8px 5px}}
+</style>
+<section id="sektorit"><div class="w">
+  <h2 id="sH">Sektorit</h2>
+  <p id="sNone" hidden></p>
+  <div id="sBox">
+  <div class="opts">
+    <label>Kartalla<select id="sCar"></select></label>
+    <label>Ajo<select id="sKind"><option value="stint">Stintti</option><option value="hot">Hotlap</option></select></label>
+    <div class="grp">Tarkkuus<div><button id="mOs">Osuudet</button><button id="mMi">Minisektorit</button></div></div>
+  </div>
+  <div class="hero">
+    <div><svg id="sMap" role="img" aria-label="Ratakartta: missä valittu auto on nopeampi tai hitaampi kuin vertailukohta"></svg><div class="key" id="sKey"></div></div>
+    <div><div id="sTot"></div><div id="sTy"></div><div id="sDet" aria-live="polite"></div></div>
+  </div>
+  </div>
+</div></section>
+<section id="setSec"><div class="w"><h2 id="setH"></h2><p class="small mut" id="setN"></p><div class="scroll"><table id="setT"></table></div></div></section>
+<div id="sMore">
+<section style="background:var(--panel)"><div class="w"><h2>Missä ero syntyy kierroksen aikana</h2><p class="small mut">Kertynyt ero vertailukohtaan, nopeampi alempana. Kun viiva laskee, auto voittaa aikaa. Paksu viiva on kartalla näkyvä auto. Osuuksien summa voi poiketa hieman koko kierroksen erosta, koska mediaani lasketaan jokaiselle osuudelle erikseen.</p><svg class="chart" id="sCum" height="300" style="margin-top:10px;touch-action:pan-y"></svg><p id="sCumT" class="small" style="min-height:1.5em"></p></div></section>
+<section id="sWearSec"><div class="w"><h2>Missä vauhti putoaa stintin aikana</h2><p class="small mut">Osuusajan tyypillinen muutos viidessä kierroksessa, kuusi eniten hidastuvaa osuutta. Mukana ovat renkaiden kuluminen ja polttoaineen keveneminen.</p><div id="sWear"></div></div></section>
+<section style="padding-top:0"><div class="w"><div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:end"><div><h2>Kaikki osuudet</h2><p class="small mut" style="max-width:75ch">Kuljettajatasoitettu ero vertailukohtaan sekunteina. Värillinen ja lihavoitu = mitattava, vaikka kaikki 25 osuutta otetaan huomioon. Pelkkä väri = suuntaa antava: noin joka 20. osuus näyttää tältä sattumaltakin. Napauta riviä, niin osuus näkyy kartalla.</p></div><button id="sSort" aria-pressed="false">Suurin ero ensin</button></div><div class="scroll"><table id="sTab"><thead id="sTh"></thead><tbody id="sTb"></tbody></table></div></div></section>
+</div>
 
 <style>#files td button{min-height:36px;padding:0 10px;font-size:14px}.warn{color:var(--acc);font-weight:600}.ok{color:var(--mut)}</style>
 <section id="tiedostot" style="background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line)"><div class="w">
@@ -132,6 +171,7 @@ nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}nav a{color:var(--i
         <li><b>Aja normaalia kisavauhtia.</b> Kaikki kierrokset lasketaan, myös offit. Ulos- ja sisäänkierros jäävät automaattisesti pois.</li>
         <li><b>Sama kuski ajaa stintin jokaisella vertailtavalla autolla.</b> Vähintään kaksi kuskia jokaisella autolla, mieluiten samat kuskit kaikilla autoilla. Yhden kuskin tulos ei vielä riitä vaihtopäätökseen.</li>
         <li><b>Aja vertailtavat autot samassa kelissä.</b> Jos ajat molemmissa keleissä, aja kummassakin samat autot. Toinen keli näyttää, muuttuuko autojen järjestys illalla.</li>
+        <li><b>Setupin nimi kuntoon ennen ajoa.</b> Tallenna setup nimellä, josta sen tunnistaa. Tallentamaton muutos näkyy merkintänä "muokattu". Jos vertaat setupeja, aja enintään kahta per auto ja samoilla kuskeilla.</li>
         <li><b>Sama setti-työ kaikille autoille.</b> Sovi setti ennen mittausta ja anna jokaiselle autolle sama säätöaika (esim. 2 h). Stintin aikana vain autosta tehtävät säädöt: jarrutasapaino, ABS ja TC.</li>
       </ol>
       <h3 style="margin-top:22px">Hotlap</h3>
@@ -145,7 +185,7 @@ nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}nav a{color:var(--i
       <h3>Test drive ja BoP</h3>
       <p>Aseta järjestäjän teho ja lisäpaino test driven garagessa ja tankkaa BoP-taulukon tankki %:n mukaan. Työkalu lukee tehon ja lisäpainon telemetriasta sekä lähtötankin ja varoittaa Tiedostot-osiossa, jos jokin poikkeaa taulukosta.</p>
       <h3 style="margin-top:22px">Päätössääntö</h3>
-      <p>Työkalu sanoo auton nopeammaksi vain, kun ero on tilastollisesti varma: koko 95 %:n luottamusväli on vertailuauton nopeammalla puolella ja ainakin kaksi kuskia on ajanut kummallakin autolla. Muuten tulos on "Ei mitattavaa eroa", vaikka keskiarvo olisi miinuksella. Varma mutta pieni ero näytetään myös 24 tunnin aikana, jotta sitä voi verrata valmiiden settien ja kokemuksen arvoon. Hotlap-ero kertoo aika-ajovauhdista, mutta 24 tunnin kisan ratkaisee kisavauhti.</p>
+      <p>Työkalu sanoo auton nopeammaksi vain, kun ero on tilastollisesti varma: koko 95 %:n luottamusväli on vertailukohdan nopeammalla puolella ja ainakin kaksi kuskia on ajanut kummallakin autolla. Muuten tulos on "Ei mitattavaa eroa", vaikka keskiarvo olisi miinuksella. Varma mutta pieni ero näytetään myös 24 tunnin aikana, jotta sitä voi verrata valmiiden settien ja kokemuksen arvoon. Hotlap-ero kertoo aika-ajovauhdista, mutta 24 tunnin kisan ratkaisee kisavauhti.</p>
       <h3 style="margin-top:22px">Paljonko dataa tarvitaan</h3>
       <p>Simuloitu tyypillinen 95 %:n väli kisavauhdin erolle, kun kierrosaikojen vaihtelu on noin 1 s ja auton sopivuus vaihtelee kuskeittain 0,5 s:</p>
       <div class="scroll"><table class="small"><thead><tr><th>Kuskeja / autoa</th><th class="n">1 stintti</th><th class="n">2 stinttiä</th><th class="n">1 stintti kummassakin kelissä</th></tr></thead><tbody>
@@ -184,7 +224,7 @@ nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}nav a{color:var(--i
   <div class="scroll"><table id="boptab"></table></div>
 </div></section>
 
-<footer style="border-top:2px solid var(--brown);padding:18px 0 40px"><div class="w small mut">Rengas Turku 24h 2027 · Telemetriatiedostot luetaan selaimessa eikä niitä lähetetä minnekään. Jaetussa vertailussa lasketut kierrokset, kuljettajan nimi, auton, siipikulman ja kelin tiedot sekä jokaisen ajon parhaan kierroksen nopeuskäyrä tallentuvat Firebaseen ja näkyvät kaikille linkin avanneille.</div></footer>
+<footer style="border-top:2px solid var(--brown);padding:18px 0 40px"><div class="w small mut">Rengas Turku 24h 2027 · Telemetriatiedostot luetaan selaimessa eikä niitä lähetetä minnekään. Jaetussa vertailussa lasketut kierrokset, sektoriajat, kuljettajan nimi, auton, setupin nimen, siipikulman ja kelin tiedot sekä jokaisen ajon parhaan kierroksen nopeuskäyrä tallentuvat Firebaseen ja näkyvät kaikille linkin avanneille. Setupin säädöt tallentuvat vain, jos lataaja valitsee niin.</div></footer>
 
 <script>
 /*PARSER*/
@@ -192,7 +232,7 @@ nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}nav a{color:var(--i
 </script>
 <script>
 {
-const SAMPLE = /*SAMPLE*/;
+const SAMPLE = /*SAMPLE*/, TRACK = /*TRACK*/;
 const BOP = [
   ['Acura NSX GT3 EVO 22', /acura/i, 99.5, 5, 98],
   ['Aston Martin Vantage GT3 EVO', /aston/i, 100, 10, 98],
@@ -215,7 +255,11 @@ const sg = (v, d = 2) => v == null || !isFinite(v) ? '–' : (+Math.abs(v).toFix
 const lt = v => { if (v == null) return '–'; const m = Math.floor(v / 60), s = v - m * 60; return m + ':' + s.toFixed(3).padStart(6, '0'); };
 const bopOf = car => BOP.find(b => b[1].test(car || ''));
 const SHORT = ['Acura','Aston','Audi','BMW','Corvette','Ferrari','Mustang','Huracán','Temerario','McLaren','Mercedes','Porsche'];
-const short = car => { const i = BOP.findIndex(b => b[1].test(car || '')); return i >= 0 ? SHORT[i] : String(car).split(' ')[0]; };
+let LAB = {}; // competitor key -> setup name
+const shortCar = car => { const c = carOf(String(car || '')), i = BOP.findIndex(b => b[1].test(c)); return i >= 0 ? SHORT[i] : c.split(' ')[0]; };
+const lab1 = c => LAB[c] || shortCar(c);
+const short = c => shortCar(c) + (LAB[c] ? ' · ' + LAB[c] : '');
+const FULL = 6; // laps of a full stint: fewer do not get a place in the ranking
 
 let state = { sessions: [], opt: { baseline: '' } };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.sessions)) state = { ...state, ...s, opt: { ...state.opt, ...(s.opt || {}) } }; } catch (e) {}
@@ -225,49 +269,70 @@ const DB = 'https://sorsa-pitwall-default-rtdb.europe-west1.firebasedatabase.app
 const SK = (new URLSearchParams(location.search).get('k') || '').toLowerCase();
 const SHARED = /^[a-z0-9-]{3,40}-[a-z0-9]{10}$/.test(SK);
 let shared = [];
-state.ov = state.ov || {}; state.tok = state.tok || {};
+state.ov = state.ov || {}; state.tok = state.tok || {}; state.sv = state.sv || {};
 const own = () => SHARED ? shared : state.sessions.filter(s => !s.sample);
 const rid = s => String(s.id).replace(/[^A-Za-z0-9_-]/g, '_').slice(-80).padStart(6, '_');
 const rnd = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(x => 'abcdefghijklmnopqrstuvwxyz0123456789'[x % 36]).join(''); };
 const hasSpeed = s => (s.laps || []).some(l => l.v > 0);
-// A stored run cannot be changed, so a newer reading of the same file is stored beside it with the ending _v2.
-const v2 = id => id.slice(-77) + '_v2';
-const clean = r => { const { on, onSet, issues, kindSet, w, up, sample, ...run } = r; return run; };
+// A stored run cannot be changed, so a fuller reading of the same file is stored beside it with the ending _v2 … _v5.
+const VER = [2, 3, 4, 5], ver = (id, n) => id.slice(-77) + '_v' + n;
+const RUNLIMIT = 58000; // the database takes 60 000 characters a run
+const clean = (r, vals) => {
+  const { on, onSet, issues, kindSet, w, up, sample, ...run } = r;
+  if (run.setup && !vals) { const { v, ...u } = run.setup; run.setup = u; }
+  for (let n = run.laps.length; JSON.stringify(run).length > RUNLIMIT && n > 0; n -= 5) run.laps = run.laps.map((l, i) => { if (i < n - 5) return l; const { ms, ...x } = l; return x; });
+  return run;
+};
+// how much a stored reading holds: 0 lap times, 1 + speeds, 2 + sectors and setup, +0.5 setup values
+const level = s => ((s.laps || []).some(l => l.ms) ? 2 : hasSpeed(s) ? 1 : 0) + (s.setup && s.setup.v ? 0.5 : 0);
 async function put(k, id, r) {
-  const res = await fetch(`${DB}/av/${k}/r/${id}.json`, { method: 'PUT', body: JSON.stringify({ j: JSON.stringify(clean(r)), t: { '.sv': 'timestamp' } }) });
+  const res = await fetch(`${DB}/av/${k}/r/${id}.json`, { method: 'PUT', body: JSON.stringify({ j: JSON.stringify(clean(r, state.opt.vals)), t: { '.sv': 'timestamp' } }) });
   if (!res.ok) return res.status;
   const tok = rnd(24), o = await fetch(`${DB}/avo/${k}/${id}.json`, { method: 'PUT', body: JSON.stringify(tok) }).catch(() => null);
   if (o && o.ok) { state.tok[id] = tok; save(); }
   return 0;
 }
+// runs never change once stored, so only new ones are fetched
+const cache = {};
+async function fetchRuns() {
+  const get = async p => { const res = await fetch(`${DB}/av/${SK}/${p}`); if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); };
+  const [ids, hid] = await Promise.all([get('r.json?shallow=true'), get('h.json?shallow=true')]);
+  const need = Object.keys(ids || {}).filter(id => !cache[id]);
+  if (need.length > 8) Object.assign(cache, await get('r.json')); else await Promise.all(need.map(async id => { const v = await get(`r/${id}.json`); if (v) cache[id] = v; }));
+  return { r: cache, h: hid || {} };
+}
 async function loadShared() {
   if (!SHARED) return;
   try {
-    const res = await fetch(`${DB}/av/${SK}.json`);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const d = (await res.json()) || {}, hid = d.h || {}, by = {};
-    for (const [id, v] of Object.entries(d.r || {})) try {
-      const s = JSON.parse(v.j), key = id.endsWith('_v2') && s.id ? rid(s) : id; // both readings of a file share one key
+    const d = await fetchRuns(), hid = d.h, by = {};
+    for (const [id, v] of Object.entries(d.r)) try {
+      const s = JSON.parse(v.j), key = /_v\d$/.test(id) && s.id ? rid(s) : id; // all readings of a file share one key
       if (hid[key]) continue;
       s.id = key; s.sample = false; s.up = v.t;
-      const o = by[key]; if (o) { if (hasSpeed(o) && !hasSpeed(s)) continue; s.up = Math.min(s.up || 0, o.up || 0); }
+      const o = by[key]; if (o) { if (level(o) >= level(s)) { o.up = Math.min(s.up || 0, o.up || 0); continue; } s.up = Math.min(s.up || 0, o.up || 0); }
       by[key] = s;
     } catch (e) {}
-    shared = Object.values(by).map(s => { const o = state.ov[s.id]; if (o) { if (o.on != null) { s.on = o.on; s.onSet = true; } if (o.kind) { s.kind = o.kind; s.kindSet = true; } } return s; }).sort((a, b) => (a.up || 0) - (b.up || 0));
+    shared = Object.values(by).map(s => { if (s.setup && !s.setup.v && state.sv[s.id]) s.setup.v = state.sv[s.id]; const o = state.ov[s.id]; if (o) { if (o.on != null) { s.on = o.on; s.onSet = true; } if (o.kind) { s.kind = o.kind; s.kindSet = true; } } return s; }).sort((a, b) => (a.up || 0) - (b.up || 0));
     $('shareMsg').textContent = `${shared.length} ajoa jaettuna · haettu ${new Date().toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit' })}`;
   } catch (e) { $('shareMsg').innerHTML = '<span class="warn">Jaettuja tuloksia ei saatu haettua (' + esc(e.message) + ').</span>'; }
+  const sig = JSON.stringify([shared.map(s => [s.id, level(s)]), state.ov]); if (sig === lastSig && shared.length) return; lastSig = sig; // nothing new: leave the page as it is
   render();
 }
+let lastSig = null;
 async function upload(r) {
   const id = rid(r), get = p => fetch(`${DB}/av/${SK}/${p}.json`).then(x => x.json()).catch(() => null);
+  if (r.setup && r.setup.v) { state.sv[id] = r.setup.v; save(); } // own settings stay visible in this browser
   const err = await put(SK, id, r); if (!err) return 'jaettu';
-  const j = await get(`r/${id}/j`); if (typeof j !== 'string') throw new Error('tallennus epäonnistui (HTTP ' + err + ')');
+  if (typeof await get(`r/${id}/j`) !== 'string') throw new Error('tallennus epäonnistui (HTTP ' + err + ')');
   if (await get(`h/${id}`)) return 'poistettu aiemmin vertailusta';
-  let old = null; try { old = JSON.parse(j); } catch (e) {}
-  if (!hasSpeed(r) || (old && hasSpeed(old))) return 'jo jaettu';
-  if (await get(`r/${v2(id)}/t`) != null) return 'jo jaettu';
-  const e2 = await put(SK, v2(id), r); if (e2) throw new Error('nopeustietojen lisäys epäonnistui (HTTP ' + e2 + ')');
-  return 'nopeustiedot lisätty';
+  const mine = level(clean(r, state.opt.vals));
+  for (const k of [id, ...VER.map(n => ver(id, n))]) {
+    const j = await get(`r/${k}/j`);
+    if (typeof j !== 'string') { const e2 = await put(SK, k, r); if (e2) throw new Error('tietojen täydennys epäonnistui (HTTP ' + e2 + ')'); return 'täydennetty'; }
+    let old = null; try { old = JSON.parse(j); } catch (e) {}
+    if (old && level(old) >= mine) return 'jo jaettu';
+  }
+  return 'jo jaettu';
 }
 // only the original uploader can remove a run; that hides both of its readings
 const canDel = s => !SHARED || !!state.tok[s.id];
@@ -287,6 +352,14 @@ function prep(s) {
   s.issues = s.sample ? [] : [...bopCheck(s), ...wxCheck(s)];
   if (!s.onSet) s.on = !s.issues.length;
   return s;
+}
+// invented sectors for the sample runs: a corner-speed profile, and car and setup differences by section type
+{
+  const K = { Aston: [0, 0, 0, 0], Mercedes: [-.7, -.2, .3, .7], Porsche: [.3, .3, .5, -.9] }, KS2 = { Kisa_B: [.2, .1, .4, -.8] }, L = 25176;
+  const T0 = MINISEG.map((_, m) => { const x = (m + .5) / 252 * L; let v = 266 / 3.6; for (const [q, k] of TRACK.corners) { const d = (x - q * L + L) % L, b = L - d, a = k / 3.6; v = Math.min(v, Math.sqrt(a * a + 4.8 * d), Math.sqrt(a * a + 18 * b)); } return 1 / v; });
+  for (const s of SAMPLE) { let h = 7; for (const c of s.id) h = Math.imul(h, 31) + c.charCodeAt(0) | 0; const rn = () => { h = Math.imul(h ^ h >>> 15, 1 | h); h ^= h + Math.imul(h ^ h >>> 7, 61 | h); return ((h ^ h >>> 14) >>> 0) / 4294967296 - .5; };
+    const k = K[shortCar(s.car)] || [0, 0, 0, 0], k2 = (s.setup && KS2[s.setup.name]) || [0, 0, 0, 0];
+    for (const l of s.laps) if (!l.pit) { const e = SEG.map(() => rn() * 1.6), a = T0.map((t, m) => { const q = 'hkns'.indexOf(SEG[MINISEG[m]][2]); return t * (1 + (k[q] + k2[q] + e[MINISEG[m]] + rn() * .8) / 100); }), f = l.time / a.reduce((x, y) => x + y); l.ms = a.map(t => t * f); } }
 }
 const data = () => (own().length ? own() : SAMPLE).map(prep);
 
@@ -344,28 +417,36 @@ function render() {
   if (!inc.length) {
     A = null; $('headline').textContent = 'Kaikki ajot on jätetty pois vertailusta';
     $('sub').textContent = `${nOut} ajoa pois vertailusta · syyt näkyvät Tiedostot-osiossa`;
-    for (const id of ['baseline', 'view', 'cards', 'sum', 'mx', 'strip', 'deg', 'spd', 'vmax']) $(id).innerHTML = '';
-    $('wxBox').hidden = true; $('noSpeed').hidden = true;
+    for (const id of ['baseline', 'view', 'rank', 'sum', 'mx', 'strip', 'deg', 'spd', 'vmax']) $(id).innerHTML = '';
+    $('wxBox').hidden = true; $('noSpeed').hidden = true; $('rankN').textContent = ''; X = null; sector();
     files(); return;
   }
   const has = w => inc.some(s => s.w === w), view = state.opt.view && has(state.opt.view) ? state.opt.view : '';
   $('view').innerHTML = `<option value="">Kaikki</option>` + Object.entries(WX).map(([k, x]) => `<option value="${k}"${k === view ? ' selected' : ''}${has(k) ? '' : ' disabled'}>${x.name}${has(k) ? '' : ' (ei ajoja)'}</option>`).join('');
-  A = analyse(S, { ...state.opt, view });
-  if (!inc.some(s => s.car === state.opt.baseline)) state.opt.baseline = A.base;
-  const both = view ? analyse(S, { baseline: A.base }).weather : A.weather;
-  $('baseline').innerHTML = A.cars.map(c => `<option${c === A.base ? ' selected' : ''}>${esc(c)}</option>`).join('');
+  // competitors: a car, or a car and a setup
+  const byCar = state.opt.mode === 'car'; $('vSet').setAttribute('aria-pressed', !byCar); $('vCar').setAttribute('aria-pressed', byCar);
+  const K = setupKeys(S); LAB = {}; VALS = {}; if (!byCar) for (const x of K.values()) { if (x.label) LAB[x.key] = x.label; VALS[x.key] = x.v; }
+  KS = byCar ? S : S.map(s => ({ ...s, car: K.get(s).key }));
+  const on = KS.filter(s => s.on !== false && (!view || s.w === view)), nl = c => on.reduce((n, s) => n + (s.car === c && s.kind !== 'hot' ? s.laps.filter(l => !l.pit).length : 0), 0);
+  const bk = byCar ? 'baseline' : 'baseS';
+  if (!on.some(s => s.car === state.opt[bk])) {
+    const most = a => a.sort((x, y) => nl(y) - nl(x))[0], all = [...new Set(on.map(s => s.car))], bc = carOf(state.opt.baseline || state.opt.baseS || '');
+    state.opt[bk] = most(all.filter(c => carOf(c) === bc)) || most(all.filter(c => /aston/i.test(c))) || most(all);
+  }
+  A = analyse(KS, { baseline: state.opt[bk], view });
+  const both = view ? analyse(KS, { baseline: A.base }).weather : A.weather;
+  $('baseline').innerHTML = A.rows.map(r => r.car).map(c => `<option value="${esc(c)}"${c === A.base ? ' selected' : ''}>${esc(byCar ? c : short(c))}</option>`).join('');
   const nLaps = inc.filter(s => !view || s.w === view).reduce((n, s) => n + s.laps.filter(l => !l.pit).length, 0);
-  $('sub').textContent = `${view ? WX[view].name + ' · ' : ''}${A.nStint} stinttiä · ${A.nHot} hotlap-ajoa · ${A.drivers.length} kuljettajaa · ${A.cars.length} autoa · ${nLaps} laskettua kierrosta${nOut ? ` · ${nOut} ajoa pois vertailusta, syyt Tiedostot-osiossa` : ''}`;
-  const others = A.rows.filter(r => !r.isBase && r.delta != null);
+  $('sub').textContent = `${view ? WX[view].name + ' · ' : ''}${A.nStint} stinttiä · ${A.nHot} hotlap-ajoa · ${A.drivers.length} kuljettajaa · ${new Set(A.cars.map(carOf)).size} autoa · ${byCar ? '' : A.cars.length + ' auto + setup -yhdistelmää · '}${nLaps} laskettua kierrosta${nOut ? ` · ${nOut} ajoa pois vertailusta, syyt Tiedostot-osiossa` : ''}`;
+  const others = A.rows.filter(r => !r.isBase && r.delta != null && r.laps >= FULL);
   const fast = others.filter(r => r.verdict === 'Nopeampi').sort((a, b) => a.delta - b.delta)[0];
   const slowAll = others.length && others.every(r => r.verdict === 'Hitaampi');
-  $('headline').textContent = !others.length ? `Vertailuauto: ${short(A.base)}` :
+  $('headline').textContent = !others.length ? `Vertailukohta: ${short(A.base)}` :
     fast ? `${short(fast.car)} on ${nf(-fast.delta, 1)} s/kierros nopeampi kuin ${short(A.base)}` :
-    slowAll ? `${short(A.base)} on vertailun nopein` : `Autojen välillä ei ole vielä mitattavaa eroa kisavauhdissa`;
+    slowAll ? `${short(A.base)} on vertailun nopein` : `Kisavauhdissa ei ole vielä mitattavaa eroa: ${short(A.base)} on vertailukohta`;
 
   const wing = x => x.wing ? 'siipi ' + esc(x.wing) : 'siipi ei tiedossa';
   const top = car => { const L = A.speeds.filter(x => x.c === car); return L.map(x => { const q = x.stint.v != null ? x.stint : x.hot; return `${nf(q.v, 1)} km/h${q.dv != null ? ` (${sg(q.dv, 1)})` : ''}<span class="mut"> · ${wing(x)}${A.ws.length > 1 ? ', ' + WX[x.w].name.toLowerCase() : ''}${q === x.hot ? ', hotlap' : ''}</span>`; }); };
-  const topCard = car => { const t = top(car); return `<div class="small" style="margin-top:6px"><b>Huippu</b> ${t.length ? t.join('<br>') : '–'}</div>`; };
   $('wxBox').hidden = !both;
   if (both) {
     const c1 = q => q && q.delta != null ? `${sg(q.delta, 2)}${q.ci != null ? ' ±' + nf(q.ci, 2) : ''}<div class="small mut">${q.n} yhteistä kuskia</div>` : '–';
@@ -373,30 +454,142 @@ function render() {
       both.map(x => x.isBase ? `<tr><td><b>${esc(short(x.car))}</b><div class="small mut">vertailu, mediaani</div></td><td class="n">${lt(x.ip && x.ip.med)}</td><td class="n">${lt(x.ilta && x.ilta.med)}</td><td></td><td></td></tr>` :
         `<tr><td><b>${esc(short(x.car))}</b></td><td class="n">${c1(x.ip)}</td><td class="n">${c1(x.ilta)}</td><td class="n">${x.change ? sg(x.change.delta, 2) + ' ±' + nf(x.change.ci, 2) : '–'}</td><td class="small">${x.change ? x.change.verdict : 'Stinttejä puuttuu toisesta kelistä'}</td></tr>`).join('') + '</tbody>';
   }
-  $('noSpeed').hidden = !A.noSpeed;
-  $('noSpeed').textContent = A.noSpeed ? `${A.noSpeed} ajossa ei ole nopeustietoja, koska ne on ladattu ennen tätä ominaisuutta. Lataa sama .ibt uudelleen, niin nopeudet täydentyvät.` : '';
+  const nOld = on.filter(s => !s.sample && s.laps.some(l => !l.pit) && !s.laps.some(l => l.ms)).length; $('noSpeed').hidden = !nOld;
+  $('noSpeed').textContent = nOld ? `${nOld} ajosta puuttuu setup- ja sektoritietoja, koska ne on ladattu ennen näitä ominaisuuksia. Lataa samat .ibt-tiedostot uudelleen, niin tiedot täydentyvät.` : '';
   const c2 = (q, k) => q[k] == null ? '–' : nf(q[k], 1) + (q['d' + k] != null ? ` (${sg(q['d' + k], 1)})` : '');
   $('spd').innerHTML = !A.speeds.length ? '' : '<thead><tr><th>Auto</th><th>Keli</th><th>Siipi</th><th class="n">Stintti: huippu km/h</th><th class="n">Stintti: Döttinger Höhe km/h</th><th class="n">Hotlap: huippu km/h</th><th class="n">Hotlap: Döttinger Höhe km/h</th><th class="n">Kierroksia</th><th class="n">Kuskeja</th></tr></thead><tbody>' +
     A.speeds.map(x => `<tr><td><b>${esc(short(x.c))}</b>${x.ref ? '<div class="small mut">vertailu</div>' : ''}</td><td>${WX[x.w].name}</td><td>${x.wing ? esc(x.wing) : '<span class="mut">ei tiedossa</span>'}</td><td class="n">${c2(x.stint, 'v')}</td><td class="n">${c2(x.stint, 'vs')}</td><td class="n">${c2(x.hot, 'v')}</td><td class="n">${c2(x.hot, 'vs')}</td><td class="n">${x.stint.n + x.hot.n}</td><td class="n">${x.drivers}</td></tr>`).join('') + '</tbody>';
 
-  $('cards').innerHTML = A.rows.map(r => r.isBase ?
-    `<div class="card base"><div class="small mut">Vertailuauto</div><h3>${esc(r.car)}</h3><div class="big">${lt(r.rawMedian)}</div><div class="small">mediaanikierros · ${r.laps} kierrosta · ${r.drivers.length} kuskia</div><div class="small" style="margin-top:6px">Paras hotlap ${lt(r.hot)}</div>${topCard(r.car)}</div>` :
-    `<div class="card"><div class="small mut">${esc(r.car)}</div><div class="big">${r.delta == null ? '–' : sg(r.delta, 1) + ' s'}</div><div class="small mut">kuljettajatasoitettu ero / kierros${r.ci != null ? `, 95 %: ${sg(r.delta - r.ci, 1)} … ${sg(r.delta + r.ci, 1)} s` : ''}${r.per24h != null ? `<br>24 h:ssa ≈ ${sg(r.per24h, 1)} min` : ''}</div><div class="v" style="margin-top:8px">${esc(r.verdict)}</div><div class="small mut">${r.pairs.length} yhteistä kuskia vertailuauton kanssa${r.pairs.length ? ': ' + r.pairs.map(p => esc(p.d.split(' ')[0]) + ' ' + sg(p.delta, 1)).join(', ') : ''}</div><div class="small" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px"><b>Hotlap ${r.hotDelta == null ? '–' : sg(r.hotDelta, 1) + ' s'}${r.hotCi != null ? ' ±' + nf(r.hotCi, 1) : ''}</b>${r.hotVerdict ? ' · ' + esc(r.hotVerdict) : ''} <span class="mut">· ${r.hotPairs.length} yhteistä kuskia · paras ${lt(r.hot)}</span></div>${topCard(r.car)}</div>`).join('');
-
   $('sum').innerHTML = '<thead><tr><th>Auto</th><th class="n">Ero s/kier.</th><th class="n">±95 %</th><th>Tulos</th><th class="n">Hotlap-ero</th><th class="n">Paras hotlap</th><th style="min-width:11em">Huippunopeus</th><th class="n">Mediaani</th><th class="n">Paras</th><th class="n">Hajonta s</th><th class="n">Kulutus l/kier.</th><th class="n">Kierrosta/tankki</th><th class="n">Muutos stintissä s/kier.</th><th class="n">Kierroksia</th><th>Kuskit</th></tr></thead><tbody>' +
-    A.rows.map(r => `<tr><td><b>${esc(short(r.car))}</b></td><td class="n">${r.isBase ? 'vertailu' : sg(r.delta, 2)}</td><td class="n">${r.isBase || r.ci == null ? '' : nf(r.ci, 2)}</td><td class="small">${r.isBase ? '' : esc(r.verdict)}</td><td class="n">${r.isBase ? 'vertailu' : sg(r.hotDelta, 2) + (r.hotCi != null ? ' ±' + nf(r.hotCi, 1) : '')}</td><td class="n">${lt(r.hot)}</td><td class="small" style="white-space:nowrap">${top(r.car).join('<br>') || '–'}</td><td class="n">${lt(r.rawMedian)}</td><td class="n">${lt(r.best)}</td><td class="n">${nf(r.sd, 2)}</td><td class="n">${nf(r.fuel, 2)}</td><td class="n">${nf(r.tankLaps, 1)}</td><td class="n">${sg(r.deg, 2)}</td><td class="n">${r.laps}</td><td class="small">${r.drivers.map(d => esc(d)).join(', ')}</td></tr>`).join('') + '</tbody>';
+    A.rows.map(r => `<tr><td><b>${esc(short(r.car))}</b></td><td class="n">${r.isBase ? 'vertailu' : sg(r.delta, 2)}</td><td class="n">${r.isBase || r.ci == null ? '' : nf(r.ci, 2)}</td><td class="small">${r.isBase ? '' : esc(r.verdict)}</td><td class="n">${r.isBase ? 'vertailu' : sg(r.hotDelta, 2) + (r.hotCi != null ? ' ±' + nf(r.hotCi, 1) : '')}</td><td class="n">${lt(r.hot)}</td><td class="small" style="white-space:nowrap">${top(r.car).join('<br>') || '–'}</td><td class="n">${lt(r.rawMedian)}</td><td class="n">${lt(r.best)}</td><td class="n">${nf(r.sd, 2)}</td><td class="n">${nf(r.fuel, 2)}</td><td class="n">${nf(r.tankLaps, 1)}</td><td class="n">${sg(r.deg, 2)}</td><td class="n">${r.laps}</td><td class="small" style="min-width:15em">${r.drivers.map(d => esc(d)).join(', ')}</td></tr>`).join('') + '</tbody>';
 
   $('mx').innerHTML = '<thead><tr><th>Kuljettaja</th>' + A.rows.map(r => `<th class="n">${esc(short(r.car))}</th>`).join('') + '</tr></thead><tbody>' +
     A.matrix.map(m => { const bc = m.cells[A.base]; return `<tr><td>${esc(m.d)}${A.ws.length > 1 ? `<div class="small mut">${WX[m.w].name}</div>` : ''}</td>` + A.rows.map(r => { const c = m.cells[r.car]; if (!c) return '<td class="n mut">–</td>'; const dd = bc && bc.ok && c.ok && r.car !== A.base ? ` (${sg(c.m - bc.m, 1)})` : ''; const hd = bc && bc.hot != null && c.hot != null && r.car !== A.base ? ` (${sg(c.hot - bc.hot, 1)})` : ''; return `<td class="n${c.ok ? '' : ' mut'}">${c.m != null ? lt(c.m) + dd : '–'}<div class="small mut">${c.n} kier.${c.n && !c.ok ? ', liian vähän' : ''}</div>${c.hot != null ? `<div class="small">hotlap ${lt(c.hot)}${hd}</div>` : ''}</td>`; }).join('') + '</tr>'; }).join('') + '</tbody>';
 
-  files(); draw();
+  X = sectors(KS, { baseline: A.base, view, kind: hot() ? 'hot' : 'stint' }); pickSel(); rank();
+  files(); sector(); draw();
 }
+
+// ranking, fastest first; the baseline has its own place
+let KS = [], VALS = {};
+const dcol = v => v < 0 ? 'var(--blue)' : 'var(--orange)';
+function rank() {
+  const R = A.rows.filter(r => r.isBase || r.delta != null), ok = R.filter(r => r.laps >= FULL), rest = [...R.filter(r => r.laps < FULL), ...A.rows.filter(r => !r.isBase && r.delta == null)];
+  const ci = r => r.isBase ? 0 : r.ci || 0, all = R.flatMap(r => { const d = r.isBase ? 0 : r.delta; return [d - ci(r), d + ci(r)]; }), lo = Math.min(0, ...all), hi = Math.max(0, ...all), p = v => 2 + (v - lo) / (hi - lo || 1) * 96;
+  const row = (r, i) => {
+    const d = r.isBase ? 0 : r.delta, pv = i > 0 ? ok[i - 1] : null, gap = pv ? A.gapCi(r.car, pv.car) : null, tie = pv && (gap == null || d - (pv.isBase ? 0 : pv.delta) <= gap), sure = !r.isBase && r.ci != null && r.pairs.length > 1 && Math.abs(d) > r.ci;
+    const note = [r.laps < FULL ? (r.laps ? 'vajaa stintti, ei sijoitusta' : 'ei stinttiä vielä') : '', tie ? 'tasoissa edellisen kanssa' : '', !r.isBase && d != null && r.pairs.length < 2 ? (r.pairs.length ? 'tarvitaan toinen kuski' : 'ei yhteistä kuskia vertailukohdan kanssa') : '', !r.isBase && d == null && r.laps ? 'ei vertailukelpoinen' : ''].filter(Boolean);
+    return `<li><button data-car="${esc(r.car)}" aria-pressed="${r.car === sel}"${r.isBase ? ' disabled' : ''}><span class="n">${i == null ? '–' : i + 1}</span><span><b>${esc(shortCar(r.car))}</b>${LAB[r.car] ? ' · <span style="overflow-wrap:anywhere">' + esc(LAB[r.car]) + '</span>' : ''}<br><span class="small mut">${r.drivers.length} kuskia, ${r.laps} kierrosta${note.length ? ' · ' + note.join(' · ') : ''}</span></span><span class="t v small">${d == null ? '' : lt(A.rows.find(x => x.isBase).rawMedian + d)}</span><span class="dot" style="--z:${p(0)}%">${d == null ? '' : (r.isBase || r.ci == null ? '' : `<u style="left:${p(d - r.ci)}%;width:${p(d + r.ci) - p(d - r.ci)}%"></u>`) + `<i style="left:${p(d)}%;background:${r.isBase ? 'var(--ink)' : sure ? dcol(d) : 'var(--gray)'}"></i>`}</span><span class="v">${r.isBase ? '<b>vertailu</b>' : d == null ? '–' : `<b>${sg(d, 2)} s</b>${r.ci != null ? ` <span class="small">±${nf(r.ci, 2)}</span>` : ''}`}</span></button></li>`;
+  };
+  $('rank').innerHTML = ok.map(row).join('') + rest.map(r => row(r, null)).join('');
+  $('rankN').textContent = 'Järjestys kisavauhdin mukaan, kuljettajien tasoerot vähennettynä. Kierrosaika = vertailukohdan mediaani + ero. Sininen piste = mitattavasti nopeampi kuin vertailukohta, oranssi = hitaampi, harmaa = ei mitattavaa eroa. Tasoissa = järjestys voi olla sattumaa. Napauta riviä, niin näet sen sektorit kartalla.';
+}
+
+// ---------- sectors
+let X = null, sel = null, seg = null, hov = null;
+const mini = () => !!state.opt.mini, hot = () => state.opt.skind === 'hot';
+const lvl = (c, i) => { const q = X.by[c].seg[i]; return Math.abs(q.d) > q.all ? 2 : Math.abs(q.d) > q.ci ? 1 : 0; };
+const lvlTxt = ['ei mitattava', 'suuntaa antava', 'mitattava'];
+// compared side by side: the setups of the chosen car, or all cars
+const peers = () => X.cars.filter(c => c !== A.base && (state.opt.mode === 'car' || carOf(c) === carOf(sel)));
+function pickSel() {
+  const c = X ? X.cars.filter(c => c !== A.base) : A.rows.filter(r => !r.isBase).map(r => r.car);
+  if (!c.includes(state.opt.sel)) { const o = A.rows.map(r => r.car).filter(x => c.includes(x)); state.opt.sel = o.find(x => carOf(x) === carOf(state.opt.sel || '')) || o[0] || null; }
+  sel = state.opt.sel;
+}
+function sector() {
+  const ok = !!(X && sel);
+  $('sBox').hidden = $('sMore').hidden = !ok; $('sNone').hidden = ok; setups();
+  if (!ok) { $('sH').textContent = 'Sektorit'; $('sNone').textContent = !A ? 'Ei ajoja vertailussa.' : !X ? `${hot() ? 'Hotlapeista' : 'Vertailukohdan stinteistä'} ei ole sektoritietoja${KS.some(s => s.on !== false && !s.laps.some(l => l.ms)) ? '. Lataa samat .ibt-tiedostot uudelleen, niin sektorit täydentyvät.' : ' tässä kelissä.'}` : 'Sektorivertailuun tarvitaan toinen auto tai setup, jonka joku vertailukohdalla ajanut kuski on myös ajanut.'; if (hot() && A) { $('sBox').hidden = false; $('sBox').querySelector('.hero').hidden = true; } return; }
+  $('sBox').querySelector('.hero').hidden = false;
+  $('sCar').innerHTML = A.rows.map(r => r.car).filter(c => c !== A.base && X.cars.includes(c)).map(c => `<option value="${esc(c)}"${c === sel ? ' selected' : ''}>${esc(short(c))}</option>`).join('');
+  $('sKind').value = hot() ? 'hot' : 'stint'; $('mOs').setAttribute('aria-pressed', !mini()); $('mMi').setAttribute('aria-pressed', mini());
+  const D = X.by[sel], T = Object.entries(D.type).filter(([, x]) => Math.abs(x.d) > x.ci).sort((a, b) => a[1].d - b[1].d), f = D.pairs > 1 && T[0] && T[0][1].d < 0 ? T[0][0] : null, l = D.pairs > 1 && T.length && T.at(-1)[1].d > 0 ? T.at(-1)[0] : null, n = short(sel);
+  $('sH').textContent = f && l ? `${n} voittaa ${SEGTYPE[f][1]} ja häviää ${SEGTYPE[l][1]}` : f ? `${n} voittaa ${SEGTYPE[f][1]}` : l ? `${n} häviää ${SEGTYPE[l][1]}` : `Sektorit: ${n} ja ${short(A.base)}, ei mitattavaa eroa mutkatyypeissä`;
+  const tot = D.seg.reduce((a, q) => a + q.d, 0);
+  $('sTot').innerHTML = `<div class="small">${esc(n)} verrattuna: ${esc(short(A.base))}</div><div class="big">${sg(tot, 2)} s</div><div class="small">osuuksien erojen summa · ${D.pairs} ${D.pairs === 1 ? 'yhteinen kuski, tarvitaan toinen' : 'yhteistä kuskia'}</div>`;
+  const mx = Math.max(...Object.values(D.type).map(x => Math.abs(x.d) + x.ci));
+  $('sTy').innerHTML = Object.entries(SEGTYPE).map(([k, t]) => { const x = D.type[k], p = v => 50 + v / mx * 49, a = p(Math.min(0, x.d)), z = p(Math.max(0, x.d)), o = Math.abs(x.d) > x.ci; return `<div><span>${t[0]}</span><span><b>${sg(x.d, 2)} s</b> <span class="small">±${nf(x.ci, 2)}${o ? '' : ', ei mitattava'}</span></span><div class="tr"><i style="left:${a}%;width:${z - a}%;background:${o ? dcol(x.d) : 'var(--gray)'}"></i><u style="left:${p(x.d - x.ci)}%;width:${2 * x.ci / mx * 49}%"></u></div></div>`; }).join('');
+  const w = D.slope, b = X.by[A.base].slope; $('sWearSec').hidden = !w || !b || w.some(v => v == null) || b.some(v => v == null);
+  if (!$('sWearSec').hidden) { const o = SEG.map((_, i) => i).sort((i, j) => w[j] - w[i]).slice(0, 6), m = Math.max(.01, ...o.flatMap(i => [w[i], b[i]])), bar = (v, c, col) => `<span><i style="width:${Math.max(0, v) / m * 55}%;background:${col}"></i><span>${esc(lab1(c))} ${sg(v, 2)} s</span></span>`; $('sWear').innerHTML = o.map(i => `<div><b>${SEG[i][1]}</b><div class="wb">${bar(w[i], sel, 'var(--ink)')}${bar(b[i], A.base, 'var(--gray)')}</div></div>`).join(''); }
+  sMap(); sDet(); sCum(); sTable();
+}
+function setups() {
+  const S = !A || state.opt.mode === 'car' || !sel ? [] : A.rows.filter(r => carOf(r.car) === carOf(sel) && LAB[r.car]);
+  $('setSec').hidden = !S.length; if (!S.length) return;
+  const L = S.map(r => r.isBase ? 0 : r.delta), ok = L.filter(v => v != null), mn = Math.min(...ok), c = shortCar(sel), md = a => median(a.filter(v => v != null));
+  $('setH').textContent = S.length > 1 ? `${c}: setupit rinnakkain` : `${c}: vain yksi setup ajettu`;
+  const cars = S.map(r => r.car), inW = w => new Set(A.speeds.filter(x => x.w === w && cars.includes(x.c)).map(x => x.c)).size, tw = inW('ilta') > inW('ip') ? 'ilta' : 'ip', top = c => md(A.speeds.filter(x => x.c === c && x.w === tw).map(x => x.stint.v ?? x.hot.v)), wear = r => r.deg == null ? null : 5 * r.deg;
+  const R = [['Kisavauhti nopeimpaan', S.map((r, i) => L[i] == null ? '–' : L[i] === mn && ok.length > 1 ? 'nopein' : sg(L[i] - mn, 2) + ' s')], ['Paras hotlap', S.map(r => lt(r.hot))], ['Huippunopeus, ' + WX[tw].name.toLowerCase(), S.map(r => { const v = top(r.car); return v == null ? '–' : nf(v, 1) + ' km/h'; })], ['Kulutus', S.map(r => r.fuel == null ? '–' : nf(r.fuel, 2) + ' l/krs')], ['Muutos 5 kierroksessa', S.map(r => wear(r) == null ? '–' : sg(wear(r), 2) + ' s')], ['Kuskeja, kierroksia', S.map(r => `${r.drivers.length}, ${r.laps}`)]];
+  const U = S.map(r => VALS[r.car]), V = U.map(u => u && u.v), sameFuel = new Set(U.filter(Boolean).map(u => u.fuel)).size === 1, have = V.filter(Boolean).length, diff = {};
+  if (have > 1) for (const k of new Set(V.filter(Boolean).flatMap(v => Object.keys(v)))) { if (!sameFuel && SETUP_FUEL.test(k.split('.').pop())) continue; // these also follow the fuel load
+    const x = V.map(v => v ? v[k] ?? '–' : '?'); if (new Set(x.filter(v => v !== '?')).size > 1) diff[k] = x; }
+  // left and right with the same change on one row
+  const rows = []; for (const k in diff) { const o = k.replace(/Right/g, 'Left'), t = k.replace(/Left/g, 'Right'); if (k !== o && diff[o] && diff[o].join() === diff[k].join()) continue; const both = k !== t && diff[t] && diff[t].join() === diff[k].join(); rows.push([k.split('.').slice(-2).map(x => (both ? x.replace('Left', '') : x).replace(/([a-z])([A-Z])/g, '$1 $2')).join(' · '), diff[k]]); }
+  $('setN').textContent = S.length < 2 ? 'Kun samalla autolla on ajettu toinen setup, erot näkyvät tässä.' : have < 2 ? 'Säätöjen erot näkyvät, kun ainakin kahden setupin lataaja on jakanut säädöt.' : `Alla vain ne säädöt, jotka eroavat. Ajokorkeudet ja kulmapainot näkyvät vain, kun setupit on ajettu samalla bensalla.${have < S.length ? ' ? = lataaja ei ole jakanut säätöjä.' : ''}`;
+  const tr = ([k, v]) => `<tr><td>${esc(k)}</td>${v.map(x => `<td class="n"${x === 'nopein' ? ' style="font-weight:800"' : ''}>${esc(x)}</td>`).join('')}</tr>`;
+  $('setT').innerHTML = `<thead><tr><th></th>${S.map(r => `<th class="n">${esc(LAB[r.car])}</th>`).join('')}</tr></thead><tbody>${R.map(tr).join('')}${rows.length ? `<tr><th colspan="${S.length + 1}" style="padding-top:18px">Säädöt, jotka eroavat</th></tr>` + rows.map(tr).join('') : ''}</tbody>`;
+}
+function sMap() {
+  const sv = $('sMap'), P = TRACK.pts, NP = P.length, W0 = sv.clientWidth || 600, xs = P.map(p => p[0]), ys = P.map(p => p[1]), x0 = Math.min(...xs) - 95, y0 = Math.min(...ys) - 45, W = Math.max(...xs) - x0 + 95, H = Math.max(...ys) - y0 + 45, F = 13 * W / W0, D = X.by[sel];
+  sv.setAttribute('viewBox', `${x0} ${y0} ${W} ${H}`);
+  const at = p => P[((Math.round(p * NP) % NP) + NP) % NP], line = (a, z) => { let n = Math.round(a * NP), e = Math.round(z * NP); const o = []; if (e < n) e += NP; for (; n <= e; n++) o.push(P[n % NP].join()); return o.join(' '); }, end = i => SEG[(i + 1) % SEG.length][0];
+  let g = `<polyline points="${P.map(p => p.join()).join(' ')} ${P[0].join()}" fill="none" stroke="var(--gray)" stroke-width="5" stroke-linejoin="round"/>`; const lab = [];
+  if (seg != null) g += `<polyline points="${line(SEG[seg][0], end(seg))}" fill="none" stroke="var(--ink)" stroke-width="30" stroke-linecap="round" opacity=".22"/>`;
+  if (mini()) { const mx = Math.max(.02, ...D.mini.map(Math.abs)); D.mini.forEach((v, m) => { if (Math.abs(v) >= .005) g += `<polyline points="${line(m / 252, (m + 1) / 252)}" fill="none" stroke="${dcol(v)}" stroke-width="${6 + 18 * Math.abs(v) / mx}"/>`; }); }
+  SEG.forEach((s, i) => {
+    const v = D.seg[i].d, q = lvl(sel, i);
+    if (!mini() && q) g += `<polyline points="${line(s[0], end(i))}" fill="none" stroke="${dcol(v)}" stroke-width="${q === 2 ? 12 + Math.min(10, Math.abs(v) * 20) : 7}" stroke-linejoin="round"/>`;
+    if ((!mini() && q) || seg === i) lab.push({ c: at(s[0] + ((end(i) - s[0] + 1) % 1) / 2), i, t: `${s[1].replace('suora → ', '→ ')} ${sg(v, 2)}`, w: Math.abs(v) + 5 * q + (seg === i ? 99 : 0) });
+  });
+  SEG.forEach(s => { const [p, q] = at(s[0]), [u, v] = at(s[0] + .002), n = Math.hypot(u - p, v - q) || 1, a = (v - q) / n * 9, b = -(u - p) / n * 9; g += `<line x1="${p - a}" y1="${q - b}" x2="${p + a}" y2="${q + b}" stroke="var(--ink)" stroke-width="2"/>`; });
+  const box = []; lab.sort((a, b) => b.w - a.w).slice(0, W0 < 520 ? 7 : 12).forEach(l => {
+    const w = l.t.length * F * .56, h = F * 1.15; let best = null;
+    for (const r of [24, 42, 64, 90, 120]) for (let k = 0; k < 12; k++) {
+      const an = k * Math.PI / 6, x = l.c[0] + Math.cos(an) * (r + w / 2 * Math.abs(Math.cos(an))), y = l.c[1] + Math.sin(an) * (r + h / 2), q = [x - w / 2, y - h / 2, x + w / 2, y + h / 2]; let e = r * .05;
+      if (q[0] < x0 + 2 || q[2] > x0 + W - 2 || q[1] < y0 || q[3] > y0 + H) e += 500;
+      for (const o of box) if (q[0] < o[2] + 4 && q[2] > o[0] - 4 && q[1] < o[3] + 2 && q[3] > o[1] - 2) e += 200;
+      for (let j = 0; j < NP; j += 2) if (P[j][0] > q[0] - 9 && P[j][0] < q[2] + 9 && P[j][1] > q[1] - 7 && P[j][1] < q[3] + 7) e += 6;
+      if (!best || e < best.e) best = { e, q, x, y };
+    }
+    if (best.e >= 200 && seg !== l.i) return; box.push(best.q);
+    g += `<line x1="${l.c[0]}" y1="${l.c[1]}" x2="${Math.max(best.q[0], Math.min(best.q[2], l.c[0]))}" y2="${Math.max(best.q[1], Math.min(best.q[3], l.c[1]))}" stroke="var(--ink)" stroke-width="1.2"/><text x="${best.x}" y="${best.y + F * .35}" text-anchor="middle" style="font:800 ${F}px Dot,Overpass,sans-serif;paint-order:stroke;stroke:var(--sea);stroke-width:${F * .32}px">${l.t}</text>`;
+  });
+  g += `<circle cx="${P[0][0]}" cy="${P[0][1]}" r="8" fill="var(--ink)"/>` + SEG.map((s, i) => `<polyline class="hit" data-i="${i}" points="${line(s[0], end(i))}" fill="none" stroke="transparent" stroke-width="${19 * W / W0}"/>`).join('');
+  sv.innerHTML = g; const n = esc(lab1(sel)), k = (c, h, t) => `<span><i style="background:${c};height:${h}px"></i>${t}</span>`;
+  $('sKey').innerHTML = k('var(--blue)', 8, n + ' nopeampi') + k('var(--orange)', 8, n + ' hitaampi') + (mini() ? k('var(--gray)', 4, 'lähes sama') + '<span>100 m pätkissä on paljon sattumaa</span>' : k('var(--gray)', 4, 'ei mitattavaa eroa') + '<span>paksu = mitattava, ohut = suuntaa antava</span>') + '<span>● lähtöviiva</span>';
+}
+function sDet() {
+  const i = seg; if (i == null) { $('sDet').innerHTML = '<b>Napauta osuutta kartalla</b><p class="small" style="margin:4px 0 0">Näet autojen tai setupien erot siinä ja sen, onko ero mitattava.</p>'; return; }
+  $('sDet').innerHTML = `<b>${SEG[i][1]}</b> <span class="small">· ${SEGTYPE[SEG[i][2]][0].toLowerCase()} · ${nf(((SEG[(i + 1) % SEG.length][0] - SEG[i][0] + 1) % 1) * 25.176, 1)} km · ${esc(short(A.base))} ${nf(X.base[i], 2)} s</span>` + peers().map(c => { const q = X.by[c].seg[i]; return `<div><span>${esc(short(c))}</span><span><b>${sg(q.d, 2)} s</b> <span class="small">±${nf(q.ci, 2)}, ${lvlTxt[lvl(c, i)]}</span></span></div>`; }).join('');
+}
+function sCum() {
+  const sv = $('sCum'), W = sv.clientWidth || 600, H = 300, l = 44, r = W < 560 ? 92 : 130, t = 14, b = 34, N = 252, cs = peers(), S = cs.map(c => { let a = 0; return [0, ...X.by[c].mini.map(v => a += v)]; }); sv.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  let lo = Math.min(0, ...S.flat()), hi = Math.max(0, ...S.flat()); const pd = (hi - lo) * .06 + .05; lo -= pd; hi += pd;
+  const y = v => t + (hi - v) / (hi - lo) * (H - t - b), x = m => l + m / N * (W - l - r), q = hi - lo > 12 ? 5 : hi - lo > 6 ? 2 : hi - lo > 3 ? 1 : .5; let g = '';
+  for (let v = Math.ceil(lo / q) * q; v <= hi; v += q) g += `<line x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}" stroke="${Math.abs(v) < 1e-6 ? 'var(--ink)' : 'var(--line)'}"/><text x="${l - 6}" y="${y(v) + 4}" text-anchor="end">${sg(v, 1)}</text>`;
+  for (let k = 0; k <= 25; k += W < 560 ? 10 : 5) g += `<text x="${x(k / 25.1764 * N)}" y="${H - 10}" text-anchor="middle">${k}${k ? ' km' : ''}</text>`;
+  if (seg != null) { const a = SEG[seg][0] * N, z = SEG[(seg + 1) % SEG.length][0] * N; for (const [p, o] of z < a ? [[a, N], [0, z]] : [[a, z]]) g += `<rect x="${x(p)}" y="${t}" width="${x(o) - x(p)}" height="${H - t - b}" fill="var(--gray)" opacity=".22"/>`; }
+  const L = []; cs.forEach((c, k) => { const on = c === sel; g += `<polyline points="${S[k].map((v, m) => x(m).toFixed(1) + ',' + y(v).toFixed(1)).join(' ')}" fill="none" stroke="${on ? 'var(--ink)' : 'var(--gray)'}" stroke-width="${on ? 3.5 : 2}" stroke-dasharray="${on ? '' : ['7 4', '2 4', '10 3 2 3'][k % 3]}" stroke-linejoin="round"/>`; L.push({ c: lab1(c), on, y: y(S[k][N]) + 4 }); });
+  L.sort((a, b) => a.y - b.y); for (let i = 1; i < L.length; i++) L[i].y = Math.max(L[i].y, L[i - 1].y + 16); const mc = Math.floor((r - 8) / 7);
+  for (const o of L) g += `<text x="${W - r + 8}" y="${o.y}" font-weight="${o.on ? 800 : 400}">${esc(o.c.length > mc ? o.c.slice(0, mc - 1) + '…' : o.c)}</text>`;
+  if (hov != null) { g += `<line x1="${x(hov)}" x2="${x(hov)}" y1="${t}" y2="${H - b}" stroke="var(--ink)"/>` + cs.map((c, k) => `<circle cx="${x(hov)}" cy="${y(S[k][hov])}" r="4.5" fill="var(--ink)" stroke="var(--panel)" stroke-width="2"/>`).join(''); $('sCumT').innerHTML = `<b>${nf(hov / N * 25.1764, 1)} km, ${SEG[MINISEG[Math.min(N - 1, hov)]][1]}:</b> ` + cs.map((c, k) => `${esc(lab1(c))} ${sg(S[k][hov], 2)} s`).join(' · '); }
+  else $('sCumT').textContent = 'Vie osoitin tai sormi viivan päälle, niin näet eron siinä kohdassa.';
+  sv.innerHTML = g; cumAt = e => Math.max(0, Math.min(N, Math.round((e.clientX - sv.getBoundingClientRect().left - l) / (W - l - r) * N)));
+}
+let cumAt = () => null, sorted = false;
+function sTable() {
+  const cs = peers(), o = SEG.map((_, i) => i); if (sorted) o.sort((i, j) => Math.abs(X.by[sel].seg[j].d) - Math.abs(X.by[sel].seg[i].d));
+  $('sTh').innerHTML = `<tr><th>Osuus</th><th>${esc(lab1(A.base))}, s</th>${cs.map(c => `<th>${esc(lab1(c))}</th>`).join('')}</tr>`;
+  $('sTb').innerHTML = o.map(i => `<tr tabindex="0" data-i="${i}"${seg === i ? ' class="on"' : ''}><td>${SEG[i][1]}</td><td>${nf(X.base[i], 2)}</td>${cs.map(c => { const v = X.by[c].seg[i].d, q = lvl(c, i); return `<td class="${q ? (v < 0 ? 'f' : 'h') + (q === 2 ? ' m' : '') : ''}">${sg(v, 2)}</td>`; }).join('')}</tr>`).join('');
+}
+const pickSeg = i => { seg = seg === i ? null : i; sMap(); sDet(); sCum(); sTable(); };
 
 function files() {
   const S = data();
   $('files').innerHTML = '<thead><tr><th>Mukana</th><th>Kuljettaja</th><th>Auto</th><th>Tyyppi</th><th class="n">Kierrokset</th><th>Keli</th><th class="n">Rata °C</th><th class="n">Huippu km/h</th><th>Tarkistus</th><th></th></tr></thead><tbody>' +
     S.map(s => { const cl = s.laps.filter(l => !l.pit).length, pl = s.laps.length - cl, ck = [...bopCheck(s), ...wxCheck(s), ...dateNote(s)]; const tt = s.laps.map(l => l.temp).filter(v => v != null), vv = s.laps.filter(l => !l.pit && l.v > 0).map(l => l.v), wi = wxCheck(s).length;
-      return `<tr><td><input type="checkbox" data-on="${esc(s.id)}"${s.on === false ? '' : ' checked'} aria-label="Mukana vertailussa" style="min-height:24px;width:24px"></td><td>${esc(s.driver)}<div class="small mut">${esc(s.fileName)}</div></td><td>${esc(s.car)}</td><td><select data-kind="${esc(s.id)}" aria-label="Ajon tyyppi" style="min-height:36px"><option value="stint"${s.kind !== 'hot' ? ' selected' : ''}>Stintti</option><option value="hot"${s.kind === 'hot' ? ' selected' : ''}>Hotlap</option></select></td><td class="n">${cl} + ${pl} varikko${s.broken ? `<div class="small mut">${s.broken} katkennut</div>` : ''}</td><td>${s.wx ? (wi ? 'Lähinnä ' + WX[s.w].name.toLowerCase() : WX[s.w].name) : '–'}<div class="small mut">${esc(s.timeOfDay || '')}</div></td><td class="n">${tt.length ? nf(tt.reduce((a, b) => a + b, 0) / tt.length, 1) : '–'}</td><td class="n">${vv.length ? nf(median(vv), 1) + `<div class="small mut">${s.wing ? 'siipi ' + esc(s.wing) : 'siipi ei tiedossa'}</div>` : '–<div class="small mut">lataa uudelleen</div>'}</td><td class="small">${ck.length ? '<span class="warn">' + ck.map(esc).join('<br>') + '</span>' : (/test/i.test(s.eventType || '') ? '<span class="ok">Rata, BoP' + (s.wx ? ' ja keli' : '') + ' OK · test drive</span>' : '<span class="ok">Rata ja BoP OK</span>')}</td><td>${s.sample || !canDel(s) ? '' : `<button data-del="${esc(s.id)}">Poista</button>`}</td></tr>`; }).join('') + '</tbody>';
+      return `<tr><td><input type="checkbox" data-on="${esc(s.id)}"${s.on === false ? '' : ' checked'} aria-label="Mukana vertailussa" style="min-height:24px;width:24px"></td><td>${esc(s.driver)}<div class="small mut">${esc(s.fileName)}</div></td><td>${esc(s.car)}<div class="small mut" style="overflow-wrap:anywhere">${s.setup ? esc(s.setup.name || 'nimetön setup') + (s.setup.mod ? ', muokattu' : '') : 'setup ei tiedossa'}</div></td><td><select data-kind="${esc(s.id)}" aria-label="Ajon tyyppi" style="min-height:36px"><option value="stint"${s.kind !== 'hot' ? ' selected' : ''}>Stintti</option><option value="hot"${s.kind === 'hot' ? ' selected' : ''}>Hotlap</option></select></td><td class="n">${cl} + ${pl} varikko${s.broken ? `<div class="small mut">${s.broken} katkennut</div>` : ''}</td><td>${s.wx ? (wi ? 'Lähinnä ' + WX[s.w].name.toLowerCase() : WX[s.w].name) : '–'}<div class="small mut">${esc(s.timeOfDay || '')}</div></td><td class="n">${tt.length ? nf(tt.reduce((a, b) => a + b, 0) / tt.length, 1) : '–'}</td><td class="n">${vv.length ? nf(median(vv), 1) + `<div class="small mut">${s.wing ? 'siipi ' + esc(s.wing) : 'siipi ei tiedossa'}</div>` : '–'}${s.laps.some(l => l.ms) ? '' : '<div class="small mut">lataa uudelleen</div>'}</td><td class="small">${ck.length ? '<span class="warn">' + ck.map(esc).join('<br>') + '</span>' : (/test/i.test(s.eventType || '') ? '<span class="ok">Rata, BoP' + (s.wx ? ' ja keli' : '') + ' OK · test drive</span>' : '<span class="ok">Rata ja BoP OK</span>')}</td><td>${s.sample || !canDel(s) ? '' : `<button data-del="${esc(s.id)}">Poista</button>`}</td></tr>`; }).join('') + '</tbody>';
 }
 
 function svgEl(svg) { const W = svg.clientWidth || 600, H = +svg.getAttribute('height'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); return [W, H]; }
@@ -408,7 +601,7 @@ function yAxis(lo, hi, top, h, W, L) {
 }
 function drawTop() {
   const svg = $('vmax'), R = A.speeds; svg.setAttribute('height', R.length ? 46 + R.length * 34 : 0); if (!R.length) { svg.innerHTML = ''; return; }
-  const [W] = svgEl(svg), narrow = W < 620, L = narrow ? 128 : 250, rt = 20, y0 = 34;
+  const [W] = svgEl(svg), narrow = W < 620, L = narrow ? 150 : 330, rt = 20, y0 = 34;
   const all = R.flatMap(x => [x.stint.v, x.hot.v]).filter(v => v != null);
   const lo = Math.floor((Math.min(...all) - 2) / 5) * 5, hi = Math.ceil((Math.max(...all) + 2) / 5) * 5, x = v => L + (v - lo) / (hi - lo) * (W - L - rt), H = 46 + R.length * 34;
   const st = hi - lo > 40 ? 10 : 5; let s = '';
@@ -422,11 +615,13 @@ function drawTop() {
     if (b != null) s += `<path d="M${x(b)} ${y - 7}l7 7-7 7-7-7z" fill="var(--orange)"/>` + lab(b, a != null && !left); });
   svg.innerHTML = s;
 }
+let secW = 0;
 function draw() {
   if (!A) return;
   drawTop();
+  if (X && sel && $('sMap').clientWidth !== secW) { secW = $('sMap').clientWidth; sMap(); sCum(); }
   const base = A.rows.find(r => r.isBase); const ref = A.baseAdj;
-  { const svg = $('strip'), [W, H] = svgEl(svg), top = 18, bot = 46, L = 44, h = H - top - bot;
+  { const svg = $('strip'), [W, H] = svgEl(svg), top = 18, bot = 54, L = 44, h = H - top - bot;
     const rows = A.rows.filter(r => r.adj.length); const all = rows.flatMap(r => r.adj.map(v => v - ref));
     if (!all.length) { svg.innerHTML = ''; return; }
     let lo = Math.min(...all), hi = Math.max(...all); const pad = Math.max(0.5, (hi - lo) * 0.08); lo -= pad; hi += pad;
@@ -435,10 +630,12 @@ function draw() {
       for (const v of r.adj) { const jx = ((k++ * 37) % 100 / 100 - .5) * cw * .5; s += `<circle cx="${cx + jx}" cy="${y(v - ref)}" r="3.5" fill="var(--blue)" fill-opacity=".55"><title>${esc(short(r.car))}: ${sg(v - ref, 2)} s</title></circle>`; }
       const m = r.isBase ? 0 : r.delta; if (m != null && !r.isBase && r.ci != null) s += `<line x1="${cx}" x2="${cx}" y1="${y(Math.min(hi, m + r.ci))}" y2="${y(Math.max(lo, m - r.ci))}" stroke="var(--ink)" stroke-width="2"/><line x1="${cx - 8}" x2="${cx + 8}" y1="${y(Math.min(hi, m + r.ci))}" y2="${y(Math.min(hi, m + r.ci))}" stroke="var(--ink)" stroke-width="2"/><line x1="${cx - 8}" x2="${cx + 8}" y1="${y(Math.max(lo, m - r.ci))}" y2="${y(Math.max(lo, m - r.ci))}" stroke="var(--ink)" stroke-width="2"/>`;
       if (m != null) s += `<line x1="${cx - cw * .32}" x2="${cx + cw * .32}" y1="${y(m)}" y2="${y(m)}" stroke="var(--orange)" stroke-width="4"/><text x="${cx + cw * .34}" y="${y(m) + 4}" font-weight="700">${r.isBase ? '0' : sg(m, 1)}</text>`;
-      s += `<text x="${cx}" y="${H - 22}" text-anchor="middle" font-weight="700">${esc(short(r.car))}</text>`; });
-    s += `<text x="${L}" y="${H - 4}" class="small">s/kierros vertailuauton mediaaniin</text>`; svg.innerHTML = s; }
-  { const svg = $('deg'), [W, H] = svgEl(svg), top = 18, bot = 34, L = 44, R = 92, h = H - top - bot;
-    const C = A.curves.filter(c => c.pts.length > 1); const all = C.flatMap(c => c.pts.map(p => p[1]));
+      const lc = Math.max(3, Math.floor(cw / 6.6)), l2 = LAB[r.car] || '', ct = t => t.length > lc ? t.slice(0, lc - 1) + '…' : t;
+      s += `<text x="${cx}" y="${H - (l2 ? 32 : 22)}" text-anchor="middle" font-weight="700">${esc(ct(shortCar(r.car)))}</text>${l2 ? `<text x="${cx}" y="${H - 18}" text-anchor="middle" style="font-size:11.5px">${esc(ct(l2))}</text>` : ''}`; });
+    s += `<text x="${L}" y="${H - 4}" class="small">s/kierros vertailukohdan mediaaniin</text>`; svg.innerHTML = s; }
+  { const svg = $('deg'), [W, H] = svgEl(svg), top = 18, bot = 34, L = 44, R = 100, h = H - top - bot;
+    const C = A.curves.filter(c => c.pts.length > 1 && (state.opt.mode === 'car' || c.car === A.base || carOf(c.car) === carOf(sel || '')));
+    $('degN').textContent = state.opt.mode === 'car' ? '' : ' Kuvassa ovat valitun auton setupit ja vertailukohta.'; const all = C.flatMap(c => c.pts.map(p => p[1]));
     if (!all.length) { svg.innerHTML = '<text x="10" y="30">Ei tarpeeksi stinttikierroksia</text>'; return; }
     let lo = Math.min(...all), hi = Math.max(...all); const pad = Math.max(0.4, (hi - lo) * .1); lo -= pad; hi += pad;
     const mx = Math.max(...C.flatMap(c => c.pts.map(p => p[0])));
@@ -451,7 +648,7 @@ function draw() {
     C.sort((a, b) => order.indexOf(a.car) - order.indexOf(b.car)).forEach((c, i) => { const col = COLORS[i % 6], d = DASH[i % 6];
       s += `<polyline fill="none" stroke="${col}" stroke-width="3" stroke-dasharray="${d}" points="${c.pts.map(p => x(p[0]) + ',' + y(p[1])).join(' ')}"/>`;
       c.pts.forEach(p => s += `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="3.5" fill="${col}"><title>${esc(short(c.car))} kierros ${p[0]}: ${sg(p[1], 2)} s (${p[2]} kier.)</title></circle>`);
-      const lp = c.pts[c.pts.length - 1]; lab.push({ x: x(lp[0]) + 8, y: y(lp[1]) + 4, col, n: short(c.car) }); });
+      const lp = c.pts[c.pts.length - 1]; lab.push({ x: x(lp[0]) + 8, y: y(lp[1]) + 4, col, n: lab1(c.car).slice(0, 13) }); });
     lab.sort((p, q) => p.y - q.y); for (let i = 1; i < lab.length; i++) lab[i].y = Math.max(lab[i].y, lab[i - 1].y + 15);
     for (const q of lab) s += `<text x="${q.x}" y="${q.y}" style="fill:${q.col}" font-weight="700">${esc(q.n)}</text>`;
     svg.innerHTML = s; }
@@ -477,7 +674,21 @@ const dz = $('drop');
 ['dragenter', 'dragover'].forEach(t => dz.addEventListener(t, e => { e.preventDefault(); dz.classList.add('over'); }));
 ['dragleave', 'drop'].forEach(t => dz.addEventListener(t, e => { e.preventDefault(); dz.classList.remove('over'); }));
 dz.addEventListener('drop', e => addFiles(e.dataTransfer.files));
-$('baseline').addEventListener('change', e => { state.opt.baseline = e.target.value; save(); render(); });
+$('baseline').addEventListener('change', e => { state.opt[state.opt.mode === 'car' ? 'baseline' : 'baseS'] = e.target.value; save(); render(); });
+const mode = m => { state.opt.mode = m; if (sel) state.opt.sel = m === 'car' ? carOf(sel) : sel; save(); render(); };
+$('vSet').addEventListener('click', () => mode('set')); $('vCar').addEventListener('click', () => mode('car'));
+$('rank').addEventListener('click', e => { const b = e.target.closest('[data-car]'); if (b && !b.disabled) { state.opt.sel = b.dataset.car; save(); render(); $('sektorit').scrollIntoView(); } });
+$('sCar').addEventListener('change', e => { state.opt.sel = e.target.value; save(); render(); });
+$('sKind').addEventListener('change', e => { state.opt.skind = e.target.value; save(); render(); });
+const setMini = v => { state.opt.mini = v; save(); sector(); };
+$('mOs').addEventListener('click', () => setMini(false)); $('mMi').addEventListener('click', () => setMini(true));
+$('sSort').addEventListener('click', () => { sorted = !sorted; $('sSort').setAttribute('aria-pressed', sorted); sTable(); });
+$('sMap').addEventListener('click', e => { const h = e.target.closest('.hit'); if (h) pickSeg(+h.dataset.i); });
+const segRow = e => { const r = e.target.closest('tr'); if (r) pickSeg(+r.dataset.i); };
+$('sTb').addEventListener('click', segRow); $('sTb').addEventListener('keydown', e => { if (e.key === 'Enter') segRow(e); });
+for (const t of ['pointermove', 'pointerdown']) $('sCum').addEventListener(t, e => { hov = cumAt(e); sCum(); });
+$('sCum').addEventListener('pointerleave', () => { hov = null; sCum(); });
+$('shareV').checked = !!state.opt.vals; $('shareV').addEventListener('change', e => { state.opt.vals = e.target.checked; save(); });
 $('view').addEventListener('change', e => { state.opt.view = e.target.value; save(); render(); });
 $('files').addEventListener('change', e => {
   const k = e.target.closest('[data-kind]'); if (!k) return;
@@ -487,7 +698,7 @@ $('files').addEventListener('click', e => {
   const d = e.target.closest('[data-del]'); if (d) { if (SHARED) { unshare(d.dataset.del); return; } state.sessions = state.sessions.filter(s => s.id !== d.dataset.del); save(); render(); return; }
   const c = e.target.closest('[data-on]'); if (c) { const s = data().find(s => s.id === c.dataset.on); if (s) { s.on = c.checked; s.onSet = true; if (SHARED) (state.ov[s.id] = state.ov[s.id] || {}).on = c.checked; if (!s.sample) save(); render(); } }
 });
-$('copy').addEventListener('click', async () => { const t = JSON.stringify(own()); $('io').value = t; try { await navigator.clipboard.writeText(t); $('iomsg').textContent = `Kopioitu ${own().length} stinttiä leikepöydälle.`; } catch (e) { $('io').select(); $('iomsg').textContent = 'Kopioi teksti kentästä.'; } });
+$('copy').addEventListener('click', async () => { const t = JSON.stringify(own().map(s => ({ ...clean(s, state.opt.vals), kind: s.kind }))); $('io').value = t; try { await navigator.clipboard.writeText(t); $('iomsg').textContent = `Kopioitu ${own().length} stinttiä leikepöydälle.`; } catch (e) { $('io').select(); $('iomsg').textContent = 'Kopioi teksti kentästä.'; } });
 $('imp').addEventListener('click', () => { try { const arr = JSON.parse($('io').value); if (!Array.isArray(arr)) throw 0; let n = 0; for (const s of arr) if (s && s.id && Array.isArray(s.laps) && s.car && s.driver) { state.sessions = state.sessions.filter(x => x.id !== s.id && !x.sample); state.sessions.push({ ...s, sample: false }); n++; } save(); render(); $('iomsg').textContent = `Tuotu ${n} stinttiä.`; } catch (e) { $('iomsg').textContent = 'Tekstiä ei voitu lukea. Liitä Kopioi tulokset -napilla saatu teksti.'; } });
 let clr = 0; $('clear').addEventListener('click', () => { if (!clr) { clr = 1; $('clear').textContent = 'Vahvista tyhjennys'; setTimeout(() => { clr = 0; $('clear').textContent = 'Tyhjennä kaikki'; }, 4000); return; } state.sessions = []; save(); clr = 0; $('clear').textContent = 'Tyhjennä kaikki'; render(); });
 if (SHARED) {

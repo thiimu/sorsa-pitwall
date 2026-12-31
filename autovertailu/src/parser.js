@@ -14,6 +14,11 @@ const STRAIGHT = [0.880, 0.965];
 const TRACE_STEP = 25;
 const packSpeed = v => Math.max(0, Math.min(1295, Math.round(v * 4))).toString(36).padStart(2, '0');
 const unpackTrace = s => (s.match(/../g) || []).map(x => parseInt(x, 36) / 4);
+// minisector times: NMINI equal parts of the lap (100 m), milliseconds, three base-36 characters each
+const NMINI = 252;
+const packMs = a => a.map(t => Math.max(0, Math.min(46655, Math.round(t * 1000))).toString(36).padStart(3, '0')).join('');
+const unpackMs = s => (s.match(/.../g) || []).map(x => parseInt(x, 36) / 1000);
+const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909); b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909); return ((b >>> 0).toString(36) + (a >>> 0).toString(36)).slice(0, 12); };
 async function parseIbt(readRange, fileSize, fileName, onProgress) {
   const hb = new DataView(await readRange(0, 144));
   const tickRate = hb.getInt32(8, true) || 60;
@@ -97,8 +102,17 @@ async function parseIbt(readRange, fileSize, fileName, onProgress) {
       const t0 = at(a.i, b.i - 1, STRAIGHT[0]), t1 = at(a.i, b.i - 1, STRAIGHT[1]);
       if (t0 != null && t1 > t0) vs = (STRAIGHT[1] - STRAIGHT[0]) * meta.lenM / (t1 - t0) * 3.6;
     }
+    let ms = null;
+    if (!pit && onStraight) {
+      ms = []; let j = a.i, t0 = a.t;
+      for (let k = 1; k <= NMINI; k++) {
+        const q = k / NMINI; let t = b.t;
+        if (k < NMINI) { while (j < b.i - 1 && A.p[j] < q) j++; const p0 = j > a.i ? A.p[j - 1] : 0, s0 = j > a.i ? A.t[j - 1] : a.t, dp = A.p[j] - p0; t = dp > 0 ? s0 + Math.min(1, Math.max(0, (q - p0) / dp)) * (A.t[j] - s0) : A.t[j]; }
+        ms.push(Math.max(0, t - t0)); t0 = Math.max(t, t0);
+      }
+    }
     span.push([a.i, b.i]);
-    laps.push({ n: laps.length + 1, time: +time.toFixed(3), fuel: pit ? null : +(a.f - b.f).toFixed(3), f0: +a.f.toFixed(2), pit, inc: V.inc ? A.inc[b.i - 1] - A.inc[a.i] : null, temp: tn ? +(ts / tn).toFixed(1) : null, stint, stintLap: pit ? null : stintLap, official, ...(V.v && !pit ? { v: +(vm * 3.6).toFixed(1), vs: vs == null ? null : +vs.toFixed(1) } : {}) });
+    laps.push({ n: laps.length + 1, time: +time.toFixed(3), fuel: pit ? null : +(a.f - b.f).toFixed(3), f0: +a.f.toFixed(2), pit, inc: V.inc ? A.inc[b.i - 1] - A.inc[a.i] : null, temp: tn ? +(ts / tn).toFixed(1) : null, stint, stintLap: pit ? null : stintLap, official, ...(V.v && !pit ? { v: +(vm * 3.6).toFixed(1), vs: vs == null ? null : +vs.toFixed(1) } : {}), ...(ms ? { ms: packMs(ms) } : {}) });
   }
   // speed trace of the best lap, for comparisons added later
   let trace = null; const bi = laps.reduce((m, l, i) => l.pit ? m : m < 0 || l.time < laps[m].time ? i : m, -1);
@@ -120,10 +134,33 @@ async function parseIbt(readRange, fileSize, fileName, onProgress) {
     id: fileName + '|' + fileSize + '|' + (startDate || ''), fileName, size: fileSize, date: startDate,
     driver: meta.driver, team: meta.team, car: meta.car, track: meta.track, tankL: meta.tankL, maxL: meta.maxL, eventType: meta.eventType, bop: meta.bop,
     wx: meta.wx, timeOfDay: meta.timeOfDay, simDate: meta.simDate, weather: meta.weather, skies: meta.skies,
-    wing: meta.wing, trace, laps, broken
+    wing: meta.wing, setup: meta.setup, trace, laps, broken
   };
 }
 
+// Garage setup. h identifies the adjustments themselves, hf the values that also move with the fuel load
+// (ride heights, corner weights). Skipped: tyre wear and temperatures, calculators, lights and dash, and what
+// the driver changes while driving (brake bias, ABS, TC, throttle map).
+const SETUP_SKIP = /^(UpdateCount|FuelLevel|FuelFill.*|Last.*|TreadRemaining|.*Bias|Abs.*|Tc.*|Tract.*|Throttle.*|.*(Display|Dash|Light|Led|Color|EngineMap|FuelMap|FuelMix).*)$/i;
+const SETUP_FUEL = /^(CornerWeight|.*RideHeight|FWt.*|FrontWeight.*|CrossWeight|.*SplitterHeight|.*RhAtSpeed|.*Downforce|BumpRubberGap|.*ShockDefl.*|.*SpringDefl.*|.*SpringGap.*)$/i;
+function parseSetup(si, g) {
+  const i = si.search(/\nCarSetup:/); if (i < 0) return null;
+  const v = {}, f = [], path = []; let fuel = null;
+  for (const line of si.slice(i + 1).split('\n').slice(1)) {
+    const m = /^( +)([^:]+):[ \t]*(.*?)[ \t\r]*$/.exec(line); if (!m) { if (/^\S/.test(line)) break; continue; }
+    const d = m[1].length; path.length = Math.min(path.length, d - 1); path[d - 1] = m[2];
+    if (m[3] === '') continue;
+    if (/^FuelLevel$/i.test(m[2])) fuel = m[3];
+    if (SETUP_SKIP.test(m[2]) || path.some(x => /Calc/i.test(x || ''))) continue;
+    const key = path.slice(-2).filter(Boolean).join('.');
+    if (SETUP_FUEL.test(m[2])) f.push(key + '=' + m[3]);
+    v[path.filter(Boolean).join('.')] = m[3];
+  }
+  const adj = Object.entries(v).filter(([k]) => !SETUP_FUEL.test(k.split('.').pop()));
+  if (!adj.length) return null;
+  const file = g(/\n[ \t]*DriverSetupName:[ \t]*(.*)/) || '';
+  return { name: file.split(/[\\/]/).pop().replace(/\.sto$/i, '') || null, mod: g(/DriverSetupIsModified:[ \t]*(\d)/) === '1', h: hash(adj.map(([k, x]) => k + '=' + x).join('|')), hf: hash(f.join('|')), fuel, v };
+}
 function parseSessionInfo(si) {
   const g = (re, s = si) => { const m = s.match(re); return m ? m[1].trim() : null; };
   const di = si.search(/\n Drivers:/);
@@ -150,7 +187,7 @@ function parseSessionInfo(si) {
     driver: driver || 'Tuntematon', team, car: car || 'Tuntematon auto',
     track: [tr, cfg].filter(Boolean).join(' – ') || null,
     tankL: isFinite(max) ? +(max * (isFinite(pct) ? pct : 1)).toFixed(1) : null, maxL: isFinite(max) ? max : null,
-    wing: wing ? wing.replace(/[ \t]*(degrees|deg)\b/, '°').replace(/(\d)\.0(?=°|$)/, '$1').replace('.', ',') : null, lenM: isFinite(len) ? len * 1000 : null,
+    wing: wing ? wing.replace(/[ \t]*(degrees|deg)\b/, '°').replace(/(\d)\.0(?=°|$)/, '$1').replace('.', ',') : null, lenM: isFinite(len) ? len * 1000 : null, setup: parseSetup(si, g),
     eventType: g(/EventType:[ \t]*(.*)/),
     bop: { power: isFinite(pw) ? 100 + pw : null, weight: isFinite(wt) ? wt : null, fuel: isFinite(pct) ? +(pct * 100).toFixed(1) : (isFinite(cf) ? +(cf * 100).toFixed(1) : null) },
     wx: {
@@ -162,4 +199,4 @@ function parseSessionInfo(si) {
     timeOfDay: g(/TimeOfDay:[ \t]*(.*)/), simDate: g(/\n[ \t]*Date:[ \t]*(.*)/), weather: g(/TrackWeatherType:[ \t]*(.*)/), skies: g(/TrackSkies:[ \t]*(.*)/)
   };
 }
-if (typeof module !== 'undefined') module.exports = { parseIbt, parseSessionInfo, fixText, unpackTrace };
+if (typeof module !== 'undefined') module.exports = { parseIbt, parseSessionInfo, fixText, unpackTrace, packMs, unpackMs };

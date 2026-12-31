@@ -1,5 +1,5 @@
 import struct, sys, math, random
-def make(path, driver, car, base, laps=9, tick=60, pw=0.0, wt=0.0, fp=0.98, tod='3:00 pm', noise=1.2, fuel0=110.0, burn=15.5, event='Test', enc='latin1', hum=50, wdir='SE', temp=25.0, vtop=272.0, vstr=263.0, wing='6.0 degrees'):
+def make(path, driver, car, base, laps=9, tick=60, pw=0.0, wt=0.0, fp=0.98, tod='3:00 pm', noise=1.2, fuel0=110.0, burn=15.5, event='Test', enc='latin1', hum=50, wdir='SE', temp=25.0, vtop=272.0, vstr=263.0, wing='6.0 degrees', setup='Perus', mod=0, arb=3, spring=175, rh=76.0):
     vars_=[('SessionTime',5),('LapDistPct',4),('FuelLevel',4),('OnPitRoad',1),('IsOnTrack',1),('LapLastLapTime',4),('PlayerCarMyIncidentCount',2),('TrackTempCrew',4),('Speed',4)]
     sizes={1:1,2:4,4:4,5:8}; off=0; vh=b''
     for nm,tp in vars_:
@@ -31,6 +31,8 @@ DriverInfo:
  DriverCarIdx: 3
  DriverCarFuelMaxLtr: 120.000
  DriverCarMaxFuelPct: {fp:.3f}
+ DriverSetupName: Rt24h\\{setup}.sto
+ DriverSetupIsModified: {mod}
  Drivers:
  - CarIdx: 0
    UserName: Pace Car
@@ -53,10 +55,18 @@ CarSetup:
    RearWingAngle: 0.0 degrees
  Chassis:
   Rear:
+   FuelLevel: {fuel0:.1f} L
+   ArbBlades: {arb}
    RearWingAngle: {wing}
+  LeftFront:
+   RideHeight: {rh-fuel0*0.02:.1f} mm
+   SpringRate: {spring} N/mm
+  RightFront:
+   RideHeight: {rh-fuel0*0.02:.1f} mm
+   SpringRate: {spring} N/mm
 """.encode(enc)
     vhoff=144; sioff=vhoff+len(vh); bufoff=sioff+len(si)
-    recs=[]; t=100.0; fuel=fuel0; llt=-1; inc=0; random.seed(driver+car+tod+str(laps))
+    recs=[]; t=100.0; fuel=fuel0; llt=-1; inc=0; random.seed(driver+car+setup+tod+str(laps))
     # out lap from pit (pit flag first 5s), then laps
     for L in range(laps):
         lt=base+random.gauss(0,noise)+0.15*L
@@ -88,18 +98,22 @@ if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'esimerkki'
     os.makedirs(out, exist_ok=True)
     A = 'Aston Martin Vantage GT3 EVO'; M = 'Mercedes-AMG GT3 2020'; P = 'Porsche 911 GT3 R (992)'
-    stints = [('Otso Mäkitalo', A, 497.0), ('Otso Mäkitalo', M, 495.9), ('Otso Mäkitalo', P, 496.6),
-              ('Lassi Vuorela', A, 500.2), ('Lassi Vuorela', M, 499.3),
-              ('Eetu Harjunpää', A, 498.7), ('Eetu Harjunpää', P, 498.1)]
+    B = 'Kisa_B'
+    stints = [('Otso Mäkitalo', A, 497.0), ('Otso Mäkitalo', M, 495.6), ('Otso Mäkitalo', M, 496.4, B), ('Otso Mäkitalo', P, 497.4),
+              ('Lassi Vuorela', A, 500.2), ('Lassi Vuorela', M, 498.6), ('Lassi Vuorela', M, 499.7, B),
+              ('Eetu Harjunpää', A, 498.7), ('Eetu Harjunpää', M, 497.4), ('Eetu Harjunpää', P, 498.9)]
     hot = [('Otso Mäkitalo', A, 493.4), ('Otso Mäkitalo', M, 492.6), ('Otso Mäkitalo', P, 492.9),
            ('Lassi Vuorela', A, 496.5), ('Lassi Vuorela', M, 496.0), ('Eetu Harjunpää', A, 495.1), ('Eetu Harjunpää', P, 494.9)]
     ilta = dict(tod='8:00 pm', hum=80, wdir='NW', temp=21.0)
-    evening = [('Otso Mäkitalo', A, 495.6), ('Otso Mäkitalo', M, 495.3), ('Otso Mäkitalo', P, 494.9),
-               ('Lassi Vuorela', A, 498.9), ('Lassi Vuorela', M, 498.8), ('Eetu Harjunpää', A, 497.2), ('Eetu Harjunpää', P, 496.4)]
-    top = {A: (270.4, 262.1, '6.0 degrees'), M: (268.2, 260.3, '5.0 degrees'), P: (272.9, 264.0, '7.5 degrees')}
-    def spd(c, up=0.0): return dict(vtop=top[c][0] + up, vstr=top[c][1] + up, wing=top[c][2])
-    for i, (d, c, b) in enumerate(stints):
-        make(f'{out}/stintti{i + 1}.ibt', d, c, b, fp=1.0, noise=1.0, temp=38.0, **spd(c))
+    evening = [('Otso Mäkitalo', A, 495.6), ('Otso Mäkitalo', M, 494.4), ('Otso Mäkitalo', P, 494.9),
+               ('Lassi Vuorela', A, 498.9), ('Lassi Vuorela', M, 497.6), ('Eetu Harjunpää', A, 497.2), ('Eetu Harjunpää', P, 496.4)]
+    top = {A: (270.4, 262.1, '6.0 degrees'), M: (268.2, 260.3, '6.0 degrees'), P: (272.9, 264.0, '7.5 degrees'), B: (271.0, 262.6, '4.0 degrees')}
+    names = {A: 'Endu_v4', M: 'Kisa_A', P: 'Perus_24h'}
+    def spd(c, up=0.0, st=None):
+        t = top[st or c]; x = dict(vtop=t[0] + up, vstr=t[1] + up, wing=t[2], setup=st or names[c])
+        return {**x, 'arb': 4, 'spring': 190} if st == B else x
+    for i, (d, c, b, *st) in enumerate(stints):
+        make(f'{out}/stintti{i + 1}.ibt', d, c, b, fp=1.0, noise=1.0, temp=38.0, **spd(c, st=st[0] if st else None))
     for i, (d, c, b) in enumerate(evening):
         make(f'{out}/ilta{i + 1}.ibt', d, c, b, fp=1.0, noise=1.0, **ilta, **spd(c, -1.6))
     for i, (d, c, b) in enumerate(hot):
