@@ -45,9 +45,21 @@ def seed():
     req('PATCH', f'/e/{IEC}/p', {'tel': t, 'telx': telx})
 
 
+HITAUS = float(os.environ.get('TK_HITAUS') or (1.5 if os.environ.get('CI') else 1))   # GitHubin kone on hidas: kiinteät odotukset pidempinä
+
+
+async def until(fr, js, s=20):
+    """Odota, kunnes js-lauseke on tosi (enintään s sekuntia). Hidas kone ei kaada testiä, oikea vika kaataa."""
+    try:
+        await fr.wait_for_function(js, timeout=s * 1000)
+        return True
+    except Exception:
+        return False
+
+
 async def show(b, path, w=1440, h=900, mobile=False, ctx=None):
     ctx = ctx or await b.new_context(viewport={'width': w, 'height': h}, is_mobile=mobile, has_touch=mobile)
-    pg = await ctx.new_page(); pg.errs = []
+    pg = await ctx.new_page(); pg.errs = []; w0 = pg.wait_for_timeout; pg.wait_for_timeout = lambda ms: w0(ms * HITAUS)
     pg.on('pageerror', lambda e: pg.errs.append(str(e)[:200])); pg.on('dialog', lambda d: d.accept())
     await pg.route('**/*', lambda r: r.continue_() if r.request.url.startswith((e2e.SITE, e2e.DB, 'data:', 'blob:')) else r.abort())
     await pg.goto(e2e.SITE + '/' + path); await pg.wait_for_timeout(3000)
@@ -139,10 +151,12 @@ SET = """(o)=>{for(const[k,v]of Object.entries(o)){const e=document.getElementBy
 
 async def apply(pg, fr):
     """Ota käyttöön kisassa: vahvistus tarvittaessa."""
-    await fr.evaluate(CLEAN); await pg.wait_for_timeout(700)
-    if await fr.evaluate("()=>document.getElementById('xferBtn').textContent") == 'Vahvista':
-        await fr.evaluate(CLEAN); await pg.wait_for_timeout(700)
-    await pg.wait_for_timeout(700)
+    DONE = "()=>!!document.querySelector('#xferMsg .ok')"
+    await fr.evaluate("()=>{document.getElementById('xferMsg').innerHTML=''}"); await fr.evaluate(CLEAN)
+    await until(fr, "()=>document.getElementById('xferBtn').textContent==='Vahvista'||!!document.querySelector('#xferMsg .ok')")
+    if not await fr.evaluate(DONE):
+        await fr.evaluate(CLEAN); await until(fr, DONE)
+    await pg.wait_for_timeout(900)
 
 
 async def j2(b):
@@ -166,7 +180,7 @@ async def j2(b):
     await fa.evaluate(SET, {'wl': '30', 'f': '15.2', 'trk': 'oma'}); await A.wait_for_timeout(900); await fa.evaluate("()=>pick(TACS[0].key)"); await A.wait_for_timeout(600); await apply(A, fa)
     c = cfg_of(K); check(len(W) == 1 and W[0][0] == 'PATCH' and c['cars']['12']['fpl'] == 15.2 and c['planner']['12']['v']['wl'] == '30' and c['plan']['cars']['12'].get('stints'), 'J2: käyttöönotto on yksi kirjoitus', str([(m, len(x)) for m, x in W]))
     check(c['cars']['14'] == base['cars']['14'] and json.dumps(c.get('models'), sort_keys=True) == m0, 'J2: #12:n käyttöönotto ei muuta #14:ää eikä automallin arvoja')
-    check(await fa.evaluate("()=>!!document.getElementById('modBtn')"), 'J2: automallin arvojen päivitys tarjotaan erikseen')
+    check(await until(fa, "()=>!!document.getElementById('modBtn')"), 'J2: automallin arvojen päivitys tarjotaan erikseen')
     await B.wait_for_timeout(1500); v = await fb.evaluate("()=>[V('f'),V('wl'),VDIRTY]"); check(v == ['15.2', '30', False], 'J2: toinen avoin selain päivittää kenttänsä', str(v))
     # luonnos toisessa selaimessa: kysytään, ei ylikirjoiteta
     await fb.evaluate(SET, {'pl': '61'}); await B.wait_for_timeout(500); await fa.evaluate(SET, {'f': '15.4'}); await A.wait_for_timeout(500); await apply(A, fa); await B.wait_for_timeout(1500)
@@ -183,7 +197,7 @@ async def j2(b):
     he = await A.evaluate("()=>PL.handEdits('12')"); check(any('stintti 3: 5 krs' in x for x in he['lost']), 'J2: lista käsin tehdyistä muutoksista', str(he))
     await fa.evaluate("()=>{const x=ALL.find(t=>t.kind!=='sp'&&t.r[0].np!==RS.config.plan.cars['12'].stints.length);pick(x.key)}"); await A.wait_for_timeout(500); await fa.evaluate(CLEAN); await A.wait_for_timeout(700)
     t = await fa.inner_text('#xferMsg'); check('stintti 3: 5 krs' in t, 'J2: käyttöönotto kertoo, mitä käsin tehtyä katoaa', t[:300])
-    await fa.evaluate(CLEAN); await A.wait_for_timeout(1300); c1 = cfg_of(K); u = await A.inner_text('#undoBtn')
+    await fa.evaluate(CLEAN); await until(A, "()=>document.getElementById('undoBtn').textContent.includes('käyttöönotto')"); await A.wait_for_timeout(500); c1 = cfg_of(K); u = await A.inner_text('#undoBtn')
     await A.click('#undoBtn'); await A.wait_for_timeout(1200); c2 = cfg_of(K); st = lambda x: (x['plan']['cars']['12']['stints'], x['cars']['12'], x['planner']['12']['v'])
     check('käyttöönotto' in u and st(c1)[0] != st(c)[0] and st(c2) == st(c), 'J2: Kumoa palauttaa taktiikan, auton arvot ja kuluman', u + str([st(x)[0][:4] for x in (c, c1, c2)]))
     await A.click('#undoBtn'); await A.wait_for_timeout(1200); check(cfg_of(K)['plan']['cars']['12']['stints'] == c0['plan']['cars']['12']['stints'], 'J2: Kumoa uudelleen palauttaa stintin pituuden')
