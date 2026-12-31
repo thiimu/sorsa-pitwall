@@ -184,6 +184,24 @@ function analyse(sessions, opt) {
   return { gapCi, ws, weather, speeds, noSpeed, base, cars, drivers, rows, matrix, curves, baseAdj, sigma, dof: F ? F.dof : null, nStint: ST.length, nHot: HT.length, lapsPer24h };
 }
 
+// ---------- tyre wear, % of tread per lap. Descriptive only: median over runs, then over drivers.
+// Zones run from the car's left to right, so the outer edge is L on the left tyres and R on the right ones.
+const TYRE = ['LF', 'RF', 'LR', 'RR'], zoneName = i => TYRE[Math.floor(i / 3)] + ' ' + (i % 3 === 1 ? 'keskiosa' : (i % 3 === 0) === (Math.floor(i / 3) % 2 === 0) ? 'ulkoreuna' : 'sisäreuna');
+function tyreWear(sessions, { baseline, view, rows }) {
+  const by = {}, wx = s => s.w || 'ip', S = sessions.filter(s => s.on !== false && s.kind !== 'hot' && (!view || wx(s) === view));
+  for (const s of S) for (const r of s.tw || []) if (r.d >= 3) { const k = wx(s) + '\u0001' + s.car, g = by[k] = by[k] || { w: wx(s), c: s.car, D: {}, n: 0 }; (g.D[s.driver] = g.D[s.driver] || []).push(r.u.map(u => u / r.d)); g.n++; }
+  const G = Object.values(by), med = L => L[0].map((_, i) => median(L.map(x => x[i])));
+  for (const g of G) { g.dr = Object.fromEntries(Object.entries(g.D).map(([d, L]) => [d, med(L)])); g.z = med(Object.values(g.dr)); g.corner = TYRE.map((_, i) => mean(g.z.slice(3 * i, 3 * i + 3))); g.worst = g.z.indexOf(Math.max(...g.z)); }
+  for (const g of G) {
+    const b = G.find(x => x.w === g.w && x.c === baseline), C = b && b !== g ? Object.keys(g.dr).filter(d => b.dr[d]) : [], r = rows.find(x => x.car === g.c);
+    g.pairs = C.length; g.diff = C.length ? 100 * (mean(C.map(d => mean(g.dr[d]) / mean(b.dr[d]))) - 1) : null;
+    g.tankLaps = r && r.tankLaps; g.left = g.tankLaps ? 100 - g.z[g.worst] * g.tankLaps : null;
+  }
+  const o = c => rows.findIndex(r => r.car === c);
+  G.sort((x, y) => (x.w === y.w ? 0 : x.w === 'ip' ? -1 : 1) || o(x.c) - o(y.c));
+  return { rows: G, noRead: S.filter(s => s.tw && !s.tw.some(r => r.d >= 3)).length, old: S.filter(s => !s.tw && !s.sample).length };
+}
+
 // ---------- setups: which runs were driven with the same one
 // Same h = same adjustments. Ride heights move with the fuel load, so they are compared only between runs that
 // started with the same garage fuel; otherwise the name decides. Returns Map(session -> { key, label, setup }).
@@ -267,9 +285,9 @@ function sectors(sessions, { baseline, view, kind }) {
     });
     // pace change over five laps of a stint, median of pairwise slopes
     const pre = new Map(), sum = l => { let o = pre.get(l); if (!o) { o = SEG.map(() => 0); miniOf(l).forEach((t, m) => o[MINISEG[m]] += t); pre.set(l, o); } return o; };
-    const slope = kind === 'hot' ? null : SEG.map((_, i) => { const q = []; for (const x of cells) if (x.c === c) for (const L of Object.values(x.st)) if (L.length >= 5) for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) q.push((sum(L[b])[i] - sum(L[a])[i]) / (L[b].stintLap - L[a].stintLap)); return q.length ? 5 * median(q) : null; });
+    const slope = kind === 'hot' ? null : SEG.map((_, i) => { const q = []; for (const x of cells) if (x.c === c) for (const L of Object.values(x.st)) if (L.length >= 4) for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) q.push((sum(L[b])[i] - sum(L[a])[i]) / (L[b].stintLap - L[a].stintLap)); return q.length ? 5 * median(q) : null; });
     out[c] = { seg, type, mini, slope, drivers: new Set(cells.filter(x => x.c === c).map(x => x.d)).size, pairs: B.R[0].F.pairs(c).length };
   }
   return { cars, by: out, base: B.R.map(r => r.t), lap };
 }
-if (typeof module !== 'undefined') module.exports = { analyse, median, fit, sectors, setupKeys, SEG, SEGTYPE };
+if (typeof module !== 'undefined') module.exports = { analyse, median, fit, sectors, setupKeys, tyreWear, SEG, SEGTYPE };

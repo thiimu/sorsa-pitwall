@@ -1,6 +1,10 @@
 import struct, sys, math, random
-def make(path, driver, car, base, laps=9, tick=60, pw=0.0, wt=0.0, fp=0.98, tod='3:00 pm', noise=1.2, fuel0=110.0, burn=15.5, event='Test', enc='latin1', hum=50, wdir='SE', temp=25.0, vtop=272.0, vstr=263.0, wing='6.0 degrees', setup='Perus', mod=0, arb=3, spring=175, rh=76.0):
+def make(path, driver, car, base, laps=9, tick=60, pw=0.0, wt=0.0, fp=0.98, tod='3:00 pm', noise=1.2, fuel0=110.0, burn=15.5, event='Test', enc='latin1', hum=50, wdir='SE', temp=25.0, vtop=272.0, vstr=263.0, wing='6.0 degrees', setup='Perus', mod=0, arb=3, spring=175, rh=76.0, wear=None):
     vars_=[('SessionTime',5),('LapDistPct',4),('FuelLevel',4),('OnPitRoad',1),('IsOnTrack',1),('LapLastLapTime',4),('PlayerCarMyIncidentCount',2),('TrackTempCrew',4),('Speed',4)]
+    # wear = kuluma %/kierros renkaittain (LF, RF, LR, RR); lukema päivittyy vasta lopussa varikkoruudussa kuten iRacingissa
+    zones=[c+'wear'+z for c in ('LF','RF','LR','RR') for z in 'LMR'] if wear else []
+    vars_+=[(z,4) for z in zones]+([('LFodometer',4)] if wear else [])
+    ext=lambda odo,done: struct.pack('<13f',*[1-(wear[i//3]*(1+(.12 if (i%3==0)==(i//3%2==0) and i%3!=1 else -.06))*laps/100 if done else 0) for i in range(12)],odo) if wear else b''
     sizes={1:1,2:4,4:4,5:8}; off=0; vh=b''
     for nm,tp in vars_:
         vh+=struct.pack('<iii?3x',tp,off,1,False)+nm.encode().ljust(32,b'\0')+b''.ljust(64,b'\0')+b''.ljust(32,b'\0'); off+=sizes[tp]
@@ -78,13 +82,13 @@ CarSetup:
             p=min(dist/LEN,0.99999); v=vs if 0.87<=p<0.955 else vt if 0.955<=p<0.97 else vr; dist+=v/tick
             pit=1 if (L==0 and p<0.05) or (L==laps-1 and p>0.95) else 0
             if L==laps-1 and p>0.97: fuel=min(118,fuel+0.5)
-            recs.append(struct.pack('<dff??fiff',t,p,fuel,bool(pit),True,llt,inc,temp+L*0.1,v))
+            recs.append(struct.pack('<dff??fiff',t,p,fuel,bool(pit),True,llt,inc,temp+L*0.1,v)+ext((L+p)*LEN,False))
             t+=1/tick; fuel-=burn/n
             if s==int(0.5*n) and L==3: inc+=2
         llt=lt
     # one sample after crossing
     for s in range(int(tick*2)):
-        recs.append(struct.pack('<dff??fiff',t,s/(base*tick),fuel,False,True,llt,inc,temp,50.0)); t+=1/tick
+        recs.append(struct.pack('<dff??fiff',t,s/(base*tick),fuel,False,True,llt,inc,temp,50.0)+ext(laps*25176.4,s>tick)); t+=1/tick
     hdr=struct.pack('<10i',2,1,tick,1,len(si),sioff,len(vars_),vhoff,1,buflen)+struct.pack('<2i',0,0)
     hdr+=struct.pack('<4i',0,bufoff,0,0)+b'\0'*48
     sub=struct.pack('<qddii',1768600000,0.0,0.0,laps,len(recs))
@@ -107,15 +111,16 @@ if __name__ == '__main__':
     ilta = dict(tod='8:00 pm', hum=80, wdir='NW', temp=21.0)
     evening = [('Otso Mäkitalo', A, 495.6), ('Otso Mäkitalo', M, 494.4), ('Otso Mäkitalo', P, 494.9),
                ('Lassi Vuorela', A, 498.9), ('Lassi Vuorela', M, 497.6), ('Eetu Harjunpää', A, 497.2), ('Eetu Harjunpää', P, 496.4)]
+    tyre = {A: (1.9, 1.5, 1.6, 1.3), M: (1.8, 1.4, 1.9, 1.5), P: (1.6, 1.3, 2.1, 1.7), B: (1.9, 1.5, 2.2, 1.8)}
     top = {A: (270.4, 262.1, '6.0 degrees'), M: (268.2, 260.3, '6.0 degrees'), P: (272.9, 264.0, '7.5 degrees'), B: (271.0, 262.6, '4.0 degrees')}
     names = {A: 'Endu_v4', M: 'Kisa_A', P: 'Perus_24h'}
     def spd(c, up=0.0, st=None):
-        t = top[st or c]; x = dict(vtop=t[0] + up, vstr=t[1] + up, wing=t[2], setup=st or names[c])
+        t = top[st or c]; x = dict(vtop=t[0] + up, vstr=t[1] + up, wing=t[2], setup=st or names[c], laps=7, wear=tuple(w * random.uniform(.94, 1.06) * (.85 if up < 0 else 1) for w in tyre[st or c]))
         return {**x, 'arb': 4, 'spring': 190} if st == B else x
     for i, (d, c, b, *st) in enumerate(stints):
         make(f'{out}/stintti{i + 1}.ibt', d, c, b, fp=1.0, noise=1.0, temp=38.0, **spd(c, st=st[0] if st else None))
     for i, (d, c, b) in enumerate(evening):
         make(f'{out}/ilta{i + 1}.ibt', d, c, b, fp=1.0, noise=1.0, **ilta, **spd(c, -1.6))
     for i, (d, c, b) in enumerate(hot):
-        make(f'{out}/hotlap{i + 1}.ibt', d, c, b, laps=4, fp=1.0, noise=0.4, fuel0=47, temp=38.0, **spd(c, 1.1))
+        make(f'{out}/hotlap{i + 1}.ibt', d, c, b, fp=1.0, noise=0.4, fuel0=47, temp=38.0, **{**spd(c, 1.1), 'laps': 4})
 

@@ -12,10 +12,11 @@ Sorsa Pitwallin erillinen työkalu, selaimessa Rengas Turku 24h 2027 -kisan auto
 - Jokaisen ajon parhaan kierroksen nopeuskäyrä tallentuu (piste 25 m välein, kaksi base-36-merkkiä, 0,25 km/h:n tarkkuus; purku `unpackTrace`)
 - Autot ja setupit -näkymä: jokainen auto + setup on oma kilpailijansa järjestyslistalla. Setup tunnistetaan garage-arvoista (ei nimestä, bensasta, renkaiden kulumasta eikä ajon aikana säädettävistä); setupit rinnakkain ja vain eroavat säädöt
 - Sektorit: 25 osuutta mutkanumeroin (rajat jarrutusten alussa) ja 100 m minisektorit, ratakartta, mutkatyypit, eron kertyminen ja vauhdin muutos stintissä. Kartta ja mutkat luetaan koonnissa tiedostosta `core/tracks/252.json`
+- Rengaskuluma renkaittain (%/kierros), pinta tankin lopussa ja ero samoilla kuskeilla. iRacing päivittää lukeman vain omassa varikkoruudussa, joten ajo pitää päättää siihen
 - Testiohjeet, referenssikelit ja BoP 2027 samalla sivulla
 - Telemetria luetaan selaimessa; raakatelemetriaa ei lähetetä minnekään
 - Ajot, joiden rata, BoP tai keli poikkeaa, jäävät oletuksena pois vertailusta (ruksilla mukaan)
-- Jaettu vertailu: `?k=rt24h-2027-xxxxxxxxxx`-linkillä kuka tahansa linkin avannut näkee tulokset ja voi ladata omia tiedostojaan. Lasketut kierrokset tallentuvat Sorsan Firebaseen polkuun `av/<avain>` (poisto-oikeus vain lataajalla, `avo/<avain>`). Tallennettua ajoa ei voi muuttaa, joten saman tiedoston täydellisempi luenta (nopeudet, sektorit, setup) tallentuu viereen päätteellä `_v2`–`_v5`, ja sivu näyttää niistä täydellisimmän. Setupin säädöt tallentuvat vain, jos lataaja valitsee *Jaa myös setupin säädöt*.
+- Jaettu vertailu: `?k=rt24h-2027-xxxxxxxxxx`-linkillä kuka tahansa linkin avannut näkee tulokset ja voi ladata omia tiedostojaan. Lasketut kierrokset tallentuvat Sorsan Firebaseen polkuun `av/<avain>` (poisto-oikeus vain lataajalla, `avo/<avain>`). Tallennettua ajoa ei voi muuttaa, joten saman tiedoston täydellisempi luenta (nopeudet, sektorit, setup, rengaskuluma) tallentuu viereen päätteellä `_v2`–`_v5`, ja sivu yhdistää ne yhdeksi ajoksi. Setupin säädöt tallentuvat vain, jos lataaja valitsee *Jaa myös setupin säädöt*.
 
 ## Käyttö
 

@@ -8,7 +8,7 @@ function data({ nd, stints = 1, inter, d = 0, noise = 1, offs = 0.05 }) {
   const S = [];
   for (let k = 0; k < nd; k++) { const level = 495 + g() * 2;
     for (const [car, eff] of [['Aston', 0], ['Mercedes', d]]) { const fit = g() * inter;
-      for (let q = 0; q < stints; q++) S.push({ driver: 'D' + k, car, kind: 'stint', laps: Array.from({ length: 7 }, (_, i) =>
+      for (let q = 0; q < stints; q++) S.push({ driver: 'D' + k, car, kind: 'stint', laps: Array.from({ length: 5 }, (_, i) =>
         ({ time: level + eff + fit + 0.12 * i + g() * noise + (rnd() < offs ? 8 + rnd() * 10 : 0), pit: false, stint: 1, stintLap: i + 1 })) }); } }
   return S;
 }

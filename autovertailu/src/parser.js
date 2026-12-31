@@ -53,6 +53,9 @@ async function parseIbt(readRange, fileSize, fileName, onProgress) {
     inc: ['PlayerCarMyIncidentCount', Int32Array], tt: [vars.TrackTempCrew ? 'TrackTempCrew' : 'TrackTemp', Float32Array],
     v: ['Speed', Float32Array], pa: ['PlayerCarPowerAdjust', Float32Array], wp: ['PlayerCarWeightPenalty', Float32Array]
   };
+  // tyre tread left, 12 zones, and the distance on the tyres
+  const WZ = ['LF', 'RF', 'LR', 'RR'].flatMap(c => ['L', 'M', 'R'].map(z => c + 'wear' + z)), hasW = !!vars.LFodometer && WZ.every(x => vars[x]);
+  if (hasW) { WZ.forEach((x, i) => ch['w' + i] = [x, Float32Array]); ch.odo = ['LFodometer', Float32Array]; }
   const A = {}, V = {};
   for (const k in ch) { A[k] = new ch[k][1](n); V[k] = vars[ch[k][0]] || null; }
   if (!V.on) A.on.fill(1);
@@ -121,6 +124,19 @@ async function parseIbt(readRange, fileSize, fileName, onProgress) {
     for (let k = 0; k < N; k++) { const q = k * TRACE_STEP / meta.lenM; while (j < i1 - 1 && A.p[j] < q) j++; out += packSpeed(A.v[j] * 3.6); }
     trace = { lap: laps[bi].n, step: TRACE_STEP, v: out };
   }
+  // iRacing measures the tread only when the car comes to its own pit stall, so the value jumps there.
+  // tw: one item per reading, d = laps on the tyres since the previous reading, u = tread used in %, 12 zones
+  let tw;
+  if (hasW && meta.lenM) {
+    tw = []; const k = Math.max(...WZ.map((_, i) => A['w' + i][0])) <= 1.001 ? 100 : 1, at = j => WZ.map((_, i) => A['w' + i][j] * k);
+    let w0 = at(0), o0 = A.odo[0];
+    for (let j = 1; j < n; j++) {
+      if (!WZ.some((_, i) => Math.abs(A['w' + i][j] * k - w0[i]) > 0.05)) continue;
+      const w = at(j), o = Math.max(A.odo[j], A.odo[j - 1]), same = o >= o0 && w.every((x, i) => x <= w0[i] + 0.05), d = (same ? o - o0 : o) / meta.lenM;
+      if (d >= 0.5 && w.every(x => x > 0)) tw.push({ d: +d.toFixed(2), u: w.map((x, i) => +Math.max(0, (same ? w0[i] : 100) - x).toFixed(2)) });
+      w0 = w; o0 = A.odo[j];
+    }
+  }
   // BoP from telemetry (garage BoP also in test drive); YAML values as fallback
   if (V.pa || V.wp) {
     let pa = V.pa ? A.pa[n - 1] : null; if (pa != null && pa !== 0 && Math.abs(pa) < 0.2) pa *= 100;
@@ -134,7 +150,7 @@ async function parseIbt(readRange, fileSize, fileName, onProgress) {
     id: fileName + '|' + fileSize + '|' + (startDate || ''), fileName, size: fileSize, date: startDate,
     driver: meta.driver, team: meta.team, car: meta.car, track: meta.track, tankL: meta.tankL, maxL: meta.maxL, eventType: meta.eventType, bop: meta.bop,
     wx: meta.wx, timeOfDay: meta.timeOfDay, simDate: meta.simDate, weather: meta.weather, skies: meta.skies,
-    wing: meta.wing, setup: meta.setup, trace, laps, broken
+    wing: meta.wing, setup: meta.setup, ...(tw ? { tw } : {}), trace, laps, broken
   };
 }
 

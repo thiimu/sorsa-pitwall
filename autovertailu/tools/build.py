@@ -3,7 +3,7 @@ import json, pathlib
 r = pathlib.Path(__file__).resolve().parent.parent / 'src'
 s = (r / 'index.src.html').read_text(encoding='utf-8')
 p = (r / 'parser.js').read_text(encoding='utf-8').replace("if (typeof module !== 'undefined') module.exports = { parseIbt, parseSessionInfo, fixText, unpackTrace, packMs, unpackMs };", "")
-a = (r / 'analysis.js').read_text(encoding='utf-8').replace("if (typeof module !== 'undefined') module.exports = { analyse, median, fit, sectors, setupKeys, SEG, SEGTYPE };", "")
+a = (r / 'analysis.js').read_text(encoding='utf-8').replace("if (typeof module !== 'undefined') module.exports = { analyse, median, fit, sectors, setupKeys, tyreWear, SEG, SEGTYPE };", "")
 smp = json.loads((r / 'sample.json').read_text(encoding='utf-8'))
 for x in smp: x.pop('size', None)
 # ratakartta ja mutkat samasta tiedostosta kuin Coachissa

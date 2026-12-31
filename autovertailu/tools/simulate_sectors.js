@@ -10,7 +10,7 @@ function runs(nd, comps, effect) { // comps: [car¦setup], effect: true gap per 
     const lv = 495 + 2 * g(), carFit = {};
     for (const c of comps) {
       const car = c.split('¦')[0], cf = carFit[car] = carFit[car] || len.map(l => .3 * Math.sqrt(l) * g()), sf = len.map(l => Math.hypot(.265, .3) * Math.sqrt(l) * g());
-      const laps = Array.from({ length: 7 }, (_, i) => {
+      const laps = Array.from({ length: 5 }, (_, i) => {
         const off = Math.random() < .05 ? Math.floor(Math.random() * 25) : -1;
         const seg = len.map((l, k) => l * lv + cf[k] + sf[k] + (c === comps.at(-1) ? effect[k] : 0) + Math.sqrt(l) * g() + .12 * l * i + (k === off ? 8 : 0));
         const ms = Array.from({ length: 252 }, (_, m) => { const k = segOf(m); return seg[k] / cnt[k]; });

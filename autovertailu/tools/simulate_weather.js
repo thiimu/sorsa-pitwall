@@ -10,7 +10,7 @@ function run(nd, weathers, dA, dB) { // dA, dB = true gap of car B in ip / ilta
     const lv = 495 + 2 * g(), sh = { A: .4 * g(), B: .4 * g() };
     for (const w of weathers) for (const c of ['A', 'B']) {
       const m = lv + (w === 'ilta' ? -1.5 : 0) + (c === 'B' ? (w === 'ilta' ? dB : dA) : 0) + sh[c] + .3 * g();
-      S.push({ driver: 'd' + d, car: c, w, kind: 'stint', laps: Array.from({ length: 7 }, (_, i) => ({ time: m + .12 * i + g() + (Math.random() < .05 ? 8 + 10 * Math.random() : 0), pit: false, stint: 1, stintLap: i + 1 })) });
+      S.push({ driver: 'd' + d, car: c, w, kind: 'stint', laps: Array.from({ length: 5 }, (_, i) => ({ time: m + .12 * i + g() + (Math.random() < .05 ? 8 + 10 * Math.random() : 0), pit: false, stint: 1, stintLap: i + 1 })) });
     }
   }
   return analyse(S, { baseline: 'A' });

@@ -309,6 +309,7 @@ console.log(JSON.stringify({ok,l:n(0),r:n(1),ms:r.ms}))"""
         check(await pg.evaluate("()=>{const t=document.getElementById('files').innerText;return /Ilta: kosteus 50 %, pitäisi olla 80 %/.test(t)&&/4 stinttiä/.test(document.getElementById('sub').textContent)}"), "Autovertailu: iltakeli tunnistuu ja poikkeama selitetään")
         check(await pg.evaluate("()=>{const t=document.getElementById('spd').innerText;return /Ilta/.test(t)&&/6°/.test(t)&&/27[12],\\d/.test(t)}"), "Autovertailu: huippunopeus ja siipikulma")
         check(await pg.evaluate("()=>/Perus/.test(document.getElementById('files').innerText)&&/setup ei tiedossa/.test(document.getElementById('files').innerText)"), "Autovertailu: setupin nimi")
+        check(await pg.evaluate("()=>/Ilta/.test(document.getElementById('tyr').innerText)&&/LF ulkoreuna/.test(document.getElementById('tyr').innerText)"), "Autovertailu: rengaskuluma")
         await pg.select_option("#view", "ilta")
         check(await pg.evaluate("()=>/^Ilta · 1 stinttiä/.test(document.getElementById('sub').textContent)"), "Autovertailu: kelivalinta rajaa tulokset")
         await pg.select_option("#view", "")
