@@ -7,11 +7,11 @@
 <title>Sorsa Driver</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.38.1">
-<script src="../core/sorsa-core.js?v=3.38.1"></script>
-<script src="../core/sorsa-models.js?v=3.38.1"></script>
-<script src="../core/sorsa-runs.js?v=3.38.1"></script>
-<script src="../core/sorsa-plan.js?v=3.38.1"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.39.0">
+<script src="../core/sorsa-core.js?v=3.39.0"></script>
+<script src="../core/sorsa-models.js?v=3.39.0"></script>
+<script src="../core/sorsa-runs.js?v=3.39.0"></script>
+<script src="../core/sorsa-plan.js?v=3.39.0"></script>
 <style>
 /* Kuskin näyttö rigin vieressä: iso, rauhallinen, vain olennainen. Värit vain kun jotain pitää tehdä. */
 html,body{height:100%}
@@ -219,10 +219,11 @@ let ND_DONE='';
 function setH(el,h){if(el._h!==h){el._h=h;el.innerHTML=h}}   // sisältö vaihtuu vain, kun se muuttuu: napautus ja avoin valikko eivät katkea
 function nextDrvUI(me,laps,curName,cfg){const el=$('nextDrv');if(!el)return;
   if(!me?.onPit&&ND_DONE===car)ND_DONE='';   // seuraavassa pitissä kysytään taas
-  const ds=(cfg.drivers||[]).filter(Boolean),show=!!(Sorsa.KEY&&live&&R().swapMode!=='auto'&&me?.onPit&&isRace()&&ds.length>1&&ND_DONE!==car);
+  const rpOn=Object.values(S.bridges||{}).some(b=>b&&b.rp&&b.rp.ok&&Sorsa.now()-(b.ts||0)<60&&Sorsa.now()-(b.rp.ts||0)<120),rpDone=swaps(car).some(s=>s.src==='racepalm'&&laps>0&&laps-s.lap<=1&&s.lap<=laps);   // RacePalmiin jo merkitty tässä pitissä: ei kysytä
+  const ds=(cfg.drivers||[]).filter(Boolean),show=!!(Sorsa.KEY&&live&&R().swapMode!=='auto'&&me?.onPit&&isRace()&&ds.length>1&&ND_DONE!==car&&!rpDone);
   el.hidden=!show;if(!show)return;
   setH($('ndBtns'),ds.map(d=>`<button type="button" data-nd="${esc(d)}" class="${d===curName?'cur':''}">${esc(d)}${d===curName?' (jatkaa)':''}</button>`).join(''));
-  $('ndNote').textContent=`Kirjataan kierrokselle ${laps}. Korjaus: Pitwall → Korjaa vaihdot.`}
+  $('ndNote').textContent=(rpOn?'Jos merkitset vaihdon RacePalmiin, tätä ei tarvitse valita. ':'')+`Kirjataan kierrokselle ${laps}. Korjaus: Pitwall → Korjaa vaihdot.`}
 /* Harjoitus ja Test Drive: Bridge kirjaa ajot, Driver kysyy kerran, kuka ajaa. Vastaus koskee koneen seuraavia ajoja (3 h) ja sen voi vaihtaa. */
 /* harjoitus: sessio ei ole kisa, tai kisasessio on vanha ja ajetaan Test Drivea */
 const prac=()=>!isRace()||Sorsa.now()-(S.session?.ts||0)>300;

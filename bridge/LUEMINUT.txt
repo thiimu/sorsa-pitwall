@@ -139,6 +139,12 @@ v3.9: Viestin kuittaus ratin napilla. Sido iRacingin ohjainasetuksissa "Mark Eve
 (oletuksena M-näppäin) ratin nappiin. Kun kuski painaa sitä, kuskinäkymän viesti poistuu ja
 Pitwall näyttää viestin kuitatuksi.
 
+v3.27: Kuskinvaihdot RacePalmista (LAN-kisa, esim. RT24h). Kun tiimi merkitsee vaihdon RacePalmin linkistään,
+       Bridge lukee sen 15 s välein ja kirjaa omille autoille oikealle pittikierrokselle. Käyttöönotto kerran
+       koneella: käynnistä Bridge, paina R 5 sekunnin sisällä ja liitä osoite (RacePalm: Hallintapaneeli >
+       Kuljettajanvaihdot > Samat tiedot JSON-muodossa). Pois käytöstä: R ja "pois". Osoite on salainen: se jää
+       vain tämän koneen asetustiedostoon. Jos RacePalmiin ei saada yhteyttä, Sorsa Driver kysyy vaihdon kuten ennen.
+v3.26: Kierrosloki kaikista autoista (lokit/..._laps.jsonl), myös katsojana ja ilman kisan avainta.
 v3.23: Harjoitusajot. Bridge kirjaa jokaisesta ajosta (lähtö varikolta - pitti tai ESC) yhden rivin: kierrosajat, kulutus,
 kuluma, tankkaus, renkaat, siipi ja setupin tunniste (ei nimeä eikä arvoja). Toimii myös Test Drivessa ja millä numerolla tahansa,
 kunhan rata on sama kuin kisassa. Kisan muuhun dataan ei kosketa. Sorsa Driver kysyy, kuka ajaa, ja Planner laskee ajoista automallin

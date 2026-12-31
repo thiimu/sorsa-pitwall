@@ -721,7 +721,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.26"
+VERSION = "3.27"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -1211,22 +1211,53 @@ def ask_key():
         return k
 
 
+def ask_swaps(cfg):
+    """3.27: RacePalmin kuskinvaihtojen osoite tälle koneelle. Tyhjä = ei muutosta, "pois" = ei käytössä."""
+    print(" RacePalm: Hallintapaneeli > Kuljettajanvaihdot > Samat tiedot JSON-muodossa > Kopioi linkki.")
+    while True:
+        try:
+            t = input(" Liitä kuskinvaihtojen osoite (tyhjä = ei muutosta, pois = ei käytössä): ").strip()
+        except EOFError:
+            return cfg
+        if not t:
+            return cfg
+        if t.lower() == "pois":
+            cfg.pop("vaihto_osoite", None)
+            break
+        u = swap_address(t)
+        if not u:
+            print(" Tämä ei ole kuskinvaihtojen osoite. Sen lopussa on drivers.json.")
+            continue
+        F = SwapFeed(u)
+        if not F.poll():
+            continue
+        print(f" Löytyi: {F.name or 'nimetön kisa'}, autot {', '.join('#' + n for n in F.cars) or 'ei yhtään'}")
+        cfg["vaihto_osoite"] = u
+        break
+    save_config(cfg)
+    return cfg
+
+
 def choose_event(cfg):
-    """Ensimmäisellä käynnistyksellä kysytään kisa. Myöhemmin Enter 5 s sisällä vaihtaa kisan."""
+    """Ensimmäisellä käynnistyksellä kysytään kisa. Myöhemmin Enter 5 s sisällä vaihtaa kisan, R asettaa RacePalmin kuskinvaihdot."""
     if not sys.stdin or not sys.stdin.isatty():
         return cfg
     key = cfg.get("key")
     if key:
         name = event_name(key)
         print(f" Kisa: {name or 'ei löytynyt (' + key + ')'}")
-        print(" Paina Enter 5 sekunnin sisällä vaihtaaksesi kisan.", flush=True)
+        print(" RacePalmin kuskinvaihdot: " + ("käytössä" if swap_address(cfg.get("vaihto_osoite")) else "ei käytössä"))
+        print(" 5 sekunnin sisällä: Enter = vaihda kisa, R = RacePalmin kuskinvaihdot.", flush=True)
         change = name is None
         if not change:
             try:
                 import msvcrt
                 end = time.time() + 5
                 while time.time() < end:
-                    if msvcrt.kbhit() and msvcrt.getwch() in ("\r", "\n"):
+                    ch = msvcrt.getwch() if msvcrt.kbhit() else ""
+                    if ch in ("r", "R"):
+                        return ask_swaps(cfg)
+                    if ch in ("\r", "\n"):
                         change = True
                         break
                     time.sleep(0.05)
@@ -1859,6 +1890,146 @@ class Runs:
         return [x for x in out if x]
 
 
+def swap_address(text):
+    """RacePalmin kuskinvaihtojen osoite (Hallintapaneeli > Kuljettajanvaihdot > Samat tiedot JSON-muodossa) tai "".
+    CSV-osoite muutetaan JSON-osoitteeksi (sama polku)."""
+    t = str(text or "").strip()
+    m = re.match(r"^(https://[A-Za-z0-9.-]+/[A-Za-z0-9_./-]*/)(drivers\.json|[A-Za-z0-9_-]+\.csv)$", t)
+    return m.group(1) + "drivers.json" if m else ""
+
+
+def _iso(t):
+    """ISO-aika (UTC) sekunteina tai None."""
+    try:
+        return datetime.fromisoformat(str(t).replace("Z", "+00:00")).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def _toks(name):
+    import unicodedata
+    t = "".join(c for c in unicodedata.normalize("NFD", str(name or "").lower()) if not unicodedata.combining(c))
+    return re.sub(r"[^a-z\s-]", "", t).replace("-", " ").split()
+
+
+def match_driver(name, roster):
+    """RacePalmin nimi → Pitwallin kuskilistan nimi: sama nimi (ääkköset ja kirjainkoko ohitetaan), sama etu- ja sukunimi, tai listan
+    pelkkä etu- tai sukunimi, jos osumia on yksi. Muuten RacePalmin nimi sellaisenaan."""
+    q, R = _toks(name), [(d, _toks(d)) for d in roster or [] if d]
+    for ok in (lambda t: t == q, lambda t: len(t) > 1 and len(q) > 1 and (t[0], t[-1]) == (q[0], q[-1]), lambda t: len(t) == 1 and t[0] in (q[0], q[-1])):
+        hit = [d for d, t in R if q and t and ok(t)]
+        if len(hit) == 1:
+            return hit[0]
+    return str(name or "").strip()
+
+
+class SwapFeed:
+    """3.27: kuskinvaihdot RacePalmista (LAN-kisa: kuski vaihtuu rigillä samalla iRacing-tilillä, joten iRacing ei näe vaihtoa).
+    Tiimi merkitsee vaihdon RacePalmin linkistä, ja Bridge lukee 15 s välein, kuka omissa autoissa on nyt ja mistä alkaen.
+    Osoite on salainen: se on vain tämän koneen asetustiedostossa, ei kisan datassa eikä lokissa. Muiden tiimien rivejä ei käytetä."""
+    EVERY, NEAR, AHEAD, FIX, OLD = 15, 900, 600, 1500, 6 * 3600   # hakuväli; merkintä enintään 15 min pitin jälkeen tai 10 min ennen; kierrosta saa tarkentaa; vanhin merkintä ennen kisaa
+
+    def __init__(self, url):
+        self.url, self.cars, self.ok_ts, self.err, self.said = url, {}, None, None, None
+        self.hist, self.done, self.warned = {}, {}, set()
+
+    def start(self):
+        threading.Thread(target=self.loop, daemon=True).start()
+        return self
+
+    def loop(self):
+        while True:
+            self.poll()
+            time.sleep(self.EVERY)
+
+    def poll(self):
+        try:
+            d = json.loads(http("GET", self.url))
+            cars = {str(c.get("number")): (c.get("driver"), _iso(c.get("since"))) for c in d["cars"] if isinstance(c, dict)}
+            self.cars, self.ok_ts, self.err = cars, wall(), None
+            self.name = (d.get("round") or {}).get("name") or ""
+        except HttpError as e:
+            self.err = "osoite ei kelpaa (onko RacePalmissa luotu uusi osoite?)" if e.code in (401, 403, 404, 410) else f"palvelin vastasi {e.code}"
+        except Exception as e:
+            self.err = f"ei yhteyttä ({type(e).__name__})"
+        if self.err != self.said:                    # vain muutokset ikkunaan, ei osoitetta
+            log(f"RacePalmin kuskinvaihdot: {self.err}. Viimeisin tieto jää voimaan." if self.err else "RacePalmin kuskinvaihdot: yhteys toimii.")
+            self.said = self.err
+        return not self.err
+
+    def state(self):
+        return {"ok": not self.err and self.ok_ts is not None, "ts": round(self.ok_ts) if self.ok_ts else None}
+
+    def track(self, num, lap, pit, now):
+        """Auton kierrokset ja varikolla käynnit muistiin: merkinnän kellonajasta saadaan pitin kierros."""
+        h = self.hist.setdefault(num, {"laps": [], "pits": []})
+        if isinstance(lap, int) and lap >= 0 and (not h["laps"] or h["laps"][-1][1] != lap):
+            h["laps"].append((now, lap))
+        P = h["pits"]
+        if pit:
+            if not P or P[-1][1] is not None:
+                P.append([now, None, lap])
+            elif isinstance(lap, int) and lap >= 0:
+                P[-1][2] = lap                       # maaliviiva voi olla varikolla: kierros lähtöhetkellä
+        elif P and P[-1][1] is None:
+            P[-1][1] = now
+
+    def lap_of(self, num, since, start, pits=()):
+        """Merkinnän kierros: lähin varikkokäynti (enintään 15 min aiemmin tai 10 min myöhemmin), muuten autolla silloin täynnä olleet kierrokset. Ennen lähtöä 0."""
+        if since <= start:
+            return 0
+        h = self.hist.get(num) or {"laps": [], "pits": []}
+        P = [(t0, t1, l) for t0, t1, l in h["pits"] if isinstance(l, int) and l > 0]
+        P += [(t - 60, t, l) for t, l in pits if l > 0 and not any(abs(l - p[2]) <= 1 for p in P)]
+        dist = lambda p: 0 if p[0] <= since and (p[1] is None or since <= p[1]) else min(abs(since - p[0]), abs(since - (p[1] or since)))
+        near = min(P, key=dist, default=None)
+        if near and dist(near) <= (self.AHEAD if since < near[0] else self.NEAR):
+            return near[2]
+        L = [l for t, l in h["laps"] if t <= since]
+        if L or not h["laps"]:
+            return L[-1] if L else None
+        t0, l0 = h["laps"][0]                        # merkintä ajalta ennen tämän Bridgen käynnistystä: arvio tasaisella vauhdilla
+        return int(l0 * (since - start) / max(1, t0 - start))
+
+    def plan(self, num, known, roster, now, start, pits=(), me=""):
+        """Mitä kirjauksiin muutetaan: [(avain, arvo tai None = poista)]. known = drivers/{num}/swaps kannasta (objekti tai taulukko)."""
+        name, since = self.cars.get(num) or (None, None)
+        if not name or since is None or since < start - self.OLD:
+            return []                                # ei merkintää, tai testimerkintä ennen kisapäivää
+        lap = self.lap_of(num, min(since, now), start, pits)
+        if lap is None:
+            return []
+        name, at = match_driver(name, roster), int(round(since))
+        items = list(known.items()) if isinstance(known, dict) else list(enumerate(known or []))
+        K = sorted(((k, x) for k, x in items if isinstance(x, dict) and x.get("name")), key=lambda q: (q[1].get("lap") or 0, q[1].get("ts") or 0))
+        mine = [(k, x) for k, x in K if x.get("at") == at]
+        out, val = [], {"lap": lap, "name": name, "ts": at * 1000, "at": at, "src": "racepalm", "by": me}
+        # RacePalmista poistettu merkintä: sitä uudemmat RacePalm-kirjaukset pois (käsin Pitwallissa muokattuihin ei kosketa)
+        late = [(k, x) for k, x in K if x.get("src") == "racepalm" and str(k).startswith("rp") and (x.get("at") or 0) > at]
+        out += [(k, None) for k, _ in late]
+        if mine:
+            self.done[(num, at)] = True
+            k, x = mine[-1]
+            if str(k).startswith("rp") and x.get("by") == me and now - at < self.FIX and (x.get("lap") != lap or x.get("name") != name):
+                out.append((k, val))                 # pitti tuli vasta merkinnän jälkeen, tai kuski korjattiin
+            return out
+        if self.done.get((num, at)) and K:
+            return out                               # kirjattu jo kerran ja poistettu Pitwallissa: ei takaisin
+        K = [(k, x) for k, x in K if (k, None) not in out]
+        last = K[-1][1] if K else None
+        if last and last["name"] == name:
+            return out                               # sama kuski on jo kirjattu (Driverin kysymys tai Pitwall)
+        if last and (last.get("ts") or 0) / 1000 > at + 60 and (last.get("lap") or 0) >= lap:
+            if (num, at, last["name"]) not in self.warned:
+                self.warned.add((num, at, last["name"]))
+                log(f"Kuskinvaihto #{num}: RacePalmissa on yhä {name}, Sorsassa uudempi kirjaus {last['name']}. Sorsan kirjaus jää voimaan.")
+            return out
+        if last and last.get("src") == "racepalm" and str(K[-1][0]).startswith("rp") and last.get("lap") == lap and lap > 0:
+            out.append((K[-1][0], None))             # väärä kuski korjattu saman pitin aikana
+        self.done[(num, at)] = True
+        return out + [(f"rp{at}", val)]
+
+
 class Pusher:
     """Lähettää datan Sorsa Pitwalliin (Firebase). Oma auto 2 s, kenttä 5 s, sessio 10 s välein."""
 
@@ -1881,6 +2052,7 @@ class Pusher:
         self.sec, self.secsess = Sectors(), None  # osuusajat kaikille autoille (Sorsa Coach)
         self.vmh, self.vmx = {}, {}               # 3.17: autojen Vmax-historia ja mediaani kenttään
         self.cache, self.bgq = {}, queue.Queue()   # Firebase-haut taustalla: lukusilmukka ei koskaan odota verkkoa
+        self.feed = None                          # 3.27: kuskinvaihdot RacePalmista (SwapFeed), jos osoite on asetettu
         self.leader = True                        # kirjoittaako tämä Bridge kentän (vain yksi kerrallaan)
         threading.Thread(target=self.loop, daemon=True).start()
         threading.Thread(target=self.bg_loop, daemon=True).start()
@@ -1974,7 +2146,7 @@ class Pusher:
             "driving": bool(g("IsOnTrack", False)) and not g("IsSpectator", False),
             "spectator": bool(g("IsSpectator", False)), "elect": not passive and ir, "lead": self.leader and not passive and ir,
             "queue": len(self.q), "ir": bool(ir), "replay": bool(getattr(self, "replay", False)),
-            "passive": passive or None, "sub": sub, **self.net_state()})
+            "passive": passive or None, "sub": sub, "rp": self.feed.state() if getattr(self, "feed", None) else None, **self.net_state()})
 
     def session_lock(self, wk, stype):
         """Kisan sessiolukko (3.16): kisaan kirjoittaa vain Bridge, joka on samassa iRacing-sessiossa (SubSessionID) kuin kisa.
@@ -2163,6 +2335,43 @@ class Pusher:
             self.put(f"{path}/{key}", {"lap": lap, "name": name, "ts": int(wall() * 1000), "auto": True, "by": self.machine})
             self.cache.pop(path, None)
             log(f"Kuskinvaihto #{num}: {name} (kierros {lap})")
+
+    def feed_swaps(self, src, drivers, sn, race):
+        """3.27: RacePalmiin merkityt vaihdot omille autoille → drivers/{auto}/swaps/rp{merkinnän aika}. Sama avain kaikilta Bridgeiltä."""
+        F = getattr(self, "feed", None)
+        if not F:
+            return
+        now, laps, pit = wall(), src.get("CarIdxLapCompleted") or [], src.get("CarIdxOnPitRoad") or []
+        if getattr(self, "feed_sn", None) != sn:
+            self.feed_sn, F.hist, F.done = sn, {}, {}
+        cars = {str(d.get("CarNumber")): d.get("CarIdx") for d in drivers if str(d.get("CarNumber")) in (getattr(self, "team", None) or ())}
+        for num, i in cars.items():
+            if isinstance(i, int) and i < len(laps):
+                F.track(num, laps[i], bool(pit[i]) if i < len(pit) else False, now)
+        if not race or not self.due("feed", 5):
+            return
+        if self.swap_mode() == "auto":
+            if self.due("feedauto", 3600):
+                log("RacePalmin kuskinvaihtoja ei käytetä: Pitwallin asetuksissa vaihdot kirjataan automaattisesti iRacingista.")
+            return
+        st, cfg = src.get("SessionTime"), self.fetch("config/cars", 60)
+        start = now - st if isinstance(st, (int, float)) and st >= 0 else now
+        for num in cars:
+            path = f"drivers/{num}/swaps"
+            known = self.fetch(path, 10)
+            if path not in self.cache or num not in F.cars:
+                continue
+            P = [(v["ts"], v["lap"]) for q in (self.fetch(f"pits/{num}", 30), self.fetch(f"pitsx/{num}", 30)) if isinstance(q, dict)
+                 for v in q.values() if isinstance(v, dict) and isinstance(v.get("lap"), int) and isinstance(v.get("ts"), (int, float))]
+            c = cfg.get(num) if isinstance(cfg, dict) else None
+            for k, v in F.plan(num, known, (c or {}).get("drivers"), now, start, P, self.machine):
+                self.put(f"{path}/{k}", v)
+                cur = dict(known) if isinstance(known, dict) else {str(i): x for i, x in enumerate(known or [])}
+                cur.pop(k, None)
+                if v:
+                    cur[k] = v
+                self.cache[path] = known = cur       # oma kirjaus näkyy heti, vaikka haku on 10 s vanha
+                log(f"Kuskinvaihto #{num} RacePalmista: " + (f"{v['name']} (kierros {v['lap']})" if v else "poistettu tai korjattu merkintä pois"))
 
     def url(self, path):
         if path.startswith("p:"):                    # 3.17: polut, joita Pitwallin päästriimi ei lataa (kartta, Bridgejen tila)
@@ -2472,6 +2681,11 @@ class Pusher:
         except Exception as e:
             if self.due("swaperr", 60):
                 log(f"Kuskinvaihtojen kirjaus epäonnistui: {e}")
+        try:
+            self.feed_swaps(src, drivers, sn, str(stype or "").lower().startswith("race"))
+        except Exception as e:
+            if self.due("feederr", 60):
+                log(f"RacePalmin kuskinvaihtojen kirjaus epäonnistui: {type(e).__name__}: {e}")
         if self.due("hb", 10):                            # Bridge-tilanäkymä
             self.heartbeat(src, drv, drivers, sub=wk.get("SubSessionID"))
         try:
@@ -3121,6 +3335,8 @@ def main():
             pusher.replay = True                          # Pitwall näyttää "Toisto" (ei oikea kisa)
     elif cfg.get("key") and cfg.get("lahetys", True) and not args.replay:
         pusher = Pusher(cfg["key"], cfg.get("kentta_vali_s", 10), cfg.get("kartta_vali_s", 2))
+        if swap_address(cfg.get("vaihto_osoite")):
+            pusher.feed = SwapFeed(swap_address(cfg["vaihto_osoite"])).start()
     threading.Thread(target=reader, args=(src, args.log, pusher), daemon=True).start()
     if pusher and os.name == "nt" and not args.replay:
         threading.Thread(target=WheelButton(pusher, cfg).run, daemon=True).start()

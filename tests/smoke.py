@@ -145,6 +145,32 @@ console.log(JSON.stringify({ok,l:n(0),r:n(1),ms:r.ms}))"""
     finally: _sb.http, _sb.time.sleep, _sb.tick = rh, rs, rt
     check(sent == ["k/d/bridges/A"] and ns.get("q") == 92.0 and ns.get("png") == 200 and ns.get("qage") == 40 and ns.get("err") == "HTTP 503" and "qage" not in ns2 and ns2["cut"]["s"] == 40,
           "Bridge: yhteysvahti (jumi, virhe, katko, iRacing-yhteyden laatu)", f"{sent} {ns} {ns2}")
+    # 3.27: kuskinvaihdot RacePalmista: pitin kierros, myöhässä ja etuajassa merkitty, korjaus, poisto, Driverin kirjaus, muut tiimit
+    F = _sb.SwapFeed("https://x/drivers.json"); T0 = 1_800_000_000.0; R = ["Henry Salmén", "Niklas", "Teemu Korhonen"]; K = {}
+    def _go(now, name=None, since=None):
+        if name: F.cars = {"24": (name, since), "999": ("Vieras", since)}
+        for k, v in F.plan("24", K, R, now, T0, (), "A"): K.pop(k, None); K.update({k: v} if v else {})
+        return sorted((x["lap"], x["name"]) for x in K.values())
+    lap = lambda t: max(0, int((t - T0) // 500))
+    def _drive(a, b, pits=()):
+        for t in range(int(a), int(b), 5): F.track("24", lap(t), any(p <= t < p + 90 for p in pits), t)
+    st = []
+    _drive(T0, T0 + 3400); st.append(_go(T0 + 100, "HENRY SALMEN", T0 - 1800))                      # aloittaja merkitty ennen lähtöä
+    _drive(T0 + 3400, T0 + 4300, [T0 + 3450]); st.append(_go(T0 + 4300, "Niklas Segerstråle", T0 + 4200))   # pitti krs 7, merkitty 11 min myöhässä (krs 8)
+    _drive(T0 + 4300, T0 + 6900); st.append(_go(T0 + 6900, "Teemu Korhonen", T0 + 6890))              # merkitty ennen pittiä (krs 13)
+    _drive(T0 + 6900, T0 + 7200, [T0 + 7050]); st.append(_go(T0 + 7200))                             # pitti tuli: krs 14
+    st.append(_go(T0 + 7300, "Henry Salmén", T0 + 7290))                                             # väärä kuski korjattu samassa pitissä
+    st.append(_go(T0 + 7400, "Niklas Segerstråle", T0 + 4200))                                       # viimeinen merkintä poistettu RacePalmista
+    K["k20_Teemu"] = {"lap": 20, "name": "Teemu Korhonen", "ts": (T0 + 10100) * 1000, "src": "driver"}
+    st.append(_go(T0 + 10200)); st.append(_go(T0 + 10300, "Teemu Korhonen", T0 + 10290))               # Driver kirjasi jo: ei tuplaa
+    want = [[(0, "Henry Salmén")], [(0, "Henry Salmén"), (7, "Niklas")], [(0, "Henry Salmén"), (7, "Niklas"), (13, "Teemu Korhonen")], [(0, "Henry Salmén"), (7, "Niklas"), (14, "Teemu Korhonen")],
+            [(0, "Henry Salmén"), (7, "Niklas"), (14, "Henry Salmén")], [(0, "Henry Salmén"), (7, "Niklas")]] + [[(0, "Henry Salmén"), (7, "Niklas"), (20, "Teemu Korhonen")]] * 2
+    G = _sb.SwapFeed("https://x/drivers.json"); G.cars = {"24": ("Niklas", T0 - 5 * 86400)}; G.track("24", 1, False, T0 + 600)
+    G2 = _sb.SwapFeed("u"); G2.cars = {"24": ("Niklas", T0 + 1100)}; G2.track("24", 20, False, T0 + 10000)   # Bridge käynnistyi kesken kisan
+    bad = [(i, a, b) for i, (a, b) in enumerate(zip(st, want)) if a != b]
+    check(not bad and G.plan("24", {}, R, T0 + 600, T0) == [] and [v["lap"] for _, v in G2.plan("24", {}, R, T0 + 10000, T0)] == [2] and len(F.plan("24", [{"lap": 0, "name": "Henry Salmén", "ts": 1}], R, T0 + 10300, T0)) == 1, "Bridge: kuskinvaihdot RacePalmista oikealle kierrokselle", str(bad[:2]))
+    A = _sb.swap_address
+    check(A(" https://racepalm.net/api/stream/a/b/drivers.json ") == A("https://racepalm.net/api/stream/a/b/ATVO_teamsdata.csv") == "https://racepalm.net/api/stream/a/b/drivers.json" and not A("http://racepalm.net/a/drivers.json") and not A("https://racepalm.net/l/x/admin/driver-changes"), "Bridge: kuskinvaihtojen osoitteen tarkistus")
     # 3.20: myöhemmin mukaan tuleva auto ei tyhjennä koko kentän pysähdyksiä, session ensimmäinen tyhjentää
     class _N:
         def __init__(self, db): self.db = db

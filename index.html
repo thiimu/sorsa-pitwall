@@ -6,11 +6,11 @@
 <title>Sorsa Pitwall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="core/sorsa.css?v=3.38.1">
-<script src="core/sorsa-core.js?v=3.38.1"></script>
-<script src="core/sorsa-models.js?v=3.38.1"></script>
-<script src="core/sorsa-runs.js?v=3.38.1"></script>
-<script src="core/sorsa-plan.js?v=3.38.1"></script>
+<link rel="stylesheet" href="core/sorsa.css?v=3.39.0">
+<script src="core/sorsa-core.js?v=3.39.0"></script>
+<script src="core/sorsa-models.js?v=3.39.0"></script>
+<script src="core/sorsa-runs.js?v=3.39.0"></script>
+<script src="core/sorsa-plan.js?v=3.39.0"></script>
 </head>
 <body>
 
@@ -310,7 +310,7 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 
 <h2>4. Kisan aikana</h2>
 <ul>
-<li><b>Kuskinvaihdot:</b> online-kisassa Bridge kirjaa vaihdot itse iRacingin kuskinimestä. LAN-kisassa (esim. RT24h, sama iRacing-tili koko kisan) Sorsa Driver kysyy pitissä <i>Kuka ajaa seuraavaksi?</i>, ja valinta kirjaa vaihdon; vaihdon voi kirjata myös auton <i>Kuskinvaihto</i>-painikkeella. <i>Korjaa vaihdot</i> korjaa listaa käsin.</li>
+<li><b>Kuskinvaihdot:</b> online-kisassa Bridge kirjaa vaihdot itse iRacingin kuskinimestä. LAN-kisassa (esim. RT24h, sama iRacing-tili koko kisan) Sorsa Driver kysyy pitissä <i>Kuka ajaa seuraavaksi?</i>, ja valinta kirjaa vaihdon; vaihdon voi kirjata myös auton <i>Kuskinvaihto</i>-painikkeella. <i>Korjaa vaihdot</i> korjaa listaa käsin.<br><b>RacePalm:</b> jos tiimi merkitsee vaihdot RacePalmiin, Bridge 3.27 lukee ne sieltä 15 s välein omille autoille, eikä vaihtoa tarvitse kirjata kahdesti. Kun Bridge käynnistyy, paina R 5 sekunnin sisällä ja liitä osoite (RacePalm: Hallintapaneeli → Kuljettajanvaihdot → <i>Samat tiedot JSON-muodossa</i>). Osoite on salainen ja jää vain sille koneelle. Vaihto kirjautuu sille pittikierrokselle, joka on lähimpänä merkittyä kellonaikaa (merkintä enintään 15 min pitin jälkeen tai 10 min ennen). Yhteyden tila näkyy Bridge-listassa.</li>
 <li><b>Muiden autojen historia ja Vmax:</b> klikkaa auton riviä tai Pits-lukua Standings-taulukossa: pitti- ja stinttihistoria, luokan keskiarvot ja auton huippunopeus (Vmax, viimeisten kierrosten mediaani ilman imu- ja turva-autokierroksia; Bridge 3.17). Vmax näkyy myös taulukon omana sarakkeena.</li>
 <li><b>Kierrosaikakaavio:</b> <i>Katto</i> rajaa pystyakselin mediaanista (oletus 105 %). Katon yli menevät kierrokset (pitit, turva-auto, spinnit) näkyvät merkkinä yläreunassa, joten kaavio ei hajoa.</li>
 <li><b>Pittihistoria:</b> auton kortin <i>Pittihistoria</i> näyttää jokaisen pitin: kierros, kellonaika, kuski ulos → sisään, pit lane- ja ruutuaika, pit loss (varikkotien hidastus ilman ruutuaikaa) ja pitin kokonaishinta (Yht. = pit loss + ruutuaika), tankattu bensa (~ = arvio ruutuajasta), vaihdetut renkaat ja stintin pituus. Merkinnät-kenttään voi kirjoittaa huomion (esim. splash turva-auton takana), se tallentuu kisaan. Muiden autojen pitit ja stintit: klikkaa auton riviä kenttälistassa (Auton historia).</li>
@@ -907,7 +907,7 @@ let EVF=(()=>{try{return localStorage.getItem('pw-evf')||'all'}catch(e){return'a
 {const h=document.querySelector('header.top'),f=()=>document.documentElement.style.setProperty('--hdh',(getComputedStyle(h).position==='sticky'?h.offsetHeight:0)+'px');new ResizeObserver(f).observe(h);f()}
 function renderEvents(){const own=Object.keys(S.config?.cars||{}),rows=S.field?.rows||[],cls=new Set(rows.filter(r=>own.includes(String(r.num))).map(r=>r.cls)),E=[];
   Object.entries(S.stops||{}).forEach(([n,ss])=>{const r=rows.find(x=>String(x.num)===n);if(!own.includes(n)&&!(r&&cls.has(r.cls)))return;Object.values(ss||{}).forEach(s=>{if(s&&s.lap>1)E.push({k:'pit',ts:s.ts,own:own.includes(n),t:`#${n} pitti kierroksella ${s.lap}: pit lane ${s.pitroad!=null?Sorsa.dec(s.pitroad,1):'–'} s, ruudussa ${s.stall!=null?Sorsa.dec(s.stall,1):'–'} s`})})});
-  own.forEach(n=>{(S.drivers?.[n]?.swaps||[]).filter(Boolean).forEach(s=>{if(s.lap>0)E.push({k:'swap',ts:(s.ts||0)/1000,own:true,t:`#${n} kuskinvaihto: ${s.name} (krs ${s.lap})`})});
+  own.forEach(n=>{(S.drivers?.[n]?.swaps||[]).filter(Boolean).forEach(s=>{if(s.lap>0)E.push({k:'swap',ts:(s.ts||0)/1000,own:true,t:`#${n} kuskinvaihto: ${s.name} (krs ${s.lap}${s.src==='racepalm'?', RacePalm':''})`})});
     /* incidentit: saman auton peräkkäiset (enintään 10 krs väli) yhdeksi riviksi */
     /* sama incident voi tulla kahdelta Bridgeltä: yksi rivi kokonaismäärää kohden; lisäys = ero edelliseen kokonaismäärään */
     const seen=new Set(),inc=Object.values(S.events?.[n]||{}).filter(e=>e&&e.t==='inc').sort((a,b)=>(a.ts||0)-(b.ts||0)).filter(e=>!seen.has(e.tot)&&seen.add(e.tot));let g=null,pt=null;
@@ -1553,7 +1553,7 @@ function renderBridges(){const now=Sorsa.now(),B=Object.values(S.bridges||{}).fi
   setH($('brList'),netTable(B,now))}
 /* 3.22: yhteysvahti: tila symbolilla ja tekstillä, iRacing-yhteyden ping ja laatu minuutin keskiarvona */
 function netTable(B,now){return B.length?`<div class="scroll"><table class="t"><thead><tr><th class="l">Kuski</th><th class="l">Tila</th><th title="iRacing-palvelimen vasteaika, minuutin keskiarvo">Ping</th><th title="iRacingin ilmoittama yhteyden laatu, minuutin keskiarvo. Normaali yli 99 %.">Laatu</th><th>Versio</th><th>Viimeksi</th></tr></thead><tbody>${B.map(b=>{const n=Sorsa.netState(b,now),age=now-b.ts,on=age<=35&&b.ir!==false,old=Sorsa.vnum(b.v)<Sorsa.vnum(Sorsa.BRIDGE_VERSION),x=[];
-  if(on&&b.lead)x.push('lähettää kentän');if(on&&Math.abs(b.clk||0)>2)x.push(`<span title="Bridge korjaa ajan palvelimen kelloon, mutta Windowsin kello kannattaa synkronoida">koneen kello ${Math.round(Math.abs(b.clk))} s ${b.clk>0?'jäljessä':'edellä'}</span>`);
+  if(on&&b.lead)x.push('lähettää kentän');if(on&&b.rp)x.push(b.rp.ok&&now-(b.rp.ts||0)<120?'RacePalmin kuskinvaihdot ✓':'<span style="color:var(--warn)">⚠ RacePalmin kuskinvaihtoja ei saada luettua: kirjaa vaihdot Driverissa</span>');if(on&&Math.abs(b.clk||0)>2)x.push(`<span title="Bridge korjaa ajan palvelimen kelloon, mutta Windowsin kello kannattaa synkronoida">koneen kello ${Math.round(Math.abs(b.clk))} s ${b.clk>0?'jäljessä':'edellä'}</span>`);
   if(b.cut&&now-b.cut.ts<6*3600)x.push(`katko klo ${Sorsa.hm(b.cut.ts)}, ${b.cut.s<120?b.cut.s+' s':Math.round(b.cut.s/60)+' min'}`);
   return`<tr><td class="l">${esc(b.user||'–')}${b.car?` #${esc(b.car)}`:''}</td><td class="l" style="white-space:normal;min-width:190px"><b${n.k==='ok'?'':` style="color:var(--${n.k==='off'?'bad':'warn'})"`}>${n.k==='ok'?'✓':n.k==='off'?'✕':'⚠'} ${esc(n.t)}</b>${n.fix?`<br><span class="mute">${esc(n.fix)}</span>`:''}${x.length?`<br><span class="mute">${x.join(' · ')}</span>`:''}</td><td>${on&&b.png!=null?b.png+' ms':'–'}</td><td>${on&&b.q!=null?Sorsa.dec(b.q,1)+' %':'–'}</td><td>${esc(b.v)}${old?' ⚠':''}</td><td>${age<90?Math.round(Math.max(0,age))+' s':Math.round(age/60)+' min'}</td></tr>`}).join('')}</tbody></table></div>`:'Yhtään Bridgeä ei ole vielä yhdistetty tähän kisaan.'}
 let NETV=10;try{NETV=Math.max(1,+localStorage.getItem('pw-netv')||10)}catch(e){}
